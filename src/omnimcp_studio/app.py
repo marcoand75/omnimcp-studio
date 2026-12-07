@@ -225,6 +225,10 @@ def main() -> int:
         window = MainWindow(paths)
         window.show()
         splash.close()
+        # Mantieni un riferimento esplicito: senza, il GC distrugge la finestra e
+        # QApplication esce subito (quitOnLastWindowClosed).
+        app._studio_splash = splash
+        app._studio_window = window
 
     splash.finished.connect(open_window)
     splash.run_sequence(list(steps))
