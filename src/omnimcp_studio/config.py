@@ -1,0 +1,158 @@
+"""Percorsi, lettura file .env e stato persistente dell'applicazione."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+APP_NAME = "OmniMCP-Studio"
+
+
+def state_dir() -> Path:
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home())
+    path = Path(base) / APP_NAME
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+@dataclass
+class AppPaths:
+    omnimcp_dir: str = r"E:\OMNIMCP\omnimcp"
+    transport: str = "http"
+    host: str = "0.0.0.0"
+    port: int = 8000
+    theme: str = "dark"
+    log_font: int = 10
+
+    # ---- percorsi derivati -------------------------------------------------
+    @property
+    def omnimcp_exe(self) -> Path:
+        return Path(self.omnimcp_dir) / ".venv" / "Scripts" / "omnimcp.exe"
+
+    @property
+    def mcp_config(self) -> Path:
+        return Path(self.omnimcp_dir) / "mcp-servers.json"
+
+    @property
+    def env_file(self) -> Path:
+        return Path(self.omnimcp_dir) / ".env"
+
+    @property
+    def mcp_env_file(self) -> Path:
+        return Path(self.omnimcp_dir) / "mcp-servers.env"
+
+    # ---- lettura .env ------------------------------------------------------
+    def read_env_file(self, file: Path, *, fallback: dict | None = None) -> dict:
+        """Parsa un file dotenv. I valori esistenti in `fallback` vengono sovrascritti."""
+        data = dict(fallback or {})
+        if file.exists():
+            for raw in file.read_text(encoding="utf-8", errors="replace").splitlines():
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                data[key.strip()] = value.strip().strip('"').strip("'")
+        return data
+
+    def studio_env(self) -> dict:
+        """Ambiente per i processi OmniMCP: system + .env + file dedicato."""
+        env = dict(os.environ)
+        values = self.read_env_file(self.env_file)
+        values.update(self.read_env_file(self.mcp_env_file))
+        for key, value in values.items():
+            env[key] = value
+        # path assoluti: la cwd del lancio non deve contare
+        env["OMNIMCP_ENV_FILE"] = str(self.env_file)
+        env["MCP_ENV_FILE"] = str(self.mcp_env_file)
+        # uv/uvx/npx risolvibili anche senza PATH
+        bin_dir = Path(os.environ.get("USERPROFILE", "")) / ".local" / "bin"
+        if bin_dir.is_dir():
+            env["PATH"] = str(bin_dir) + os.pathsep + env.get("PATH", "")
+        return env
+
+    # ---- percorsi dati da .env --------------------------------------------
+    def _resolve(self, value: str) -> Path:
+        path = Path(value)
+        if not path.is_absolute():
+            path = Path(self.omnimcp_dir) / path
+        return path
+
+    def qdrant_path(self) -> Path | None:
+        values = self.read_env_file(self.env_file)
+        raw = values.get("QDRANT_DATA_PATH") or values.get("QDRANT_URL") or ""
+        if not raw or raw.startswith("http") or raw == ":memory:":
+            return None
+        return self._resolve(raw)
+
+    def qdrant_mode(self) -> str:
+        values = self.read_env_file(self.env_file)
+        if values.get("QDRANT_URL"):
+            return "remote/cloud"
+        raw = values.get("QDRANT_DATA_PATH", "")
+        return "in-memory" if raw == ":memory:" else "file locale"
+
+    def offloaded_path(self) -> Path:
+        values = self.read_env_file(self.env_file)
+        raw = values.get("TOOL_OFFLOADED_DATA_PATH", "")
+        return self._resolve(raw) if raw else Path(self.omnimcp_dir)
+
+    def index_name(self) -> str:
+        return self.read_env_file(self.env_file).get("INDEX_NAME", "omnimcp_idx")
+
+    # ---- stato persistente -------------------------------------------------
+    @property
+    def state_file(self) -> Path:
+        return state_dir() / "state.json"
+
+    def load_state(self) -> "AppPaths":
+        try:
+            data = json.loads(self.state_file.read_text(encoding="utf-8"))
+        except Exception:
+            return self
+        for key, value in asdict(self).items():
+            if key in data:
+                setattr(self, key, data[key])
+        return self
+
+    def save_state(self, extra: dict | None = None) -> None:
+        payload = asdict(self)
+        payload.update(extra or {})
+        try:
+            self.state_file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+
+_ENV_REF = re.compile(r"\{env:([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+def expand_env_refs(text: str, values: dict) -> str:
+    """Mostra i valori risolti dei {env:VAR} (per l'anteprima nell'editor)."""
+
+    def repl(match: re.Match) -> str:
+        return values.get(match.group(1), "")
+
+    return _ENV_REF.sub(repl, text)
+
+
+def read_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_json(path: Path, data: dict) -> None:
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def validate_env_text(text: str) -> list[str]:
+    """Restituisce gli errori di un testo KEY=VALUE."""
+    errors: list[str] = []
+    for number, raw in enumerate(text.splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" not in line:
+            errors.append(f"riga {number}: manca '=' → {line[:60]}")
+    return errors

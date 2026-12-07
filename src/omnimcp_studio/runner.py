@@ -1,0 +1,190 @@
+"""Esecuzione dei processi OmniMCP (index/serve/uv sync) con parsing dei log."""
+
+from __future__ import annotations
+
+import re
+import time
+from pathlib import Path
+
+from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Signal
+
+from .bus import LogBus
+from .config import AppPaths
+
+RE_INDEX_TOTAL = re.compile(r"Starting indexing of (\d+) MCP servers")
+RE_TOOL_DONE = re.compile(r"\[(.+?)\] Done \((\d+) tools\)")
+RE_SKIP = re.compile(r"\[(.+?)\] Skipping \((\w+)\)")
+RE_SUMMARY = re.compile(r"Indexing complete: (\d+) servers, (\d+) tools indexed, (\d+) failures")
+RE_SERVER_COUNT = re.compile(r"MCP Server starting with (\d+) indexed servers")
+
+
+class Runner(QObject):
+    started = Signal(str, int)          # nome task, id richiesta
+    line = Signal(str)
+    progress = Signal(int, int)         # valore, massimo (0 = indeterminato)
+    phase = Signal(str)
+    finished = Signal(str, bool, int, int)  # nome task, ok, exit code, id richiesta
+    data_changed = Signal()
+
+    def __init__(self, paths: AppPaths, bus: LogBus) -> None:
+        super().__init__()
+        self.paths = paths
+        self.bus = bus
+        self.proc: QProcess | None = None
+        self.task = ""
+        self.request_id = 0
+        self.tools_done = 0
+        self.started_monotonic = 0.0
+        self._last_line = ""
+
+    # ---------------------------------------------------------------- utils
+    @property
+    def running(self) -> bool:
+        return self.proc is not None and self.proc.state() != QProcess.NotRunning
+
+    def _emit(self, text: str, *, err: bool = False) -> None:
+        text = text.rstrip("\r\n")
+        if not text:
+            return
+        self.line.emit(text)
+        if err or " ERROR " in text or text.startswith("Traceback"):
+            self.bus.errors += 1
+            self.bus.error.emit(text)
+
+    def _parse(self, text: str) -> None:
+        if not text:
+            return
+        match = RE_INDEX_TOTAL.search(text)
+        if match:
+            self.progress.emit(0, int(match.group(1)))
+            self.phase.emit(f"Indicizzazione di {match.group(1)} server")
+            return
+        if RE_TOOL_DONE.search(text):
+            self.tools_done += 1
+            self.phase.emit(f"Indicizzati {self.tools_done} server")
+            return
+        if RE_SKIP.search(text):
+            self.tools_done += 1
+            return
+        match = RE_SERVER_COUNT.search(text)
+        if match:
+            self.phase.emit(f"Server attivo con {match.group(1)} server indicizzati")
+            return
+        if "Indexing completed" in text or "No servers to index" in text:
+            self.progress.emit(100, 100)
+            self.phase.emit(" Indicizzazione completata")
+            self.data_changed.emit()
+            return
+        match = RE_SUMMARY.search(text)
+        if match:
+            self.phase.emit(
+                f"Completato: {match.group(1)} server, {match.group(2)} tool, {match.group(3)} errori"
+            )
+            self.data_changed.emit()
+            return
+        if "Uvicorn running on" in text or "transport 'stdio'" in text:
+            self.phase.emit("Server in esecuzione")
+            return
+
+    # ----------------------------------------------------------- esecuzione
+    def _start(self, task: str, program: str, args: list[str]) -> bool:
+        if self.running:
+            self.phase.emit("Un'altra operazione è già in corso")
+            return False
+
+        self.task = task
+        self.tools_done = 0
+        self.started_monotonic = time.time()
+        self.request_id = self.bus.new_request(task)
+
+        process = QProcess(self)
+        environment = QProcessEnvironment.systemEnvironment()
+        for key, value in self.paths.studio_env().items():
+            environment.insert(key, value)
+        process.setProcessEnvironment(environment)
+        process.setWorkingDirectory(str(self.paths.omnimcp_dir))
+        process.setProcessChannelMode(QProcess.MergedChannels)
+        process.readyReadStandardOutput.connect(self._read)
+        process.finished.connect(self._on_finished)
+        self.proc = process
+        self.progress.emit(0, 0)
+        self.started.emit(task, self.request_id)
+        self._emit(f"$ {Path(program).name} {' '.join(args)}")
+        process.start(program, args)
+        return True
+
+    def _read(self) -> None:
+        if self.proc is None:
+            return
+        data = bytes(self.proc.readAllStandardOutput().data())
+        for line in data.decode("utf-8", errors="replace").splitlines():
+            self._emit(line)
+            self._parse(line)
+
+    def _on_finished(self, code: int, status) -> None:  # noqa: ANN001
+        task = self.task
+        ok = code == 0
+        self.bus.done_request(self.request_id, "OK" if ok else f"ERRORE ({code})", task)
+        self.finished.emit(task, ok, code, self.request_id)
+        self.progress.emit(0, 0)
+        if ok:
+            self.phase.emit(f"{task}: completato")
+        else:
+            self.phase.emit(f"{task}: uscita con codice {code}")
+
+    def stop(self) -> None:
+        if not self.running:
+            return
+        pid = self.proc.processId()
+        QProcess.startDetached("taskkill", ["/F", "/T", "/PID", str(pid)])
+        self.proc.kill()
+        self.bus.done_request(self.request_id, "INTERROTTO", self.task)
+        self.phase.emit(f"{self.task}: interrotto")
+
+    # ------------------------------------------------------------- comandi
+    def run_index(self) -> None:
+        if not self.paths.omnimcp_exe.exists():
+            self.phase.emit("Eseguibile OmniMCP non trovato (crea l'ambiente locale)")
+            return
+        self._start("Indicizzazione", str(self.paths.omnimcp_exe), ["index", "--config-path", "mcp-servers.json"])
+
+    def run_serve(self) -> None:
+        if not self.paths.omnimcp_exe.exists():
+            self.phase.emit("Eseguibile OmniMCP non trovato (crea l'ambiente locale)")
+            return
+        self._start(
+            "Server",
+            str(self.paths.omnimcp_exe),
+            [
+                "serve",
+                "--config-path",
+                "mcp-servers.json",
+                "--transport",
+                self.paths.transport,
+                "--host",
+                self.paths.host,
+                "--port",
+                str(self.paths.port),
+            ],
+        )
+
+    def run_setup(self) -> None:
+        from shutil import which
+
+        uv_exe = Path.home() / ".local" / "bin" / "uv.exe"
+        if not uv_exe.exists():
+            found = which("uv")
+            uv_exe = Path(found) if found else None
+        if uv_exe is None:
+            self.phase.emit("uv non trovato: installa uv per creare l'ambiente locale")
+            return
+        self._start("Ambiente locale", str(uv_exe), ["sync", "--project", self.paths.omnimcp_dir])
+
+    def run_doctor(self) -> None:
+        """Diagnostica sincrona dei prerequisiti (nessun processo lungo)."""
+        from .doctor import run_doctor
+
+        report = run_doctor(self.paths)
+        for line in report:
+            self._emit(line)
+        self.data_changed.emit()

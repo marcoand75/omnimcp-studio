@@ -1,0 +1,25 @@
+[project]
+name = "omnimcp-studio"
+version = "1.0.0"
+description = "OmniMCP-Studio - GUI di gestione completa per OmniMCP (server, config, indice, statistiche)"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "OmniMCP-Studio contributors" }]
+dependencies = [
+    "PySide6>=6.6.0",
+    "omnimcp",
+]
+
+[project.optional-dependencies]
+build = ["pyinstaller>=6.10.0"]
+
+[project.scripts]
+omnimcp-studio = "omnimcp_studio.__main__:main"
+
+[tool.uv.sources]
+omnimcp = { path = "vendor/omnimcp" }
+
+[build-system]
+requires = ["uv_build>=0.8.17,<0.9.0"]
+build-backend = "uv_build"
