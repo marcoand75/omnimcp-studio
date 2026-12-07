@@ -6,15 +6,20 @@ from typing import List, Optional, Self
 from ..log import logger
 
 class EmbeddingService:
-    def __init__(self, api_key: str, embedding_model_name: str, dimension: int, base_url: Optional[str] = None, send_dimensions: bool = True):
+    def __init__(self, api_key: Optional[str], embedding_model_name: str, dimension: int, base_url: Optional[str] = None, send_dimensions: bool = True):
         self.api_key = api_key
         self.embedding_model_name = embedding_model_name
         self.dimension = dimension
         self.base_url = base_url
         self.send_dimensions = send_dimensions
 
+    @property
+    def effective_api_key(self) -> str:
+        """Endpoint locali spesso ignorano l'autenticazione: forniamo un placeholder."""
+        return self.api_key or "not-needed"
+
     async def __aenter__(self) -> Self:
-        self.client = AsyncOpenAI(api_key=self.api_key, base_url=self.base_url)
+        self.client = AsyncOpenAI(api_key=self.effective_api_key, base_url=self.base_url)
         return self
 
     async def __aexit__(self, exc_type, exc_value, traceback):

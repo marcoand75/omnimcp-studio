@@ -47,6 +47,8 @@ class Runner(QObject):
         if not text:
             return
         self.line.emit(text)
+        # il bus alimenta Log, Dashboard e tabella attività
+        self.bus.line.emit(text)
         if err or " ERROR " in text or text.startswith("Traceback"):
             self.bus.errors += 1
             self.bus.error.emit(text)
@@ -136,7 +138,9 @@ class Runner(QObject):
         if not self.running:
             return
         pid = self.proc.processId()
-        QProcess.startDetached("taskkill", ["/F", "/T", "/PID", str(pid)])
+        if pid:
+            # cmd nasconde l'errore quando il processo è già terminato
+            QProcess.startDetached("cmd", ["/c", f"taskkill /F /T /PID {pid} >nul 2>&1"])
         self.proc.kill()
         self.bus.done_request(self.request_id, "INTERROTTO", self.task)
         self.phase.emit(f"{self.task}: interrotto")

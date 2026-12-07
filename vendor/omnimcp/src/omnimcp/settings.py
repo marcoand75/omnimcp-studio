@@ -12,10 +12,19 @@ class ApiKeysSettings(BaseSettings):
     HOST: str = Field("localhost", validation_alias="HOST")
     PORT: int = Field(8000, validation_alias="PORT")
 
-    # API Keys
-    OPENAI_API_KEY: str = Field(validation_alias="OPENAI_API_KEY")
-    # OpenAI-compatible endpoint (es. https://my-server/v1). Lascia vuoto per OpenAI ufficiale.
+    # API Keys (opzionali: endpoint locali senza autenticazione sono supportati)
+    OPENAI_API_KEY: Optional[str] = Field(default=None, validation_alias="OPENAI_API_KEY")
+    # OpenAI-compatible endpoint generico (es. https://my-server/v1). Vuoto = OpenAI ufficiale.
     OPENAI_BASE_URL: Optional[str] = Field(default=None, validation_alias="OPENAI_BASE_URL")
+
+    # Override per servizio: se assenti si ripiega su OPENAI_API_KEY / OPENAI_BASE_URL.
+    # Utile per usare modelli distinti in locale (embedding leggero, chat dedicata, vision).
+    EMBEDDING_API_KEY: Optional[str] = Field(default=None, validation_alias="EMBEDDING_API_KEY")
+    EMBEDDING_BASE_URL: Optional[str] = Field(default=None, validation_alias="EMBEDDING_BASE_URL")
+    DESCRIPTOR_API_KEY: Optional[str] = Field(default=None, validation_alias="DESCRIPTOR_API_KEY")
+    DESCRIPTOR_BASE_URL: Optional[str] = Field(default=None, validation_alias="DESCRIPTOR_BASE_URL")
+    VISION_API_KEY: Optional[str] = Field(default=None, validation_alias="VISION_API_KEY")
+    VISION_BASE_URL: Optional[str] = Field(default=None, validation_alias="VISION_BASE_URL")
 
     # Model settings
     DESCRIPTOR_MODEL_NAME: str = Field("gpt-4.1-mini", validation_alias="DESCRIPTOR_MODEL_NAME")
@@ -81,6 +90,10 @@ class ApiKeysSettings(BaseSettings):
     # Other settings
     MCP_SERVER_EMBEDDING_WEIGHTS: float = Field(0.1, validation_alias="MCP_SERVER_EMBEDDING_WEIGHTS")
     MCP_SERVER_POLLING_INTERVAL_MS: int = Field(5000, validation_alias="MCP_SERVER_POLLING_INTERVAL_MS")
+    # Errori consecutivi tollerati nel loop di un server MCP prima di chiuderlo
+    MCP_SERVER_MAX_LOOP_ERRORS: int = Field(10, validation_alias="MCP_SERVER_MAX_LOOP_ERRORS")
     MAX_RESULT_TOKENS: int = Field(5000, validation_alias="MAX_RESULT_TOKENS")
     DESCRIBE_IMAGES: bool = Field(True, validation_alias="DESCRIBE_IMAGES")
+    # execute_tool avvia automaticamente il server se e' fermo (riduce i tentativi falliti)
+    MCP_TOOL_AUTOSTART: bool = Field(True, validation_alias="MCP_TOOL_AUTOSTART")
     

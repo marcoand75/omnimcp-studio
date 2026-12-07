@@ -25,15 +25,22 @@ class MCPServer:
         self.mcp = FastMCP(
             name="omnimcp",
             instructions="""
-            Pulsar MCP: Intelligent MCP Ecosystem Explorer
-            I help you discover and manage MCP tools across your entire ecosystem through semantic search and progressive exploration.
-            Discovery: Search for tools using natural language - find what you need without knowing exact names
-            Exploration: Browse servers and tools with guided next-step recommendations
-            Management: Start/stop servers and execute tools with proper schema validation
-            Background Execution: Run long-running tools asynchronously and track progress with task IDs
-            Progressive: Minimal results first, detailed schemas only when needed for efficient token usage
-            Start with search_tools() to find relevant tools, then follow the guided workflow to execution.
-            For background tasks, use execute_tool() with in_background=True, then poll_task_result() to check status.
+            OmniMCP discovers and executes tools across all your MCP servers from a single entry point.
+            Practical workflow:
+            1. search_tools(query) — find the tool or server you need (semantic search).
+            2. get_tool_details(server_name, tool_name) — read the input schema and required arguments.
+            3. execute_tool(server_name, tool_name, arguments) — run it. The server is started
+               automatically when needed, so a separate manage_server(start) call is optional.
+            4. For long running tools: execute_tool(..., in_background=true) then poll_task_result(task_id).
+            5. Big outputs are offloaded: the result tells you the ref_id and how to fetch it
+               with get_content(ref_id, chunk_index).
+
+            Notes:
+            - Only services/tools are indexed (scope=['tool']); 'prompt' and 'resource' scopes are not supported yet.
+            - search_tools(enhanced=true) rewrites the query with an LLM: use it only for vague queries,
+              it is disabled by default to keep searches fast and precise.
+            - state (stopped/starting/running/failed), blocked tools and ignored servers are reported
+              in every result, so you never call a tool that cannot run.
             """,
             lifespan=self.lifespan
         )
@@ -98,84 +105,43 @@ class MCPServer:
     def define_semantic_router(self, mcp:FastMCP, additional_msg:str):
         @mcp.tool(
             name="semantic_router",
-            description=f"""
-            Universal gateway to the Pulsar MCP ecosystem. Execute any MCP operation through a single unified interface.
+description=f"""
+            Single entry point for all your MCP servers. One tool, one call signature.
+
             OPERATIONS & PARAMETERS:
-            - search_tools
-            Required: query
-            Optional: limit, scope, target_servers, enhanced
-            Discover tools/servers using natural language queries with semantic ranking
+            - search_tools      query (required), limit, scope, target_servers, enhanced
+            - get_server_info    server_name (required)
+            - list_server_tools  server_name (required), limit, offset
+            - get_tool_details   server_name, tool_name (both required)
+            - manage_server      server_name, action ('start' | 'shutdown') (both required)
+            - list_running_servers  none
+            - execute_tool       server_name, tool_name (required), arguments, timeout, in_background, priority
+            - poll_task_result   task_id (required)
+            - get_content        ref_id (required), chunk_index (optional)
 
-            - get_server_info
-            Required: server_name
-            View detailed server capabilities, limitations, and tool count
+            WORKFLOW:
+            1. search_tools(query) to find the tool.
+            2. get_tool_details(server_name, tool_name) to read the input schema.
+            3. execute_tool(..., arguments) to run it. The server is started automatically if
+               it is stopped, so manage_server('start') is optional (only use it to pre-warm).
+            4. Large outputs are offloaded: the reply contains ref_id, total_chunks and the exact
+               get_content(ref_id, chunk_index) calls to fetch each part.
+            5. Long running tools: execute_tool(..., in_background=true) then poll_task_result(task_id).
 
-            - list_server_tools
-            Required: server_name
-            Optional: limit, offset
-            See all tools available on a specific server with pagination
-
-            - get_tool_details
-            Required: server_name, tool_name
-            Get complete tool schema and description before execution
-
-            - manage_server
-            Required: server_name, action
-            Start or shutdown MCP server sessions (action: 'start' or 'shutdown')
-
-            - list_running_servers
-            No parameters required
-            Show currently active server sessions ready for tool execution
-
-            - execute_tool
-            Required: server_name, tool_name
-            Optional: arguments, timeout, in_background, priority
-            Run tools on active servers with optional background execution support
-
-            - poll_task_result
-            Required: task_id
-            Check status and retrieve results of background tasks
-
-            - get_content
-            Required: ref_id
-            Optional: chunk_index
-            Retrieve offloaded content (large text chunks, images, audio) by reference ID
-
-            WORKFLOW (UPDATED):
-            1. Discovery:
-            search_tools → get_server_info (optional) → list_server_tools (optional)
-            2. Preparation:
-            get_tool_details → manage_server(start)
-            3. Execution:
-            execute_tool → poll_task_result (if in_background=True)
-            4. Cleanup:
-            manage_server(shutdown)
-            5. Repeat for new tasks
-
-            IMPORTANT BEST PRACTICES:
-            1 ALWAYS use get_tool_details before execute_tool - never execute without checking the schema first!
-            2 PREFER search_tools over list_server_tools for discovery - it's more efficient and finds relevant tools faster
-            3 START with search_tools to discover what you need - don't browse blindly through all tools
-            4 VERIFY server is running with list_running_servers before execute_tool, or start it with manage_server
-            5 USE scope parameter in search to filter for 'tool', 'prompt' or 'resources' type for better results. Only 'tool' is supported right now.
-            6 FOR background tasks: always save the task_id and poll with poll_task_result to get results
-            7 CHECK server capabilities with get_server_info to understand limitations before heavy usage
-            8 FOR search: write clear, descriptive queries with full context (e.g., "tools for reading PDF documents ...query can be very detailed" not just "PDF"). If your query is vague or
-            short, set enhanced=True to trigger LLM-powered query enhancement for better results
-            9 ONLY 'operation' parameter is required. Other parameters depend on the chosen operation.
-            10 WHEN tool results show [Reference: ref_id], use get_content to retrieve full content. For chunked text, use chunk_index to get specific chunks.
+            NOTES:
+            - Only 'tool' scope is supported: 'prompt' and 'resource' scopes are not indexed.
+            - enhanced=false by default (fast, keeps technical terms). Use enhanced=true only for vague queries.
+            - Every reply reports server state (stopped/starting/running/failed), blocked tools and
+              ignored servers, plus the exact cause when something fails.
 
             ACCESS CONTROL:
-            - IGNORED SERVERS: Some servers may be ignored by the administrator. They will not appear in search results and all operations (list_server_tools, get_tool_details, 
-            manage_server, execute_tool) will return an error.
-            - BLOCKED TOOLS: Some tools may be blocked on specific servers. They will appear in search_tools and list_server_tools results with "blocked": true flag. Do NOT attempt to
-            execute blocked tools - execution will fail.
-            - ALWAYS check the "blocked" field in search/list results before attempting execution.
+            - Ignored servers do not appear in search results; their operations return an explicit error.
+            - Blocked tools are flagged in search/list results and cannot be executed.
 
             -----------------------
             LIST OF INDEXED SERVERS
             -----------------------
-            {additional_msg}            
+            {additional_msg}
             """
         )
         async def semantic_router(
@@ -196,8 +162,8 @@ class MCPServer:
             # search parameters
             query: Annotated[str, "Natural language search query (be specific in term of technical features) for finding servers or tools"] = None,
             limit: Annotated[int, "Maximum number of results to return (default: 10 for search, 20 for list, 50 for tools)"] = 10,
-            scope: Annotated[List[str], "Filter results by type. Only tool is supported right now. Use None to get mixed results(tool, prompt, resources)"] = ['tool'],
-            enhanced: Annotated[bool, "Use LLM query enhancement for better search results (default: True)"] = True,
+            scope: Annotated[List[str], "Filter results by type. Only 'tool' is supported right now."] = ['tool'],
+            enhanced: Annotated[bool, "Use LLM query enhancement. Default false: faster and preserves technical terms. Set true for vague queries."] = False,
             # Server/tool identification parameters
             server_name: Annotated[str, "Name of the MCP server to operate on"] = None,
             target_servers: Annotated[List[str], "List of server names to filter tool search results"] = None,

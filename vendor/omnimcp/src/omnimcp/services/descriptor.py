@@ -32,14 +32,18 @@ def _extract_json(text: str) -> str:
 
 
 class DescriptorService:
-    def __init__(self, openai_api_key: str, openai_model_name: str, base_url: Optional[str] = None, structured_output: bool = True):
+    def __init__(self, openai_api_key: Optional[str], openai_model_name: str, base_url: Optional[str] = None, structured_output: bool = True):
         self.api_key = openai_api_key
         self.openai_model_name = openai_model_name
         self.base_url = base_url
         self.structured_output = structured_output
 
+    @property
+    def effective_api_key(self) -> str:
+        return self.api_key or "not-needed"
+
     async def __aenter__(self) -> Self:
-        self.client = AsyncOpenAI(api_key=self.api_key, base_url=self.base_url)
+        self.client = AsyncOpenAI(api_key=self.effective_api_key, base_url=self.base_url)
         return self
 
     async def __aexit__(self, exc_type, exc_value, traceback):

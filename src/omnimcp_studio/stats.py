@@ -100,11 +100,14 @@ def index_stats(paths: AppPaths) -> dict[str, Any]:
                 if offset is None:
                     break
             info = client.get_collection(collection_name=index)
+            # qdrant-client 1.x espone points_count (vectors_count e' stato rimosso)
+            points = getattr(info, "points_count", 0) or 0
             return {
                 "servers": servers,
                 "tools": tools,
                 "per_server": dict(sorted(per_server.items(), key=lambda kv: kv[1], reverse=True)),
-                "vectors": info.vectors_count or 0,
+                "vectors": points,
+                "points": points,
             }
         finally:
             client.close()

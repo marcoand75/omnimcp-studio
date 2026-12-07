@@ -10,11 +10,11 @@ class SearchTools:
         self.mcp_engine = mcp_engine
 
     async def __call__(self, query: str, limit: int = 10, scope: Optional[List[str]] = None,
-                      server_names: list[str] = None, enhanced: bool = True) -> ToolResult:
+                       server_names: list[str] = None, enhanced: bool = False) -> ToolResult:
         return await self.search(query, limit, scope, server_names, enhanced)
 
     async def search(self, query: str, limit: int = 10, scope: Optional[List[str]] = None,
-                    server_names: list[str] = None, enhanced: bool = True) -> ToolResult:
+                     server_names: list[str] = None, enhanced: bool = False) -> ToolResult:
         try:
             if enhanced:
                 enhanced_query = await self.mcp_engine.descriptor_service.enhance_query_with_llm(query)
@@ -33,11 +33,16 @@ class SearchTools:
             for result in all_results:
                 payload = result.get('payload', {})
                 if payload.get('type') == 'server':
+                    srv_name = payload.get('server_name')
+                    blocked = self.mcp_engine.get_blocked_tools(srv_name) or []
                     minimal_results.append({
                         "type": "server",
-                        "server_name": payload.get('server_name'),
+                        "server_name": srv_name,
                         "title": payload.get('title'),
-                        "score": result.get('score', 0)
+                        "score": round(result.get('score', 0), 4),
+                        "state": self.mcp_engine.get_server_state(srv_name),
+                        "blocked_tools": blocked,
+                        "hints": self.mcp_engine.get_server_hints(srv_name) or []
                     })
                 elif payload.get('type') == 'tool':
                     srv_name = payload.get('server_name')
@@ -47,8 +52,9 @@ class SearchTools:
                         "server_name": srv_name,
                         "tool_name": tl_name,
                         "title": payload.get('title'),
-                        "score": result.get('score', 0),
-                        "blocked": self.mcp_engine.is_tool_blocked(srv_name, tl_name)
+                        "score": round(result.get('score', 0), 4),
+                        "blocked": self.mcp_engine.is_tool_blocked(srv_name, tl_name),
+                        "server_state": self.mcp_engine.get_server_state(srv_name)
                     })
 
             result_text = f"Found {len(minimal_results)} results for query: '{query}'"
@@ -56,8 +62,9 @@ class SearchTools:
                 result_text += f" (scope: {scope})"
 
             guidance = "Next steps:\n"
-            guidance += "• For servers: Use get_server_info to see capabilities and limitations\n"
-            guidance += "• For tools: Use get_tool_details to see full schema before execution\n"
+            guidance += "• For servers: Use get_server_info to see capabilities, limitations and blocked tools\n"
+            guidance += "• For tools: Use get_tool_details to see the full input schema and required arguments\n"
+            guidance += "• execute_tool starts the server automatically if it is not running\n"
             guidance += "• Use list_server_tools to browse all tools from a specific server"
 
             return ToolResult(

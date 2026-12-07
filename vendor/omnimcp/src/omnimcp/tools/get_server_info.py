@@ -21,8 +21,15 @@ class GetServerInfoTool:
 
             info_text = f"Server: {server_name}\n"
             info_text += f"Title: {server_info.get('title')}\n"
-            info_text += f"Tools: {server_info.get('nb_tools')}\n\n"
-            info_text += f"Summary: {server_info.get('summary')}\n\n"
+            info_text += f"Tools: {server_info.get('nb_tools')}\n"
+            info_text += f"Runtime state: {self.mcp_engine.get_server_state(server_name)}\n"
+            blocked = self.mcp_engine.get_blocked_tools(server_name) or []
+            info_text += f"Blocked tools: {', '.join(blocked) if blocked else 'none'}\n"
+            info_text += f"Ignored: {self.mcp_engine.is_server_ignored(server_name)}\n"
+            hints = self.mcp_engine.get_server_hints(server_name) or []
+            if hints:
+                info_text += f"Hints: {', '.join(hints)}\n"
+            info_text += f"\nSummary: {server_info.get('summary')}\n\n"
 
             info_text += "Capabilities:\n"
             for cap in server_info.get('capabilities'):
@@ -34,7 +41,8 @@ class GetServerInfoTool:
 
             guidance = f"Next steps:\n"
             guidance += f"• Use list_server_tools('{server_name}') to see available tools\n"
-            guidance += f"• Use manage_server('{server_name}', 'start') to start the server for execution"
+            guidance += f"• Use get_tool_details('{server_name}', 'tool_name') for the input schema\n"
+            guidance += f"• execute_tool starts the server automatically if it is not running"
 
             return ToolResult(
                 content=[

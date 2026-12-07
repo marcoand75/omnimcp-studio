@@ -1,3 +1,4 @@
+import json
 from fastmcp.tools.tool import ToolResult
 from mcp.types import TextContent
 
@@ -28,21 +29,36 @@ class GetToolDetailsTool:
                 )
 
             is_blocked = self.mcp_engine.is_tool_blocked(server_name, tool_name)
+            state = self.mcp_engine.get_server_state(server_name)
+            schema = tool_info.get('tool_schema') or {}
+            required = schema.get('required', []) if isinstance(schema, dict) else []
+            properties = schema.get('properties', {}) if isinstance(schema, dict) else {}
 
-            details = f"Tool: {tool_name} (from {server_name})\n"
+            details = f"Tool: {tool_name} (server: {server_name})\n"
+            details += f"Server state: {state}\n"
             if is_blocked:
                 details += "⚠️ WARNING: This tool is BLOCKED and cannot be executed.\n"
             details += f"\nDescription: {tool_info.get('tool_description', 'No description available')}\n\n"
-            details += f"Schema:\n{tool_info.get('tool_schema', 'No schema available')}\n"
+            details += f"Input schema:\n{json.dumps(schema, indent=2)}\n"
+            if required:
+                details += f"\nRequired arguments: {', '.join(required)}\n"
+                details += "Argument types:\n"
+                for name in required:
+                    field = properties.get(name, {}) if isinstance(properties, dict) else {}
+                    details += f"  • {name}: {field.get('type', 'any')}\n"
+            else:
+                details += "\nRequired arguments: none\n"
+            details += f"\nTitle: {tool_info.get('title', '-')}\n"
+            details += f"Summary: {tool_info.get('summary', '-')}\n"
 
-            guidance = "IMPORTANT: Review this schema carefully before execution!\n\n"
+            guidance = "IMPORTANT: provide exactly the required arguments, with these types.\n\n"
             if is_blocked:
                 guidance = "⚠️ This tool is blocked and will fail if you try to execute it.\n\n"
-            guidance += "Next steps:\n"
-            guidance += f"Ensure server is running: manage_server('{server_name}', 'start')\n"
-            guidance += f"Execute: execute_tool('{server_name}', '{tool_name}', arguments)\n"
-            guidance += "Always provide correct arguments matching the schema above"
-            guidance += "For long running tool, consider to launch them in background and poll for results."
+            else:
+                guidance += "Next steps:\n"
+                guidance += f"Execute: execute_tool(server_name='{server_name}', tool_name='{tool_name}', arguments={{...}})\n"
+                guidance += "The server is started automatically by execute_tool if needed.\n"
+                guidance += "For long running tools, use in_background=true and poll_task_result(task_id=...)."
 
             return ToolResult(
                 content=[

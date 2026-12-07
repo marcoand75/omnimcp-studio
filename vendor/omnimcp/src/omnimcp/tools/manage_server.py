@@ -20,26 +20,32 @@ class ManageServerTool:
             match action:
                 case "start":
                     success, message = await self.mcp_engine.start_mcp_server(server_name)
-                    result_text = f"Server '{server_name}' start {'successful' if success else 'failed' } message : {message}"
                 case "shutdown":
                     success, message = await self.mcp_engine.shutdown_mcp_server(server_name)
-                    result_text = f"Server '{server_name}' shutdown {'successful' if success else 'failed'} message : {message}"
                 case _:
                     return ToolResult(
                         content=[TextContent(type="text", text=f"Invalid action: {action}. Use 'start' or 'shutdown'.")]
                     )
 
+            state = self.mcp_engine.get_server_state(server_name)
+            result_text = (
+                f"Server '{server_name}' {action} {'successful' if success else 'failed'}\n"
+                f"state: {state}\n"
+                f"message: {message}"
+            )
+
             guidance = "Next steps:\n"
             if action == "start" and success:
-                guidance += f"• Server is ready for tool execution\n"
+                guidance += f"• Server is ready for tool execution (state={state})\n"
                 guidance += f"• Use list_server_tools('{server_name}') to browse available tools\n"
                 guidance += f"• Use execute_tool('{server_name}', 'tool_name', arguments) to run tools"
             elif action == "shutdown" and success:
-                guidance += f"• Server session has been terminated\n"
+                guidance += f"• Server session has been terminated (state={state})\n"
                 guidance += f"• Use manage_server('{server_name}', 'start') to restart when needed"
             else:
-                guidance += "• Check server configuration and try again\n"
-                guidance += "• Verify server exists in your MCP config file"
+                guidance += "• Check the server configuration in mcp-servers.json\n"
+                guidance += "• Verify the command/args and any required environment variables\n"
+                guidance += f"• Server reported state: {state}"
 
             return ToolResult(
                 content=[

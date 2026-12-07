@@ -14,7 +14,7 @@ class ContentManager:
     def __init__(
         self,
         storage_path: str,
-        openai_api_key: str,
+        openai_api_key: Optional[str],
         max_tokens: int = 2000,
         describe_images: bool = True,
         vision_model: str = "gpt-4.1-mini",
@@ -28,9 +28,13 @@ class ContentManager:
         self.base_url = base_url
         self.encoder = tiktoken.get_encoding("cl100k_base")
 
+    @property
+    def effective_api_key(self) -> str:
+        return self.openai_api_key or "not-needed"
+
     async def __aenter__(self) -> Self:
         self.storage_path.mkdir(parents=True, exist_ok=True)
-        self.client = AsyncOpenAI(api_key=self.openai_api_key, base_url=self.base_url)
+        self.client = AsyncOpenAI(api_key=self.effective_api_key, base_url=self.base_url)
         logger.info(f"ContentManager initialized with storage at {self.storage_path}")
         return self
 
@@ -69,14 +73,22 @@ class ContentManager:
         })
 
         preview = self.encoder.decode(tokens[:self.max_tokens])
+        instructions = [f'get_content(ref_id="{ref_id}")  # contenuto completo']
+        instructions += [f'get_content(ref_id="{ref_id}", chunk_index={i})  # parte {i + 1}/{len(chunks)}'
+                         for i in range(len(chunks))]
         return [{
             "type": "text",
             "text": (
                 f"{preview}\n\n"
                 f"---\n"
-                f"[Content truncated: {len(chunks)} chunks, {len(tokens)} tokens total]\n"
-                f"[Reference: {ref_id}]\n"
-                f"[Use get_content(ref_id=\"{ref_id}\") to retrieve full content or specific chunks]"
+                f"[CONTENT OFFLOADED]\n"
+                f"reason: text exceeded {self.max_tokens} tokens\n"
+                f"ref_id: {ref_id}\n"
+                f"total_chunks: {len(chunks)}\n"
+                f"total_tokens: {len(tokens)}\n"
+                f"chunk_size_tokens: {self.max_tokens}\n"
+                f"Come recuperare il contenuto (usa una riga per chiamata):\n"
+                + "\n".join(f"  {line}" for line in instructions)
             )
         }]
 
@@ -97,9 +109,12 @@ class ContentManager:
         return [{
             "type": "text",
             "text": (
-                f"[Image: {description}]\n"
-                f"[Reference: {ref_id}]\n"
-                f"[Use get_content(ref_id=\"{ref_id}\") to retrieve the image]"
+                f"[IMAGE OFFLOADED]\n"
+                f"description: {description}\n"
+                f"mime_type: {mime_type}\n"
+                f"ref_id: {ref_id}\n"
+                f"described: {self.describe_images}\n"
+                f"Per recuperare l'immagine originale: get_content(ref_id=\"{ref_id}\")"
             )
         }]
 
@@ -116,10 +131,10 @@ class ContentManager:
         return [{
             "type": "text",
             "text": (
-                f"[Audio file stored]\n"
-                f"[MimeType: {mime_type}]\n"
-                f"[Reference: {ref_id}]\n"
-                f"[Use get_content(ref_id=\"{ref_id}\") to retrieve the audio]"
+                f"[AUDIO OFFLOADED]\n"
+                f"mime_type: {mime_type}\n"
+                f"ref_id: {ref_id}\n"
+                f"Per recuperare l'audio originale: get_content(ref_id=\"{ref_id}\")"
             )
         }]
 
