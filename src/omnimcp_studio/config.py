@@ -20,10 +20,10 @@ def state_dir() -> Path:
 
 @dataclass
 class AppPaths:
-    omnimcp_dir: str = r"E:\OMNIMCP\omnimcp"
+    omnimcp_dir: str = r"E:\OMNIMCP-Studio\omnimcp"
     transport: str = "http"
     host: str = "0.0.0.0"
-    port: int = 8000
+    port: int = 18000
     theme: str = "light"
     language: str = "it"
     refresh_seconds: int = 20

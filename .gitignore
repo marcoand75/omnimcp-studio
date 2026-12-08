@@ -16,3 +16,10 @@ tool_offloaded_data/
 state.json
 studio-state*.json
 *.log.bak
+
+# deployment e server locali: vivono nel repository di lavoro, non in git
+/omnimcp/
+/mcp/
+
+# risorse generate dall'icona (rigenerate a runtime)
+src/omnimcp_studio/resources/icon.png
