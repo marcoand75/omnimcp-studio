@@ -6,16 +6,12 @@ import os
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
-    QComboBox,
-    QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QMessageBox,
     QProgressBar,
     QPushButton,
-    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -86,20 +82,14 @@ class OperationsView(QWidget):
         return group
 
     def _server_group(self) -> QGroupBox:
+        """Qui si AVVIA/FERMA il server: trasporto/host/porta si impostano in Impostazioni."""
         group = QGroupBox(i18n.tr("act.group.server"))
-        layout = QFormLayout(group)
+        layout = QVBoxLayout(group)
 
-        form = QHBoxLayout()
-        self.transport = QComboBox()
-        self.transport.addItems(["http", "stdio"])
-        self.transport.setCurrentText(self.paths.transport)
-        self.host = QLineEdit(self.paths.host)
-        self.port = QSpinBox()
-        self.port.setRange(1, 65535)
-        self.port.setValue(self.paths.port)
-        layout.addRow(i18n.tr("act.transport"), self.transport)
-        layout.addRow(i18n.tr("act.host"), self.host)
-        layout.addRow(i18n.tr("act.port"), self.port)
+        self.target_label = QLabel()
+        self.target_label.setObjectName("muted")
+        layout.addWidget(self.target_label)
+        self._refresh_target()
 
         buttons = QHBoxLayout()
         start_button = QPushButton(i18n.tr("act.start_server"))
@@ -110,8 +100,15 @@ class OperationsView(QWidget):
         buttons.addWidget(start_button)
         buttons.addWidget(stop_button)
         buttons.addStretch(1)
-        layout.addRow("", buttons)
+        layout.addLayout(buttons)
         return group
+
+    def _refresh_target(self) -> None:
+        if self.paths.transport == "http":
+            target = f"http://{self.paths.host}:{self.paths.port}"
+        else:
+            target = "stdio"
+        self.target_label.setText(f"{i18n.tr('act.group.server')}: {target}")
 
     def _tools_group(self) -> QGroupBox:
         group = QGroupBox(i18n.tr("act.group.tools"))
@@ -128,12 +125,6 @@ class OperationsView(QWidget):
         return group
 
     # ------------------------------------------------------------- logica
-    def _apply_server_defaults(self) -> None:
-        self.paths.transport = self.transport.currentText()
-        self.paths.host = self.host.text().strip() or self.paths.host
-        self.paths.port = self.port.value()
-        self.settings_changed.emit()
-
     def _on_started(self, task: str, rid: int) -> None:
         self.progress.setVisible(True)
         self.progress.setRange(0, 0)
@@ -143,18 +134,25 @@ class OperationsView(QWidget):
             self.progress.setRange(0, maximum)
             self.progress.setValue(value)
 
+    def set_progress_finished(self) -> None:
+        self.progress.setVisible(False)
+
     def _on_finished(self, task: str, ok: bool, code: int, rid: int) -> None:
         self.progress.setVisible(False)
 
     def retranslate(self) -> None:
-        # ricostruisce le etichette dei gruppi senza perdere lo stato
         for index, key in enumerate(
             ("act.group.env", "act.group.index", "act.group.server", "act.group.tools")
         ):
             widget = self.layout().itemAt(index + 1).widget()
             if isinstance(widget, QGroupBox):
                 widget.setTitle(i18n.tr(key))
+        self._refresh_target()
         self.layout().update()
+
+    def refresh_settings(self) -> None:
+        """Chiamata quando le impostazioni (host/porta/trasporto) cambiano."""
+        self._refresh_target()
 
     def _open(self, target) -> None:
         path = str(target)

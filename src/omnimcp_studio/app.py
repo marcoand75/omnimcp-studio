@@ -82,6 +82,7 @@ class MainWindow(QMainWindow):
         # (evitava di stampare ogni riga due volte).
         self.runner.phase.connect(self._set_phase)
         self.runner.started.connect(self._on_runner_started)
+        self.runner.ready.connect(self._on_runner_ready)
         self.runner.finished.connect(self._on_runner_finished)
         self.config_editor.config_changed.connect(self._on_config_changed)
         self.servers.config_changed.connect(self._on_config_changed)
@@ -96,6 +97,10 @@ class MainWindow(QMainWindow):
         self._apply_refresh_interval()
 
         self._on_settings_changed()
+        # all'avvio nessun processo è in esecuzione: stato "fermo", nessuna barra
+        self.state_label.setText(i18n.tr("dash.state.stopped"))
+        self.progress.setVisible(False)
+        self.dashboard.set_state(running=False, working=False)
         self._set_phase(f"{i18n.tr('app.name')} {__version__}")
 
     # ------------------------------------------------------------- chrome
@@ -250,16 +255,24 @@ class MainWindow(QMainWindow):
     def _on_runner_started(self, task: str, rid: int) -> None:
         self.progress.setVisible(True)
         self.state_label.setText(i18n.tr("dash.state.working"))
-        self.dashboard.set_state(running=True, working=True)
+        self.dashboard.set_state(running=False, working=True)
+
+    def _on_runner_ready(self, message: str) -> None:
+        """Il processo è avviato e operativo: non è più una 'operazione in corso'."""
+        self.progress.setVisible(False)
+        self.state_label.setText(i18n.tr("dash.state.running"))
+        self.dashboard.set_state(running=True, working=False)
+        self.operations.set_progress_finished()
 
     def _on_runner_finished(self, task: str, ok: bool, code: int, rid: int) -> None:
         self.progress.setVisible(False)
-        running = self.runner.running
-        self.state_label.setText(
-            i18n.tr("dash.state.working") if running
-            else (i18n.tr("dash.state.running") if running else i18n.tr("dash.state.stopped"))
-        )
-        self.dashboard.set_state(running=False, working=False)
+        self.operations.set_progress_finished()
+        if self.runner.running:
+            self.state_label.setText(i18n.tr("dash.state.working"))
+            self.dashboard.set_state(running=False, working=True)
+        else:
+            self.state_label.setText(i18n.tr("dash.state.stopped"))
+            self.dashboard.set_state(running=False, working=False)
         if not ok:
             self._set_phase(i18n.tr("run.fail").format(code=code))
 
@@ -268,6 +281,7 @@ class MainWindow(QMainWindow):
 
     def _on_settings_changed(self) -> None:
         self._apply_refresh_interval()
+        self.operations.refresh_settings()
         self.refresh_all()
 
     def _about(self) -> None:

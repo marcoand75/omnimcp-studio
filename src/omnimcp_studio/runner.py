@@ -23,8 +23,11 @@ class Runner(QObject):
     line = Signal(str)
     progress = Signal(int, int)         # valore, massimo (0 = indeterminato)
     phase = Signal(str)
+    ready = Signal(str)                 # processo avviato e operativo (server in ascolto)
     finished = Signal(str, bool, int, int)  # nome task, ok, exit code, id richiesta
     data_changed = Signal()
+
+    TASK_SERVER = "Server"
 
     def __init__(self, paths: AppPaths, bus: LogBus) -> None:
         super().__init__()
@@ -35,12 +38,19 @@ class Runner(QObject):
         self.request_id = 0
         self.tools_done = 0
         self.started_monotonic = 0.0
+        self.long_running = False
+        self.server_ready = False
         self._last_line = ""
 
     # ---------------------------------------------------------------- utils
     @property
     def running(self) -> bool:
         return self.proc is not None and self.proc.state() != QProcess.NotRunning
+
+    @property
+    def busy(self) -> bool:
+        """Vera operazione in corso (indicizzazione, setup, ...), non il server avviato."""
+        return self.running and not (self.long_running and self.server_ready)
 
     def _emit(self, text: str, *, err: bool = False) -> None:
         text = text.rstrip("\r\n")
@@ -84,8 +94,12 @@ class Runner(QObject):
             )
             self.data_changed.emit()
             return
-        if "Uvicorn running on" in text or "transport 'stdio'" in text:
+        if "Uvicorn running on" in text or "transport 'stdio'" in text or "indexed servers" in text:
+            # il processo è attivo: non è più una "operazione in corso"
+            self.server_ready = True
             self.phase.emit("Server in esecuzione")
+            self.ready.emit(text)
+            self.progress.emit(100, 100)
             return
 
     # ----------------------------------------------------------- esecuzione
@@ -96,6 +110,8 @@ class Runner(QObject):
 
         self.task = task
         self.tools_done = 0
+        self.long_running = task == self.TASK_SERVER
+        self.server_ready = False
         self.started_monotonic = time.time()
         self.request_id = self.bus.new_request(task)
 

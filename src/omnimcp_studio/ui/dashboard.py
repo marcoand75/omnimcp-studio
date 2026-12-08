@@ -45,6 +45,7 @@ class DashboardView(QWidget):
         hero = QGroupBox()
         hero_layout = QVBoxLayout(hero)
         top = QHBoxLayout()
+        self._hero_top = top
         self.led = status_led("stopped")
         self.phase = QLabel(i18n.tr("dash.state.stopped"))
         self.phase.setObjectName("muted")
@@ -143,12 +144,11 @@ class DashboardView(QWidget):
 
     def set_state(self, running: bool, working: bool = False) -> None:
         state = "working" if working else ("running" if running else "stopped")
-        index = self.layout().itemAt(0)
-        layout = index.layout()
-        layout.removeWidget(self.led)
+        # il LED vive nel layout dell'intestazione (hero), non nel layout radice
+        self._hero_top.removeWidget(self.led)
         self.led.deleteLater()
         self.led = status_led(state)
-        layout.insertWidget(0, self.led)
+        self._hero_top.insertWidget(0, self.led)
         self.card_state.set_value({
             "running": i18n.tr("dash.state.running"),
             "stopped": i18n.tr("dash.state.stopped"),
