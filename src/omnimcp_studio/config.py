@@ -24,8 +24,21 @@ class AppPaths:
     transport: str = "http"
     host: str = "0.0.0.0"
     port: int = 8000
-    theme: str = "dark"
+    theme: str = "light"
+    language: str = "it"
+    refresh_seconds: int = 20
+    close_to_tray: bool = False
     log_font: int = 10
+
+    def reset_to_defaults(self) -> None:
+        """Ripristina i valori predefiniti (tema chiaro, italiano, senza tray)."""
+        self.theme = "light"
+        self.language = "it"
+        self.refresh_seconds = 20
+        self.close_to_tray = False
+        self.transport = "http"
+        self.host = "0.0.0.0"
+        self.port = 8000
 
     # ---- percorsi derivati -------------------------------------------------
     @property

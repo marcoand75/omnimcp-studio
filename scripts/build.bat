@@ -9,7 +9,9 @@ uv sync --extra build || goto :error
 echo [Studio] Build PyInstaller in corso (puo' richiedere alcuni minuti)...
 uv run pyinstaller --noconfirm --clean --windowed ^
   --name OmniMCP-Studio ^
+  --icon "%CD%\src\omnimcp_studio\resources\icon.ico" ^
   --paths "%CD%\src" ^
+  --add-data "%CD%\src\omnimcp_studio\resources\icon.ico;omnimcp_studio/resources" ^
   --collect-submodules omnimcp ^
   --collect-submodules omnimcp_studio ^
   --hidden-import PySide6.QtCharts ^

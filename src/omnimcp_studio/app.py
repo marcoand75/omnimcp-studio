@@ -2,74 +2,34 @@
 
 from __future__ import annotations
 
+import os
 import sys
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QAction, QGuiApplication
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QLabel,
     QMainWindow,
     QMessageBox,
     QProgressBar,
     QStatusBar,
+    QSystemTrayIcon,
     QTabWidget,
 )
 
-from . import __version__
+from . import __version__, i18n, theme
+from . import icon as icon_module
 from .bus import LogBus
 from .config import AppPaths
 from .runner import Runner
-from .ui.actions_view import ActionsView
 from .ui.config_editor import ConfigEditorView
 from .ui.dashboard import DashboardView
 from .ui.logs_view import LogsView
+from .ui.operations_view import OperationsView
 from .ui.servers_view import ServersView
 from .ui.settings_view import SettingsView
-
-STYLE_SHEET_DARK = """
-QWidget { background: #0d1117; color: #e6edf3; font-size: 13px; }
-QMainWindow, QTabWidget::pane { background: #0d1117; border: 1px solid #21262d; }
-QTabBar::tab { background: #161b22; color: #8b949e; padding: 8px 14px; margin-right: 2px; border-radius: 4px; }
-QTabBar::tab:selected { background: #1f6feb; color: #ffffff; }
-QGroupBox { border: 1px solid #21262d; border-radius: 8px; margin-top: 10px; padding: 10px; font-weight: 600; }
-QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; color: #58a6ff; }
-QPushButton { background: #21262d; border: 1px solid #30363d; border-radius: 6px; padding: 6px 12px; }
-QPushButton:hover { background: #30363d; border-color: #8b949e; }
-QPushButton:pressed { background: #161b22; }
-QLineEdit, QPlainTextEdit, QComboBox, QSpinBox, QTableWidget {
-    background: #010409; border: 1px solid #30363d; border-radius: 6px; padding: 4px;
-}
-QHeaderView::section { background: #161b22; color: #8b949e; border: 0; padding: 6px; }
-QTableWidget { gridline-color: #21262d; }
-QFrame#card { background: #161b22; border: 1px solid #21262d; border-radius: 10px; }
-QLabel#cardTitle { color: #8b949e; font-size: 11px; text-transform: uppercase; }
-QLabel#cardValue { color: #f0f6fc; font-size: 22px; font-weight: 700; }
-QLabel#cardHint { color: #6e7681; font-size: 11px; }
-QLabel#muted { color: #8b949e; font-size: 11px; }
-QStatusBar { background: #161b22; color: #8b949e; }
-QMenuBar { background: #161b22; color: #e6edf3; }
-QMenuBar::item:selected { background: #21262d; }
-QMenu { background: #161b22; border: 1px solid #30363d; }
-QMenu::item:selected { background: #1f6feb; }
-"""
-
-STYLE_SHEET_LIGHT = """
-QWidget { background: #f6f8fa; color: #1f2328; font-size: 13px; }
-QTabBar::tab { background: #eaeef2; color: #57606a; padding: 8px 14px; margin-right: 2px; border-radius: 4px; }
-QTabBar::tab:selected { background: #0969da; color: #ffffff; }
-QGroupBox { border: 1px solid #d0d7de; border-radius: 8px; margin-top: 10px; padding: 10px; font-weight: 600; }
-QGroupBox::title { color: #0969da; }
-QPushButton { background: #ffffff; border: 1px solid #d0d7de; border-radius: 6px; padding: 6px 12px; }
-QPushButton:hover { background: #f3f4f6; }
-QLineEdit, QPlainTextEdit, QComboBox, QSpinBox, QTableWidget {
-    background: #ffffff; border: 1px solid #d0d7de; border-radius: 6px; padding: 4px;
-}
-QFrame#card { background: #ffffff; border: 1px solid #d0d7de; border-radius: 10px; }
-QLabel#cardTitle { color: #57606a; font-size: 11px; }
-QLabel#cardValue { color: #1f2328; font-size: 22px; font-weight: 700; }
-QLabel#muted { color: #57606a; font-size: 11px; }
-"""
 
 
 class MainWindow(QMainWindow):
@@ -78,158 +38,339 @@ class MainWindow(QMainWindow):
         self.paths = paths
         self.bus = LogBus()
         self.runner = Runner(paths, self.bus)
+        self.tray = None
 
-        self.setWindowTitle("OmniMCP-Studio — gestione OmniMCP")
-        self.resize(1280, 820)
+        self.setWindowTitle("OmniMCP-Studio")
+        self.resize(1240, 820)
+        self.setMinimumSize(1024, 680)
         QGuiApplication.setApplicationDisplayName("OmniMCP-Studio")
 
         tabs = QTabWidget()
         tabs.setDocumentMode(True)
+        self.tabs = tabs
+
         self.dashboard = DashboardView(paths, self.runner, self.bus)
         self.servers = ServersView(paths, self.runner)
         self.config_editor = ConfigEditorView(paths)
+        self.operations = OperationsView(paths, self.runner, self.bus)
         self.logs = LogsView(self.bus, paths)
-        self.actions = ActionsView(paths, self.runner, self.bus)
         self.settings = SettingsView(paths)
-        tabs.addTab(self.dashboard, "Dashboard")
-        tabs.addTab(self.servers, "Server")
-        tabs.addTab(self.config_editor, "Configurazione")
-        tabs.addTab(self.actions, "Azioni")
-        tabs.addTab(self.logs, "Log")
-        tabs.addTab(self.settings, "Impostazioni")
+
+        for view, key in (
+            (self.dashboard, "tab.dashboard"),
+            (self.servers, "tab.servers"),
+            (self.config_editor, "tab.config"),
+            (self.operations, "tab.operations"),
+            (self.logs, "tab.logs"),
+            (self.settings, "tab.settings"),
+        ):
+            tabs.addTab(view, i18n.tr(key))
+        self.tab_keys = [
+            "tab.dashboard", "tab.servers", "tab.config",
+            "tab.operations", "tab.logs", "tab.settings",
+        ]
+        self._views = [self.dashboard, self.servers, self.config_editor,
+                       self.operations, self.logs, self.settings]
         self.setCentralWidget(tabs)
 
         self._build_statusbar()
         self._build_menu()
+        self._build_tray()
 
+        self.dashboard.quick_action.connect(self._quick_action)
         self.bus.line.connect(self.logs.append)
         self.runner.phase.connect(self._set_phase)
-        self.runner.finished.connect(self._on_finished)
+        self.runner.started.connect(self._on_runner_started)
+        self.runner.finished.connect(self._on_runner_finished)
         self.config_editor.config_changed.connect(self._on_config_changed)
         self.servers.config_changed.connect(self._on_config_changed)
+        self.operations.settings_changed.connect(self._on_settings_changed)
         self.settings.changed.connect(self._on_settings_changed)
-        self.actions.settings_changed.connect(self._on_settings_changed)
+        self.settings.language_changed.connect(self._on_language_changed)
+        self.settings.theme_changed.connect(lambda: theme.apply(QApplication.instance(), self.paths.theme))
 
-        self.apply_theme(paths.theme)
-        self._set_phase("Pronto. OmniMCP-Studio avviato.")
-        self.logs.view.setPlainText("")
+        i18n.translator.subscribe(self.retranslate)
+        self._refresh_timer = QTimer(self)
+        self._refresh_timer.timeout.connect(self._auto_refresh)
+        self._apply_refresh_interval()
+
+        self._on_settings_changed()
+        self._set_phase(f"{i18n.tr('app.name')} {__version__}")
 
     # ------------------------------------------------------------- chrome
     def _build_statusbar(self) -> None:
         bar = QStatusBar()
         self.setStatusBar(bar)
-        self.phase_label = QLabel("Pronto")
+        self.state_label = QLabel(i18n.tr("dash.state.stopped"))
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
-        self.progress.setMaximumWidth(220)
+        self.progress.setMaximumWidth(200)
         self.progress.setVisible(False)
-        self.state_label = QLabel("fermo")
-        bar.addWidget(self.state_label, 1)
+        self.phase_label = QLabel("")
+        bar.addWidget(self.state_label)
         bar.addPermanentWidget(self.progress)
         bar.addPermanentWidget(self.phase_label)
 
     def _build_menu(self) -> None:
-        menu = self.menuBar().addMenu("&File")
-        save_action = QAction("Salva impostazioni", self)
-        save_action.triggered.connect(self.paths.save_state)
-        menu.addAction(save_action)
-        quit_action = QAction("Esci", self)
-        quit_action.triggered.connect(self.close)
-        menu.addAction(quit_action)
+        menu_file = self.menuBar().addMenu(i18n.tr("menu.file"))
+        menu_file.addAction(i18n.tr("menu.save_settings"), self.paths.save_state)
+        menu_file.addSeparator()
+        menu_file.addAction(i18n.tr("menu.quit"), self.close)
 
-        tools = self.menuBar().addMenu("&Strumenti")
-        index_action = QAction("Indicizza", self)
-        index_action.triggered.connect(self.runner.run_index)
-        tools.addAction(index_action)
-        serve_action = QAction("Avvia server", self)
-        serve_action.triggered.connect(self.runner.run_serve)
-        tools.addAction(serve_action)
-        stop_action = QAction("Ferma processo", self)
-        stop_action.triggered.connect(self.runner.stop)
-        tools.addAction(stop_action)
-        tools.addSeparator()
-        doctor_action = QAction("Diagnostica", self)
-        doctor_action.triggered.connect(self.runner.run_doctor)
-        tools.addAction(doctor_action)
-        refresh_action = QAction("Aggiorna statistiche", self)
-        refresh_action.triggered.connect(self.dashboard.refresh_data)
-        tools.addAction(refresh_action)
+        menu_tools = self.menuBar().addMenu(i18n.tr("menu.tools"))
+        menu_tools.addAction(i18n.tr("menu.index"), self.runner.run_index)
+        menu_tools.addAction(i18n.tr("menu.start"), self._start_server)
+        menu_tools.addAction(i18n.tr("menu.stop"), self.runner.stop)
+        menu_tools.addSeparator()
+        menu_tools.addAction(i18n.tr("menu.doctor"), self.runner.run_doctor)
+        menu_tools.addAction(i18n.tr("menu.refresh"), self.refresh_all)
 
-        help_menu = self.menuBar().addMenu("&Aiuto")
-        about = QAction("Informazioni", self)
-        about.triggered.connect(self._about)
-        help_menu.addAction(about)
+        menu_view = self.menuBar().addMenu(i18n.tr("menu.view"))
+        self.theme_group = []
+        action_light = QAction(i18n.tr("menu.theme.light"), self, checkable=True)
+        action_dark = QAction(i18n.tr("menu.theme.dark"), self, checkable=True)
+        action_light.setChecked(self.paths.theme != "dark")
+        action_dark.setChecked(self.paths.theme == "dark")
+        action_light.triggered.connect(lambda: self._select_theme("light"))
+        action_dark.triggered.connect(lambda: self._select_theme("dark"))
+        self._theme_actions = {"light": action_light, "dark": action_dark}
+        theme_menu = menu_view.addMenu(i18n.tr("menu.theme"))
+        theme_menu.addActions([action_light, action_dark])
 
-    # ------------------------------------------------------------- eventi
+        self._language_actions = {}
+        language_menu = menu_view.addMenu(i18n.tr("menu.language"))
+        for code in ("it", "en"):
+            action = QAction({"it": "Italiano", "en": "English"}[code], self, checkable=True)
+            action.setChecked(i18n.translator.language == code)
+            action.triggered.connect(lambda _=False, c=code: self._select_language(c))
+            self._language_actions[code] = action
+            language_menu.addAction(action)
+
+        menu_help = self.menuBar().addMenu(i18n.tr("menu.help"))
+        menu_help.addAction(i18n.tr("menu.about"), self._about)
+
+        self._menus = {
+            "file": (menu_file, "menu.file"),
+            "tools": (menu_tools, "menu.tools"),
+            "view": (menu_view, "menu.view"),
+            "theme": (theme_menu, "menu.theme"),
+            "language": (language_menu, "menu.language"),
+            "help": (menu_help, "menu.help"),
+        }
+
+    def _build_tray(self) -> None:
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        self.tray = QSystemTrayIcon(self)
+        self.tray.setIcon(QApplication.instance().windowIcon())
+        self.tray.setToolTip("OmniMCP-Studio")
+        self.tray.activated.connect(self._on_tray_activated)
+
+        menu = self.tray.contextMenu()
+        if menu is None:
+            from PySide6.QtWidgets import QMenu
+
+            menu = QMenu(self)
+        self._tray_menu = menu
+        menu.clear()
+        menu.addAction(i18n.tr("tray.show"), self.show_normal)
+        menu.addAction(i18n.tr("tray.hide"), self.hide)
+        menu.addSeparator()
+        menu.addAction(i18n.tr("tray.quit"), self._quit_from_tray)
+        self.tray.setContextMenu(menu)
+        self.tray.show()
+
+    def _on_tray_activated(self, reason) -> None:  # noqa: ANN001
+        if reason == QSystemTrayIcon.ActivationReason.Trigger:
+            self.show_normal()
+
+    def show_normal(self) -> None:
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
+    def _quit_from_tray(self) -> None:
+        self._force_quit = True
+        self.close()
+        QApplication.instance().quit()
+
+    # ------------------------------------------------------------- azioni
+    def _quick_action(self, action: str) -> None:
+        if action == "start":
+            self._start_server()
+        elif action == "stop":
+            self.runner.stop()
+        elif action == "index":
+            self.runner.run_index()
+        elif action == "rebuild":
+            self.operations.rebuild_index()
+
+    def _start_server(self) -> None:
+        if self.runner.running:
+            self._set_phase(i18n.tr("run.busy"))
+            return
+        self.runner.run_serve()
+
+    def _select_theme(self, name: str) -> None:
+        self.paths.theme = name
+        self.paths.save_state()
+        theme.apply(QApplication.instance(), name)
+        for key, action in self._theme_actions.items():
+            action.setChecked(key == name)
+
+    def _select_language(self, code: str) -> None:
+        self.paths.language = code
+        self.paths.save_state()
+        i18n.translator.set_language(code)
+        for key, action in self._language_actions.items():
+            action.setChecked(key == code)
+
+    def _on_language_changed(self, code: str) -> None:
+        for key, action in self._language_actions.items():
+            action.setChecked(key == code)
+
+    def refresh_all(self) -> None:
+        self.dashboard.refresh_data()
+        self.servers.reload()
+
+    def _apply_refresh_interval(self) -> None:
+        self._refresh_timer.stop()
+        if self.paths.refresh_seconds > 0:
+            self._refresh_timer.start(self.paths.refresh_seconds * 1000)
+
+    def _auto_refresh(self) -> None:
+        if self.runner.running:
+            return
+        self.refresh_all()
+
     def _set_phase(self, text: str) -> None:
         self.phase_label.setText(text[:120])
 
-    def _on_finished(self, task: str, ok: bool, code: int, rid: int) -> None:
+    def _on_runner_started(self, task: str, rid: int) -> None:
+        self.progress.setVisible(True)
+        self.state_label.setText(i18n.tr("dash.state.working"))
+        self.dashboard.set_state(running=True, working=True)
+
+    def _on_runner_finished(self, task: str, ok: bool, code: int, rid: int) -> None:
         self.progress.setVisible(False)
-        self.state_label.setText("fermo")
-        if not ok and task:
-            QMessageBox.warning(self, task, f"Operazione terminata con errore (codice {code}).\nControlla la tab Log.")
+        running = self.runner.running
+        self.state_label.setText(
+            i18n.tr("dash.state.working") if running
+            else (i18n.tr("dash.state.running") if running else i18n.tr("dash.state.stopped"))
+        )
+        self.dashboard.set_state(running=False, working=False)
+        if not ok:
+            self._set_phase(i18n.tr("run.fail").format(code=code))
 
     def _on_config_changed(self) -> None:
-        self.dashboard.refresh_data()
+        self.refresh_all()
 
     def _on_settings_changed(self) -> None:
-        self.apply_theme(self.paths.theme)
-        self.logs.view.setFont(self._log_font())
-        self.dashboard.refresh_data()
-
-    def _log_font(self):
-        font = self.logs.view.font()
-        font.setPointSize(self.paths.log_font)
-        return font
-
-    def apply_theme(self, theme: str) -> None:
-        self.setStyleSheet(STYLE_SHEET_DARK if theme != "light" else STYLE_SHEET_LIGHT)
+        self._apply_refresh_interval()
+        self.refresh_all()
 
     def _about(self) -> None:
-        QMessageBox.about(
-            self,
-            "OmniMCP-Studio",
-            f"<b>OmniMCP-Studio</b> v{__version__}<br>"
-            "Interfaccia di gestione per OmniMCP (router MCP semantico).<br><br>"
-            "Derivato da OmniMCP © Ibrahima BA — licenza MIT (vedi NOTICE.md).",
-        )
+        QMessageBox.about(self, i18n.tr("about.title"), i18n.tr("about.body").format(version=__version__))
 
+    def retranslate(self) -> None:
+        for index, key in enumerate(self.tab_keys):
+            self.tabs.setTabText(index, i18n.tr(key))
+        for menu, key in self._menus.values():
+            menu.setTitle(i18n.tr(key))
+        for view in self._views:
+            view.retranslate()
+        self.state_label.setText(i18n.tr("dash.state.stopped") if not self.runner.running
+                                 else i18n.tr("dash.state.working"))
+        if self.tray is not None and self._tray_menu is not None:
+            self._tray_menu.clear()
+            self._tray_menu.addAction(i18n.tr("tray.show"), self.show_normal)
+            self._tray_menu.addAction(i18n.tr("tray.hide"), self.hide)
+            self._tray_menu.addSeparator()
+            self._tray_menu.addAction(i18n.tr("tray.quit"), self._quit_from_tray)
+        self._set_phase(f"{i18n.tr('app.name')} {__version__}")
+
+    # ------------------------------------------------------------- chiusura
     def closeEvent(self, event) -> None:  # noqa: ANN001
+        if getattr(self, "_force_quit", False):
+            self._shutdown_and_accept(event)
+            return
+
+        if self.paths.close_to_tray and self.tray is not None:
+            event.ignore()
+            self.hide()
+            self.tray.showMessage(
+                "OmniMCP-Studio",
+                i18n.tr("tray.minimized"),
+                QSystemTrayIcon.MessageIcon.Information,
+                3000,
+            )
+            return
+
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle(i18n.tr("close.title"))
+        dialog.setText(i18n.tr("close.question"))
+        checkbox = QCheckBox(i18n.tr("close.remember"))
+        dialog.setCheckBox(checkbox)
+        dialog.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        dialog.button(QMessageBox.StandardButton.Yes).setText(i18n.tr("close.yes"))
+        dialog.button(QMessageBox.StandardButton.No).setText(i18n.tr("close.no"))
+        answer = dialog.exec()
+
+        if answer == QMessageBox.StandardButton.Yes:
+            if checkbox.isChecked():
+                self.paths.close_to_tray = True
+                self.paths.save_state()
+            self._shutdown_and_accept(event)
+        else:
+            event.ignore()
+
+    def _shutdown_and_accept(self, event) -> None:
         self.runner.stop()
-        self.paths.save_state({"active_tab": self.centralWidget().currentIndex()})
-        super().closeEvent(event)
+        self._refresh_timer.stop()
+        self.paths.save_state({"active_tab": self.tabs.currentIndex()})
+        event.accept()
 
 
 def main() -> int:
     paths = AppPaths().load_state()
+    i18n.translator.set_language(paths.language)
+
     app = QApplication(sys.argv)
     app.setApplicationName("OmniMCP-Studio")
     app.setApplicationVersion(__version__)
-    app.setStyle("Fusion")
+
+    app_icon = icon_module.app_icon()
+    app.setWindowIcon(app_icon)
+
+    theme.apply(app, paths.theme)
 
     from .ui.splash import Splash
 
     splash = Splash(__version__)
+    splash.setPixmap(icon_module.draw_pixmap(256))
     splash.show()
     app.processEvents()
-
-    steps = (
-        lambda: None,
-        lambda: None,
-        lambda: paths.load_state(),
-        lambda: app.setStyleSheet(STYLE_SHEET_DARK if paths.theme != "light" else STYLE_SHEET_LIGHT),
-    )
 
     def open_window() -> None:
         window = MainWindow(paths)
         window.show()
         splash.close()
-        # Mantieni un riferimento esplicito: senza, il GC distrugge la finestra e
-        # QApplication esce subito (quitOnLastWindowClosed).
         app._studio_splash = splash
         app._studio_window = window
+        if window.tray is not None:
+            window.tray.showMessage("OmniMCP-Studio", i18n.tr("tray.started"),
+                                    QSystemTrayIcon.MessageIcon.Information, 2500)
 
     splash.finished.connect(open_window)
-    splash.run_sequence(list(steps))
-    return app.exec()
+    splash.run_sequence([
+        lambda: None,
+        lambda: paths.load_state(),
+        lambda: icon_module.save_resources(),
+        lambda: None,
+    ])
+    code = app.exec()
+    # Alcune dipendenze (pyzmq/tornado) lasciano thread non-daemon: garantiamo la chiusura
+    # del processo. Lo stato è già salvato in closeEvent.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)

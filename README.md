@@ -1,7 +1,7 @@
 # OmniMCP-Studio
 
 Interfaccia grafica (PySide6) per la gestione completa di [OmniMCP](https://github.com/milkymap/omnimcp):
-stato del server, statistiche dell'indice, editor dei file di configurazione, indicizzazione,
+stato del servizio, statistiche dell'indice, editor dei file di configurazione, indicizzazione,
 avvio/stop, diagnostica e log live.
 
 > Derivato da **OmniMCP** — Copyright (c) 2025 Ibrahima BA — licenza **MIT**.
@@ -9,14 +9,22 @@ avvio/stop, diagnostica e log live.
 
 ## Cosa fa
 
-| Tab | Contenuto |
+Sei pannelli, tema **chiaro di default** (scuro opzionale dal menu *Visualizza*), **lingua IT/EN**
+commutabile al volo, icona propria, **aggiornamento automatico** delle statistiche e
+riduzione a icona nella barra delle applicazioni.
+
+| Pannello | Contenuto |
 |-----|-----------|
-| **Dashboard** | stato del server, card statistiche (attivi/ignorati/indicizzati/tool/vettori/errori), grafico a barre dei tool per server, torta attivi/ignorati, tabella attività e richieste con durata |
-| **Server** | elenco server da `mcp-servers.json`, attivazione/disattivazione (`ignore`), tool indicizzati per server, indicizza/ricostruisci indice per singolo server |
-| **Configurazione** | editor di `mcp-servers.json`, `.env`, `mcp-servers.env` con validazione, backup `.bak` alla salvataggio, formattazione JSON |
-| **Azioni** | crea/aggiorna ambiente locale (`uv sync`), indicizza, ricostruisci indice da zero, elimina indice, avvia server (http/stdio) con host/porta, ferma processo, diagnostica, apertura cartelle |
-| **Log** | console live dell'output OmniMCP con filtro testo/livello, salvataggio su file, scorrimento automatico |
-| **Impostazioni** | cartella deployment, tema chiaro/scuro, trasporto/host/porta predefiniti, dimensione carattere log, stato persistito |
+| **Dashboard** | stato del servizio, azioni rapide (avvia/ferma/indicizza/ricostruisci), indicatori (attivi, ignorati, configurati, indicizzati, tool, errori), grafico tool per server, torta attivi/ignorati, attività recente |
+| **Server MCP** | ricerca, attivazione/disattivazione (`ignore`), tool indicizzati per server, indicizza/ricostruisci il singolo server |
+| **Configurazione** | editor di `mcp-servers.json`, `.env`, `mcp-servers.env` con validazione, backup `.bak`, formattazione JSON |
+| **Operazioni** | ambiente (`uv sync`), indice (indicizza / ricostruisci / elimina), server (trasporto, host, porta, avvia, ferma), strumenti (diagnostica, apertura cartelle) con barra di avanzamento |
+| **Log** | console live con filtri testo/livello, scorrimento automatico, salvataggio |
+| **Impostazioni** | lingua, tema, cartella deployment, trasporto/host/porta, intervallo di aggiornamento automatico, riduci a icona, ripristino predefiniti |
+
+### Chiusura e barra delle applicazioni
+- Con **"Riduci a icona"** attivo la chiusura nasconde l'app (menu tray: mostra / nascondi / esci).
+- Con l'opzione disattiva viene chiesta conferma, con possibilità di non farlo più chiedere.
 
 ## Requisiti
 
@@ -52,8 +60,11 @@ src/omnimcp_studio/     # codice dell'interfaccia
   runner.py             # esecuzione index/serve/uv sync via QProcess + parsing log
   stats.py              # statistiche configurazione e indice Qdrant
   doctor.py             # diagnostica prerequisiti
+  i18n.py               # traduzioni IT/EN
+  theme.py              # tema chiaro/scuro
+  icon.py               # icona generata (PNG/ICO in resources/)
   bus.py                # bus log/attività
-  ui/                   # splash, dashboard, servers, config, log, azioni, impostazioni
+  ui/                   # splash, dashboard, servers, config, operazioni, log, impostazioni
 vendor/omnimcp/         # progetto originale (dipendenza di percorso, MIT)
 scripts/                # run.bat, build.bat
 ```

@@ -1,6 +1,8 @@
-"""Tab Dashboard: stato, statistiche, grafici e attività recenti."""
+"""Dashboard: stato del servizio, indicatori chiave, grafici, attività."""
 
 from __future__ import annotations
+
+import time
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -17,6 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import i18n
 from .. import stats
 from ..bus import LogBus
 from ..config import AppPaths
@@ -25,7 +28,7 @@ from .widgets import Card, make_bar_chart, make_pie_chart, status_led
 
 
 class DashboardView(QWidget):
-    refresh_requested = Signal()
+    quick_action = Signal(str)  # start | stop | index | rebuild
 
     def __init__(self, paths: AppPaths, runner: Runner, bus: LogBus, parent=None) -> None:
         super().__init__(parent)
@@ -35,71 +38,85 @@ class DashboardView(QWidget):
         self._rows: dict[int, int] = {}
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(12, 12, 12, 12)
+        root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(10)
 
-        header = QHBoxLayout()
+        # ---- pannello stato + azioni rapide
+        hero = QGroupBox()
+        hero_layout = QVBoxLayout(hero)
+        top = QHBoxLayout()
         self.led = status_led("stopped")
-        self.phase = QLabel("Pronto.")
+        self.phase = QLabel(i18n.tr("dash.state.stopped"))
         self.phase.setObjectName("muted")
-        refresh = QPushButton("Aggiorna")
-        refresh.clicked.connect(self.refresh_data)
-        header.addWidget(self.led)
-        header.addWidget(self.phase, 1)
-        header.addWidget(refresh)
-        root.addLayout(header)
+        top.addWidget(self.led)
+        top.addWidget(self.phase, 1)
+        top.addStretch(1)
+        hero_layout.addLayout(top)
 
+        buttons = QHBoxLayout()
+        self.button_start = QPushButton(i18n.tr("act.start_server"))
+        self.button_start.setObjectName("primary")
+        self.button_start.clicked.connect(lambda: self.quick_action.emit("start"))
+        self.button_stop = QPushButton(i18n.tr("act.stop"))
+        self.button_stop.clicked.connect(lambda: self.quick_action.emit("stop"))
+        self.button_stop.setEnabled(False)
+        self.button_index = QPushButton(i18n.tr("act.index"))
+        self.button_index.clicked.connect(lambda: self.quick_action.emit("index"))
+        self.button_rebuild = QPushButton(i18n.tr("act.rebuild"))
+        self.button_rebuild.setObjectName("danger")
+        self.button_rebuild.clicked.connect(lambda: self.quick_action.emit("rebuild"))
+        for button in (self.button_start, self.button_stop, self.button_index, self.button_rebuild):
+            buttons.addWidget(button)
+        buttons.addStretch(1)
+        hero_layout.addLayout(buttons)
+        root.addWidget(hero)
+
+        # ---- indicatori
         cards = QGridLayout()
         cards.setSpacing(10)
-        self.card_active = Card("Server attivi", "0")
-        self.card_ignored = Card("Server ignorati", "0")
-        self.card_total = Card("Server in configurazione", "0")
-        self.card_indexed = Card("Server indicizzati", "-")
-        self.card_tools = Card("Tool indicizzati", "-")
-        self.card_vectors = Card("Vettori", "-")
-        self.card_errors = Card("Errori (sessione)", "0")
-        self.card_requests = Card("Operazioni (sessione)", "0")
-        cards.addWidget(self.card_active, 0, 0)
-        cards.addWidget(self.card_ignored, 0, 1)
-        cards.addWidget(self.card_total, 0, 2)
-        cards.addWidget(self.card_indexed, 0, 3)
-        cards.addWidget(self.card_tools, 1, 0)
-        cards.addWidget(self.card_vectors, 1, 1)
-        cards.addWidget(self.card_errors, 1, 2)
-        cards.addWidget(self.card_requests, 1, 3)
+        self.card_state = Card(i18n.tr("dash.state"), "-")
+        self.card_active = Card(i18n.tr("dash.servers.active"), "0")
+        self.card_ignored = Card(i18n.tr("dash.servers.ignored"), "0")
+        self.card_total = Card(i18n.tr("dash.servers.total"), "0")
+        self.card_indexed = Card(i18n.tr("dash.servers.indexed"), "-")
+        self.card_tools = Card(i18n.tr("dash.tools"), "-")
+        self.card_errors = Card(i18n.tr("dash.errors"), "0")
+        for index, card in enumerate(
+            (self.card_state, self.card_active, self.card_ignored, self.card_total,
+             self.card_indexed, self.card_tools, self.card_errors)
+        ):
+            cards.addWidget(card, index // 4, index % 4)
         root.addLayout(cards)
 
+        # ---- grafici + attività
         splitter = QSplitter(Qt.Horizontal)
-        charts = QWidget()
-        charts_layout = QVBoxLayout(charts)
+        charts_host = QWidget()
+        charts_layout = QVBoxLayout(charts_host)
         charts_layout.setContentsMargins(0, 0, 0, 0)
         self.chart_host = QVBoxLayout()
         charts_layout.addLayout(self.chart_host)
-        splitter.addWidget(self._box("Distribuzione tool per server", charts))
+        splitter.addWidget(self._box(i18n.tr("dash.index"), charts_host))
 
         activity = QWidget()
         activity_layout = QVBoxLayout(activity)
         activity_layout.setContentsMargins(0, 0, 0, 0)
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["#", "Operazione", "Stato", "Durata"])
+        self.table.setHorizontalHeaderLabels([
+            i18n.tr("dash.col.action"), i18n.tr("dash.col.status"),
+            i18n.tr("dash.col.duration"), i18n.tr("dash.col.time"),
+        ])
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
-        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
-        self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         activity_layout.addWidget(self.table)
-        splitter.addWidget(self._box("Attività e richieste recenti", activity))
-        splitter.setSizes([620, 420])
+        splitter.addWidget(self._box(i18n.tr("dash.activity"), activity))
+        splitter.setSizes([560, 460])
         root.addWidget(splitter, 1)
 
-        info = QHBoxLayout()
-        self.label_mode = QLabel()
-        self.label_models = QLabel()
-        self.label_mode.setObjectName("muted")
-        self.label_models.setObjectName("muted")
-        info.addWidget(self.label_mode, 1)
-        info.addWidget(self.label_models, 1)
-        root.addLayout(info)
+        self.label_env = QLabel()
+        self.label_env.setObjectName("muted")
+        root.addWidget(self.label_env)
 
         bus.line.connect(self._on_line)
         bus.request_added.connect(self._on_request_added)
@@ -124,55 +141,83 @@ class DashboardView(QWidget):
             if widget is not None:
                 widget.deleteLater()
 
-    # -------------------------------------------------------------- update
-    def refresh_data(self) -> None:
-        counts = stats.config_counts(self.paths)
-        self.card_active.set_value(str(counts["active"]))
-        self.card_ignored.set_value(str(counts["ignored"]))
-        self.card_total.set_value(str(counts["total"]), self.paths.mcp_config.name)
-
-        index = stats.index_stats(self.paths)
-        if "error" in index:
-            self.card_indexed.set_value("-", index["error"])
-            self.card_tools.set_value("-")
-            self.card_vectors.set_value("-")
-            per_server: dict[str, int] = {}
-        else:
-            self.card_indexed.set_value(str(index.get("servers", 0)))
-            self.card_tools.set_value(str(index.get("tools", 0)))
-            self.card_vectors.set_value(str(index.get("vectors", 0)))
-            per_server = index.get("per_server", {})
-
-        self.card_errors.set_value(str(self.bus.errors))
-        self._clear_charts()
-        bar = make_bar_chart("Tool indicizzati per server", list(per_server.items())[:12])
-        if bar is not None:
-            self.chart_host.addWidget(bar)
-        pie = make_pie_chart(
-            "Server attivi / ignorati",
-            [("attivi", counts["active"], "#2f81f7"), ("ignorati", counts["ignored"], "#6e7681")],
-        )
-        if pie is not None:
-            self.chart_host.addWidget(pie)
-        if bar is None and pie is None:
-            self.chart_host.addWidget(QLabel("QtCharts non disponibile: usa la tab Servers per i conteggi."))
-
-        self.label_mode.setText(f"Qdrant: {self.paths.qdrant_mode()}  •  Indice: {self.paths.index_name()}")
-        env = self.paths.read_env_file(self.paths.env_file)
-        self.label_models.setText(
-            f"API: {env.get('OPENAI_BASE_URL', 'OpenAI ufficiale')}  •  "
-            f"descriptor: {env.get('DESCRIPTOR_MODEL_NAME', '-')}  •  embedding: {env.get('EMBEDDING_MODEL_NAME', '-')}"
-        )
-
-    def set_state(self, state: str) -> None:
-        from .widgets import status_led
-
+    def set_state(self, running: bool, working: bool = False) -> None:
+        state = "working" if working else ("running" if running else "stopped")
         index = self.layout().itemAt(0)
         layout = index.layout()
         layout.removeWidget(self.led)
         self.led.deleteLater()
         self.led = status_led(state)
         layout.insertWidget(0, self.led)
+        self.card_state.set_value({
+            "running": i18n.tr("dash.state.running"),
+            "stopped": i18n.tr("dash.state.stopped"),
+            "working": i18n.tr("dash.state.working"),
+        }[state])
+        self.button_start.setEnabled(not running and not working)
+        self.button_stop.setEnabled(running or working)
+
+    # ------------------------------------------------------------- refresh
+    def refresh_data(self) -> None:
+        counts = stats.config_counts(self.paths)
+        self.card_active.set_value(str(counts["active"]))
+        self.card_ignored.set_value(str(counts["ignored"]))
+        self.card_total.set_value(str(counts["total"]))
+
+        index = stats.index_stats(self.paths)
+        if "error" in index:
+            self.card_indexed.set_value("-", i18n.tr("dash.index_locked"))
+            self.card_tools.set_value("-")
+            per_server: dict[str, int] = {}
+        else:
+            self.card_indexed.set_value(str(index.get("servers", 0)))
+            self.card_tools.set_value(str(index.get("tools", 0)), f"{index.get('vectors', 0)} " + i18n.tr("dash.vectors").lower())
+            per_server = index.get("per_server", {})
+
+        self.card_errors.set_value(str(self.bus.errors))
+        self._clear_charts()
+        top = list(per_server.items())[:10]
+        bar = make_bar_chart(i18n.tr("dash.chart.tools"), top, self.paths.theme)
+        if bar is not None:
+            self.chart_host.addWidget(bar)
+        pie = make_pie_chart(
+            i18n.tr("dash.chart.share"),
+            [(i18n.tr("dash.servers.active"), counts["active"]),
+             (i18n.tr("dash.servers.ignored"), counts["ignored"])],
+            self.paths.theme,
+        )
+        if pie is not None:
+            self.chart_host.addWidget(pie)
+        if bar is None and pie is None:
+            self.chart_host.addWidget(QLabel(i18n.tr("dash.no_data")))
+
+        env = self.paths.read_env_file(self.paths.env_file)
+        self.label_env.setText(
+            f"{i18n.tr('set.server')}: {self.paths.transport} · {self.paths.host}:{self.paths.port}   |   "
+            f"{i18n.tr('dash.index')}: {self.paths.qdrant_mode()} · {self.paths.index_name()}   |   "
+            f"descriptor: {env.get('DESCRIPTOR_MODEL_NAME', '-')} · embedding: {env.get('EMBEDDING_MODEL_NAME', '-')}"
+        )
+
+    def retranslate(self) -> None:
+        self.button_start.setText(i18n.tr("act.start_server"))
+        self.button_stop.setText(i18n.tr("act.stop"))
+        self.button_index.setText(i18n.tr("act.index"))
+        self.button_rebuild.setText(i18n.tr("act.rebuild"))
+        self.table.setHorizontalHeaderLabels([
+            i18n.tr("dash.col.action"), i18n.tr("dash.col.status"),
+            i18n.tr("dash.col.duration"), i18n.tr("dash.col.time"),
+        ])
+        for title, card in (
+            (i18n.tr("dash.state"), self.card_state),
+            (i18n.tr("dash.servers.active"), self.card_active),
+            (i18n.tr("dash.servers.ignored"), self.card_ignored),
+            (i18n.tr("dash.servers.total"), self.card_total),
+            (i18n.tr("dash.servers.indexed"), self.card_indexed),
+            (i18n.tr("dash.tools"), self.card_tools),
+            (i18n.tr("dash.errors"), self.card_errors),
+        ):
+            card.title.setText(title)
+        self.refresh_data()
 
     # ------------------------------------------------------------- segnali
     def _on_line(self, text: str) -> None:
@@ -181,29 +226,33 @@ class DashboardView(QWidget):
     def _on_request_added(self, rid: int) -> None:
         row = self.table.rowCount()
         self.table.insertRow(row)
-        self.table.setItem(row, 0, QTableWidgetItem(str(rid)))
-        self.table.setItem(row, 1, QTableWidgetItem("..."))
-        self.table.setItem(row, 2, QTableWidgetItem("in corso"))
-        self.table.setItem(row, 3, QTableWidgetItem("-"))
+        self.table.setItem(row, 0, QTableWidgetItem("…"))
+        self.table.setItem(row, 1, QTableWidgetItem(i18n.tr("run.running")))
+        self.table.setItem(row, 2, QTableWidgetItem("0s"))
+        self.table.setItem(row, 3, QTableWidgetItem(time.strftime("%H:%M:%S")))
         self._rows[rid] = row
         self.table.scrollToBottom()
-        self.card_requests.set_value(str(self.bus.counter))
 
     def _on_request_updated(self, rid: int, state: str, detail: str) -> None:
         row = self._rows.get(rid)
         if row is None:
             return
-        self.table.setItem(row, 1, QTableWidgetItem(detail or self.table.item(row, 1).text()))
-        item = QTableWidgetItem(state)
+        self.table.setItem(row, 0, QTableWidgetItem(detail))
+        item = QTableWidgetItem(i18n.tr("run.finished") if state == "OK" else state)
         item.setForeground(Qt.GlobalColor.green if state == "OK" else Qt.GlobalColor.red)
-        self.table.setItem(row, 2, item)
-        self.table.setItem(row, 3, QTableWidgetItem(self.bus.elapsed(rid)))
+        self.table.setItem(row, 1, item)
+        self.table.setItem(row, 2, QTableWidgetItem(self.bus.elapsed(rid)))
         self.table.scrollToBottom()
 
     def _on_runner_started(self, task: str, rid: int) -> None:
         self._rows.setdefault(rid, self.table.rowCount())
+        row = self._rows.get(rid)
+        if row is not None:
+            self.table.setItem(row, 0, QTableWidgetItem(task))
+        self.set_state(running=True, working=True)
 
     def _on_runner_finished(self, task: str, ok: bool, code: int, rid: int) -> None:
+        self.set_state(running=self.runner.running, working=self.runner.running)
         if ok:
             self.refresh_data()
 
