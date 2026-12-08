@@ -44,18 +44,25 @@ STATE_COLORS = {
 
 
 def status_led(state: str) -> QLabel:
-    """Etichetta con pallino colorato; il tema è scelto in base al foglio di stile."""
+    """Etichetta con pallino colorato; il colore è indipendente dal tema."""
     from .. import i18n
 
-    label = QLabel()
+    colors = {
+        "running": "#2E9E5B",
+        "stopped": "#9A938A",
+        "working": "#E8930C",
+        "error": "#C2453D",
+    }
+    labels = {
+        "running": "dash.state.running",
+        "stopped": "dash.state.stopped",
+        "working": "dash.state.working",
+        "error": "run.interrupted",
+    }
+    color = colors.get(state, colors["stopped"])
+    label = QLabel(f'<span style="color:{color};">●</span> {i18n.tr(labels[state])}')
     label.setObjectName("led")
-    label.setProperty("state", state)
-    label.setText({
-        "running": "● " + i18n.tr("dash.state.running"),
-        "stopped": "● " + i18n.tr("dash.state.stopped"),
-        "working": "● " + i18n.tr("dash.state.working"),
-        "error": "● " + i18n.tr("run.interrupted"),
-    }[state])
+    label.setTextFormat(Qt.TextFormat.RichText)
     return label
 
 

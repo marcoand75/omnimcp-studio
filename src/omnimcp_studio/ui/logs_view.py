@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
+from PySide6.QtGui import QColor, QFont, QFontInfo, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -61,8 +61,11 @@ class LogsView(QWidget):
         self.view.setReadOnly(True)
         self.view.setLineWrapMode(QPlainTextEdit.NoWrap)
         self.view.setMaximumBlockCount(20000)
-        font = self.view.font()
-        font.setPointSize(self.paths.log_font)
+        font = QFont("Cascadia Mono", self.paths.log_font)
+        if not QFontInfo(font).exactMatch():
+            font = QFont("Consolas", self.paths.log_font)
+        font.setStyleHint(QFont.StyleHint.Monospace)
+        font.setFixedPitch(True)
         self.view.setFont(font)
         root.addWidget(self.view, 1)
 
@@ -72,6 +75,7 @@ class LogsView(QWidget):
         self._autoscroll = self.autoscroll_button.isChecked()
 
     def append(self, text: str) -> None:
+        text = text.rstrip("\r\n")
         self.all_lines.append(text)
         if not self._matches(text):
             return

@@ -78,7 +78,8 @@ class MainWindow(QMainWindow):
         self._build_tray()
 
         self.dashboard.quick_action.connect(self._quick_action)
-        self.bus.line.connect(self.logs.append)
+        # LogsView si iscrive da solo al bus: nessuna connessione duplicata qui
+        # (evitava di stampare ogni riga due volte).
         self.runner.phase.connect(self._set_phase)
         self.runner.started.connect(self._on_runner_started)
         self.runner.finished.connect(self._on_runner_finished)
@@ -309,18 +310,34 @@ class MainWindow(QMainWindow):
         dialog = QMessageBox(self)
         dialog.setWindowTitle(i18n.tr("close.title"))
         dialog.setText(i18n.tr("close.question"))
+        dialog.setIcon(QMessageBox.Icon.Question)
+
         checkbox = QCheckBox(i18n.tr("close.remember"))
         dialog.setCheckBox(checkbox)
-        dialog.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
-        dialog.button(QMessageBox.StandardButton.Yes).setText(i18n.tr("close.yes"))
-        dialog.button(QMessageBox.StandardButton.No).setText(i18n.tr("close.no"))
-        answer = dialog.exec()
 
-        if answer == QMessageBox.StandardButton.Yes:
+        exit_button = dialog.addButton(i18n.tr("close.exit"), QMessageBox.ButtonRole.YesRole)
+        tray_button = (
+            dialog.addButton(i18n.tr("close.tray"), QMessageBox.ButtonRole.AcceptRole)
+            if self.tray is not None else None
+        )
+        cancel_button = dialog.addButton(i18n.tr("close.cancel"), QMessageBox.ButtonRole.RejectRole)
+        dialog.setDefaultButton(cancel_button)
+        dialog.exec()
+
+        clicked = dialog.clickedButton()
+        if clicked is exit_button:
             if checkbox.isChecked():
                 self.paths.close_to_tray = True
                 self.paths.save_state()
             self._shutdown_and_accept(event)
+        elif tray_button is not None and clicked is tray_button:
+            event.ignore()
+            self.hide()
+            if self.tray is not None:
+                self.tray.showMessage(
+                    "OmniMCP-Studio", i18n.tr("tray.minimized"),
+                    QSystemTrayIcon.MessageIcon.Information, 3000,
+                )
         else:
             event.ignore()
 

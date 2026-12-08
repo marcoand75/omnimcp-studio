@@ -29,8 +29,8 @@ def draw_pixmap(size: int = 256) -> QPixmap:
     painter.setRenderHint(QPainter.TextAntialiasing, True)
 
     gradient = QLinearGradient(0, 0, size, size)
-    gradient.setColorAt(0.0, QBrush(Qt.GlobalColor.transparent).color().fromRgb(0x1F, 0x6F, 0xEB))
-    gradient.setColorAt(1.0, QBrush(Qt.GlobalColor.transparent).color().fromRgb(0x22, 0xD3, 0xEE))
+    gradient.setColorAt(0.0, QBrush(Qt.GlobalColor.transparent).color().fromRgb(0xF0, 0xB4, 0x29))
+    gradient.setColorAt(1.0, QBrush(Qt.GlobalColor.transparent).color().fromRgb(0xE8, 0x77, 0x0C))
 
     path = QPainterPath()
     path.addRoundedRect(QRectF(8, 8, size - 16, size - 16), size * 0.24, size * 0.24)

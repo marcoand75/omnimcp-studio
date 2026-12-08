@@ -141,10 +141,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "tray.started": "OmniMCP-Studio avviato.",
 
         "close.title": "Chiudi OmniMCP-Studio",
-        "close.question": "Chiudere l'applicazione? Le operazioni in corso verranno interrotte.",
+        "close.question": "Cosa vuoi fare?",
+        "close.exit": "Esci dall'app",
+        "close.tray": "Riduci a icona",
+        "close.cancel": "Annulla",
         "close.remember": "Non chiedere più (riduci a icona)",
-        "close.yes": "Chiudi",
-        "close.no": "Annulla",
 
         "about.title": "Informazioni",
         "about.body": (
@@ -308,10 +309,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "tray.started": "OmniMCP-Studio started.",
 
         "close.title": "Close OmniMCP-Studio",
-        "close.question": "Close the application? Running operations will be stopped.",
+        "close.question": "What do you want to do?",
+        "close.exit": "Exit app",
+        "close.tray": "Minimize to tray",
+        "close.cancel": "Cancel",
         "close.remember": "Do not ask again (minimize to tray)",
-        "close.yes": "Close",
-        "close.no": "Cancel",
 
         "about.title": "About",
         "about.body": (
