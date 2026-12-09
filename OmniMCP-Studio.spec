@@ -1,16 +1,32 @@
 # -*- mode: python ; coding: utf-8 -*-
+"""PyInstaller build specification for OmniMCP-Studio.
+
+Portable: every path is derived from this file's location (SPECPATH), so the
+build works on any machine and in CI.
+
+Usage:
+    scripts\\build.bat
+    .venv\\Scripts\\pyinstaller.exe --noconfirm --clean OmniMCP-Studio.spec
+
+Output: ``dist\\OmniMCP-Studio\\OmniMCP-Studio.exe`` (onedir folder).
+"""
+from pathlib import Path
+
 from PyInstaller.utils.hooks import collect_submodules
 
-hiddenimports = ['PySide6.QtCharts']
-hiddenimports += collect_submodules('omnimcp')
-hiddenimports += collect_submodules('omnimcp_studio')
+ROOT = Path(SPECPATH).resolve()
+RESOURCES = ROOT / "src" / "omnimcp_studio" / "resources"
+
+hiddenimports = ["PySide6.QtCharts"]
+hiddenimports += collect_submodules("omnimcp")
+hiddenimports += collect_submodules("omnimcp_studio")
 
 
 a = Analysis(
-    ['src/omnimcp_studio/__main__.py'],
-    pathex=['E:/OMNIMCP-Studio/src'],
+    [str(ROOT / "src" / "omnimcp_studio" / "__main__.py")],
+    pathex=[str(ROOT / "src")],
     binaries=[],
-    datas=[],
+    datas=[(str(RESOURCES / "icon.ico"), "omnimcp_studio/resources")],
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
@@ -26,7 +42,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='OmniMCP-Studio',
+    name="OmniMCP-Studio",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -37,6 +53,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon=[str(RESOURCES / "icon.ico")],
 )
 coll = COLLECT(
     exe,
@@ -45,5 +62,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='OmniMCP-Studio',
+    name="OmniMCP-Studio",
 )

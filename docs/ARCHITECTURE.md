@@ -12,6 +12,13 @@
 │  ├─ LogsView           console live (si iscrive a LogBus)                          │
 │  └─ SettingsView       lingua, tema, percorsi, server, comportamento               │
 │                                                                                    │
+│ Primo avvio (app.main):                                                            │
+│  check_prerequisites() → PrereqPage (controllo/errore) → SetupWizard (guidata)     │
+│  firstrun.py            controlli, find_uv, primo avvio, report (--check)          │
+│  ui/first_run.py        pagina prerequisiti + wizard (lingua, ambiente, server,    │
+│                         chiavi; copia il motore da vendor/, uv sync, scrittura     │
+│                         .env e mcp-servers.json)                                   │
+│                                                                                    │
 │ Runner (runner.py)  ── QProcess ──>  omnimcp.exe index / serve / uv sync           │
 │ LogBus (bus.py)     ── Signal  ──>  Log, Dashboard, tabella attività               │
 │ stats.py            ── legge  ──>  mcp-servers.json + Qdrant (locale)              │
@@ -72,7 +79,8 @@ Proprietà chiave in `Runner`:
 
 Stato dell'interfaccia in `%LOCALAPPDATA%\OmniMCP-Studio\state.json`:
 percorsi, lingua, tema, trasporto/host/porta, intervallo di refresh, riduci-a-icona,
-tab attiva, dimensione carattere del log.
+tab attiva, dimensione carattere del log, `setup_completed` (configurazione guidata
+completata: se assente/falso l'app mostra la pagina di controllo e/o il wizard).
 
 ## 5. Dipendenza dal progetto originale
 
@@ -89,3 +97,19 @@ override-dependencies = ["mcp==1.22.0", "fastmcp==2.13.1"]
 
 I pin sono necessari: `mcp>=2` rimuove `mcp.client.streamable_http.streamablehttp_client`
 e `fastmcp 4.x` richiede `mcp>=2`.
+
+## 6. Concorrenza e connessioni multiple
+
+Il server OmniMCP è progettato per più client simultanei:
+
+- un solo processo server (uvicorn + FastMCP) con **sessioni multiple**: ogni
+  client MCP ha la propria sessione sull'endpoint `http://host:port/mcp`;
+- `IndexService` usa il client Qdrant **asincrono**: le ricerche non bloccano
+  l'event loop e più chiamate `semantic_router` procedono in parallelo;
+- ogni server MCP gestito gira in un task asyncio dedicato con un socket ZMQ
+  `ROUTER` in-process; `handle_tool_call` apre un `DEALER` **per chiamata**, così
+  più chiamate sullo stesso server non si interferiscono;
+- i task lunghi in background usano una coda con priorità e subscriber dedicati.
+
+Verifica: `scripts/check-multi-connection.py` (client sequenziali, contemporanei
+e sessioni sovrapposte contro un server avviato).

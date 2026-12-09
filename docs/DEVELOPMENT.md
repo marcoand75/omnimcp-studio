@@ -16,10 +16,20 @@ Python ≥ 3.12, `uv` per la gestione dei pacchetti.
 | `scripts\run.bat` | avvia l'interfaccia |
 | `uv run omnimcp-studio` | equivalente da riga di comando |
 | `uv run python -m compileall src` | controllo sintassi |
-| `scripts\build.bat` | eseguibile PyInstaller |
+| `python -m omnimcp_studio --check` | stampa il controllo dei prerequisiti (exit 1 se critici) |
+| `python -m omnimcp_studio --setup` | apre la configurazione guidata del primo avvio |
+| `scripts\smoke-headless.ps1` | compileall + controlli + primo avvio + finestra principale, headless |
+| `scripts\setup.ps1` | prepara gli ambienti (uv) e avvia l'app |
+| `scripts\build.bat` | eseguibile PyInstaller (usa la `.venv` locale) |
+| `scripts\release.ps1 -Bump patch` | prepara una release SemVer (non committa/pusha) |
 | `QT_QPA_PLATFORM=offscreen uv run python <smoke>` | test headless dell'interfaccia |
 
 ## 3. Pattern di verifica headless
+
+Lo script usato dai workflow di CI/release è `scripts\smoke_headless.py`
+(eseguito da `scripts\smoke-headless.ps1`): controlla prerequisiti, pagina di
+controllo, applicazione della configurazione guidata e finestra principale in
+IT/EN, con `LOCALAPPDATA` temporaneo.
 
 L'interfaccia è testabile senza schermo:
 
@@ -88,3 +98,10 @@ Poi riverificare con `compileall` su entrambe e una smoke test del flusso intere
 2. smoke headless del flusso modificato;
 3. avvio reale di `scripts\run.bat` (o dell'eseguibile) per confermare che non esce subito;
 4. commit con messaggio descrittivo (`git -C E:\OMNIMCP-Studio ...`).
+
+## 9. Release
+
+Il processo completo (bump SemVer, CHANGELOG, tag, workflow GitHub, artefatti)
+è descritto in [`docs/RELEASE.md`](RELEASE.md). In sintesi:
+`scripts\release.ps1 -Bump <major|minor|patch>` → verifiche → commit → tag `vX.Y.Z`
+→ push del tag (il workflow `.github/workflows/release.yml` costruisce e pubblica).

@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Sync environment (root, with build extra)
+        run: uv sync --extra build
+
+      - name: Headless smoke (compileall, prerequisites, first run, main window)
+        run: pwsh -NoProfile -File scripts\smoke-headless.ps1 -NoPause
+        env:
+          CI: true
+          QT_QPA_PLATFORM: offscreen

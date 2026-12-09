@@ -1,0 +1,274 @@
+"""Smoke test headless di OmniMCP-Studio (QT_QPA_PLATFORM=offscreen).
+
+Verifica in ordine:
+  1. controllo prerequisiti (`--check` via le API dirette);
+  2. pagina di controllo prerequisiti;
+  3. configurazione guidata del primo avvio (applicazione completa);
+  4. finestra principale in italiano e in inglese.
+
+Uso (dalla radice del repository, con la venv attiva):
+    QT_QPA_PLATFORM=offscreen .venv\\Scripts\\python.exe scripts\\smoke_headless.py
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# Cartella di stato SEMPRE temporanea: il wizard scrive state.json, quindi un
+# LOCALAPPDATA reale verrebbe sovrascritto (omnimcp_dir, lingua, tema).
+# Always force a temporary state directory: the wizard writes state.json, so a
+# real LOCALAPPDATA would be overwritten.
+os.environ["LOCALAPPDATA"] = str(Path(tempfile.mkdtemp(prefix="studio-smoke-")))
+
+from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtWidgets import QApplication, QGroupBox, QWidget, QWizard  # noqa: E402
+
+from omnimcp_studio import __version__, i18n  # noqa: E402
+from omnimcp_studio.app import MainWindow, _show_main_window  # noqa: E402
+from omnimcp_studio.config import AppPaths  # noqa: E402
+from omnimcp_studio.firstrun import (  # noqa: E402
+    blocking_failures,
+    check_prerequisites,
+    find_uv,
+    needs_setup,
+    report,
+)
+from omnimcp_studio.ui.first_run import (  # noqa: E402
+    PrereqPage,
+    SetupWizard,
+    count_servers,
+    create_servers_file,
+    find_vendor,
+    write_env,
+)
+
+FAILURES = 0
+
+
+def check(label: str, condition) -> None:
+    global FAILURES
+    if not condition:
+        FAILURES += 1
+    print(f"[{'OK ' if condition else 'FAIL'}] {label}", flush=True)
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    paths = AppPaths().load_state()
+    i18n.translator.set_language("it")
+
+    # 1. prerequisiti ------------------------------------------------------
+    checks = check_prerequisites(paths)
+    check("check_prerequisites returns one entry per component", len(checks) == 7)
+    check("bundled engine imports", all(c.ok for c in checks if c.key == "pr.engine"))
+    check("no blocking failures", not blocking_failures(checks))
+    critical, lines = report(paths)
+    check("report prints one line per check", len(lines) == 3 + len(checks) + 1)
+    check("report exit code is 0 without blocking failures", critical == 0)
+    for code in ("it", "en"):
+        i18n.translator.set_language(code)
+        _, localized = report(paths)
+        check(f"report localized ({code})", len(localized) == len(lines))
+    i18n.translator.set_language("it")
+    check("find_uv resolves", find_uv() is not None)
+    check("find_vendor resolves", find_vendor() is not None)
+
+    # 2. pagina prerequisiti -------------------------------------------------
+    page = PrereqPage(paths)
+    check("prereq page renders every check", page.tree.topLevelItemCount() == len(checks))
+    page.run_checks()
+    check("prereq page re-check works", page.tree.topLevelItemCount() == len(checks))
+
+    # 3. configurazione guidata ----------------------------------------------
+    work = Path(tempfile.mkdtemp(prefix="studio-smoke-deploy-"))
+    wizard = SetupWizard(paths)
+    wizard.welcome_page.language.setCurrentIndex(
+        wizard.welcome_page.language.findData("en")
+    )
+    wizard.environment_page.deployment.setText(str(work))
+    config = wizard.config_page
+    config.api_key.setText("sk-test-smoke")
+    config.base_url.setText("https://example.invalid/v1")
+    config.descriptor.setText("gpt-4o-mini")
+    config.embedding.setText("text-embedding-3-small")
+    config.index_name.setText("smoke_idx")
+    config.qdrant_path.setText(str(work / "qdrant_data"))
+    check("wizard has five pages", len(wizard.pageIds()) == 5)
+    check("environment page completes when folder set",
+          wizard.environment_page.isComplete() is True)
+    check("config page completes when key set", wizard.config_page.isComplete() is True)
+
+    # il pulsante "Avanti" deve essere disponibile su ogni pagina (regressione:
+    # i campi "obbligatori" di QWizard lo lasciavano disabilitato); nell'ultima
+    # pagina compare "Fine", che deve essere abilitato.
+    wizard_nav = SetupWizard(paths)
+    wizard_nav.show()
+    last_id = wizard_nav.pageIds()[-1]
+    for page_id in wizard_nav.pageIds():
+        wizard_nav.setCurrentId(page_id)
+        page = wizard_nav.currentPage()
+        if page_id == last_id:
+            check(f"wizard finish enabled on {type(page).__name__}",
+                  wizard_nav.button(QWizard.WizardButton.FinishButton).isEnabled() is True)
+        else:
+            check(f"wizard next enabled on {type(page).__name__}",
+                  wizard_nav.button(QWizard.WizardButton.NextButton).isEnabled() is True)
+    wizard_nav.reject()
+    for wiz_page in wizard._pages:
+        wiz_page.initializePage()
+    wizard.accept()
+    check("wizard marks setup completed", paths.setup_completed is True)
+    check("deployment applied", paths.omnimcp_dir == str(work))
+    check("language applied and persisted",
+          i18n.translator.language == "en" and paths.language == "en")
+
+    env_file = work / ".env"
+    check("env file written", env_file.exists())
+    env_text = env_file.read_text(encoding="utf-8")
+    check("env keeps api key", "OPENAI_API_KEY=sk-test-smoke" in env_text)
+    check("env keeps index name", "INDEX_NAME=smoke_idx" in env_text)
+    config_file = work / "mcp-servers.json"
+    check("servers file created", config_file.exists())
+    check("servers file parses", isinstance(count_servers(config_file), int))
+
+    state_file = Path(os.environ["LOCALAPPDATA"]) / "OmniMCP-Studio" / "state.json"
+    check("state file persisted", "setup_completed" in state_file.read_text(encoding="utf-8"))
+    check("needs_setup false after apply", needs_setup(paths) is False)
+    write_env(env_file, {"OPENAI_API_KEY": "sk-second"})
+    merged = AppPaths().read_env_file(env_file)
+    check("env merge preserves keys", merged.get("INDEX_NAME") == "smoke_idx")
+    check("env merge updates key", merged.get("OPENAI_API_KEY") == "sk-second")
+
+    wizard2 = SetupWizard(paths)
+    i18n.translator.set_language("it")
+    wizard2.retranslate()
+    check("wizard retranslates", wizard2.windowTitle() == i18n.tr("wizard.title"))
+
+    # 4. finestra principale ---------------------------------------------------
+    for language in ("it", "en"):
+        i18n.translator.set_language(language)
+        window = MainWindow(paths)
+        check(f"main window created ({language})", window.tabs.count() == 6)
+        window.retranslate()
+        del window
+    check("_show_main_window returns a window", _show_main_window(app, paths) is not None)
+
+    # timbro di build: rende evidente quale codice è in esecuzione
+    window = _show_main_window(app, paths)
+    stamp = window.build_label.text()
+    check("build stamp shows source mode", "sorgente" in stamp)
+    check("build stamp shows version", __version__ in stamp)
+    check("build stamp shows a date", "20" in stamp)
+    del window
+
+    # 5. impostazioni: avvio automatico / manuale --------------------------------
+    from omnimcp_studio import local_models, stats as stats_module
+    from omnimcp_studio.ui.settings_view import SettingsView
+
+    settings = SettingsView(paths)
+    check("start mode radios exist",
+          settings.start_auto.isChecked() is False and settings.start_manual.isChecked() is True)
+    settings.start_auto.setChecked(True)
+    settings.save()
+    check("auto start mode persisted", paths.start_mode == "auto")
+    settings.start_manual.setChecked(True)
+    settings.save()
+    check("manual start mode persisted", paths.start_mode == "manual")
+
+    # provider modelli locali: opzioni, persistenza e piano
+    check("provider radios exist", settings.provider_local.isChecked() is False)
+    check("local engine combo has 3 engines", settings.local_engine.count() == 3)
+    check("local tier combo has 3 profiles", settings.local_tier.count() == 3)
+    check("local device combo has cpu/gpu", settings.local_device.count() == 2)
+    settings.local_tier.setCurrentIndex(settings.local_tier.findData("2"))
+    settings.local_device.setCurrentIndex(settings.local_device.findData("gpu"))
+    settings.provider_local.setChecked(True)
+    settings.save()
+    check("local provider persisted", paths.provider == "local")
+    check("local tier persisted", paths.local_tier == "2")
+    check("local device persisted", paths.local_device == "gpu")
+    check("local engine persisted", paths.local_engine == "llamacpp")
+
+    # regressione layout: nessun controllo "foglia" deve sovrapporsi a un altro
+    # (il caso QFormLayout: etichetta e campo che si sovrappongono)
+    from PySide6.QtWidgets import (  # noqa: E402
+        QCheckBox,
+        QComboBox,
+        QLabel,
+        QLineEdit,
+        QPushButton,
+        QRadioButton,
+        QSpinBox,
+    )
+
+    leaf_types = (QLabel, QLineEdit, QComboBox, QSpinBox, QPushButton,
+                  QCheckBox, QRadioButton)
+    overlaps = []
+    for group in settings.findChildren(QGroupBox):
+        leaves = [
+            child for child in group.findChildren(QWidget, options=Qt.FindChildOption.FindChildrenRecursively)
+            if isinstance(child, leaf_types) and child.isVisible()
+            and child.geometry().width() > 1 and child.geometry().height() > 1
+        ]
+        for index, first in enumerate(leaves):
+            for second in leaves[index + 1:]:
+                if first.geometry().intersects(second.geometry()):
+                    overlaps.append(
+                        f"{type(first).__name__}/{type(second).__name__} in {group.title()}"
+                    )
+    check("settings panels have no overlapping controls", not overlaps)
+    if overlaps:
+        print("  overlap:", overlaps[:5], flush=True)
+
+    data = local_models.plan("1", "cpu", "llamacpp")
+    check("plan points to local endpoints",
+          data["env"]["EMBEDDING_BASE_URL"] == "http://127.0.0.1:8081/v1"
+          and data["env"]["DESCRIPTOR_BASE_URL"] == "http://127.0.0.1:8082/v1")
+    check("plan keeps dimensions at 1024", data["env"]["DIMENSIONS"] == "1024")
+    check("plan disables structured output", data["env"]["DESCRIPTOR_STRUCTURED_OUTPUT"] == "false")
+    check("plan serve commands", len(local_models.serve_commands(data)) == 2)
+    check("tier catalog grows", len(local_models.TIERS) == 3 and len(local_models.ENGINES) == 3)
+    del settings
+
+    # 6. dashboard: statistiche per server e operazioni ---------------------------
+    i18n.translator.set_language("it")
+    window = MainWindow(paths)
+    dashboard = window.dashboard
+    expected_rows = len(stats_module.server_rows(paths))
+    check("per-server table covers every configured server",
+          dashboard.servers_table.rowCount() == max(expected_rows, 1))
+    check("activity table has time/action/status/duration/detail",
+          dashboard.table.columnCount() == 5)
+    dashboard._on_request_added(999)
+    dashboard._on_runner_started("Indicizzazione", 999)
+    dashboard._on_phase("Completato: 1 server, 2 tool, 0 errori")
+    dashboard._on_request_updated(999, "OK", "Indicizzazione")
+    check("session ops summary updated", "1" in dashboard.ops_summary.text())
+
+    # dati di utilizzo dal log live (Qdrant-free)
+    dashboard._on_line('INFO:     127.0.0.1:50899 - "POST /mcp HTTP/1.1" 200 OK')
+    check("served requests counter", dashboard._requests == 1)
+    dashboard._on_line("[forma] Found 21 tools")
+    check("session tools per server", dashboard._server_tools.get("forma") == 21)
+    dashboard._on_line(
+        "Processing background tool task 7f2a for tool 'browser_navigate' on server 'playwright'"
+    )
+    check("tool usage counter", dashboard._tool_calls == 1)
+    check("tool usage entry", dashboard._tool_usage.get("browser_navigate", {}).get("count") == 1)
+    check("usage table has one row", dashboard.usage_table.rowCount() == 1)
+    check("servers table has no Qdrant columns", dashboard.servers_table.columnCount() == 5)
+    del window
+
+    print("---", flush=True)
+    print(f"FAILURES: {FAILURES}", flush=True)
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(1 if FAILURES else 0)
+
+
+if __name__ == "__main__":
+    main()

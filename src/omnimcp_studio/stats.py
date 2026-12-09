@@ -52,17 +52,34 @@ def server_rows(paths: AppPaths) -> list[dict[str, Any]]:
     return rows
 
 
+def _qdrant_client(paths: AppPaths, values: dict):
+    """Client Qdrant: remoto se `QDRANT_URL` è impostato, altrimenti in modalità file.
+
+    La modalità remota (Qdrant in Docker/Cloud) è anche la soluzione al lock
+    esclusivo: server OmniMCP e Studio possono leggere l'indice contemporaneamente.
+    """
+    from qdrant_client import QdrantClient
+
+    url = values.get("QDRANT_URL")
+    if url:
+        api_key = values.get("QDRANT_API_KEY") or None
+        return QdrantClient(url=url, api_key=api_key, prefer_grpc=False)
+    return QdrantClient(path=str(paths.qdrant_path()))
+
+
 def index_stats(paths: AppPaths) -> dict[str, Any]:
     """Statistiche dall'indice Qdrant (best-effort: può fallire se il lock è occupato)."""
+    values = paths.read_env_file(paths.env_file)
+    qdrant_url = values.get("QDRANT_URL")
     qdrant_path = paths.qdrant_path()
-    if qdrant_path is None:
+    if not qdrant_url and qdrant_path is None:
         return {"error": "Qdrant non in modalità file locale (nessuna statistica disponibile)."}
-    if not qdrant_path.exists():
+    if qdrant_path is not None and not qdrant_path.exists():
         return {"error": f"Indice non presente: {qdrant_path}"}
     try:
-        from qdrant_client import QdrantClient, models
+        from qdrant_client import models
 
-        client = QdrantClient(path=str(qdrant_path))
+        client = _qdrant_client(paths, values)
         try:
             index = paths.index_name()
             from qdrant_client.http.exceptions import UnexpectedResponse  # noqa: F401

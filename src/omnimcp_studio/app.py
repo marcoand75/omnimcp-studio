@@ -1,15 +1,17 @@
-"""Finestra principale e assemblaggio dell'applicazione."""
+﻿"""Finestra principale e assemblaggio dell'applicazione."""
 
 from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QAction, QGuiApplication
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
+    QDialog,
     QLabel,
     QMainWindow,
     QMessageBox,
@@ -23,9 +25,11 @@ from . import __version__, i18n, theme
 from . import icon as icon_module
 from .bus import LogBus
 from .config import AppPaths
+from .firstrun import check_prerequisites, needs_setup, report
 from .runner import Runner
 from .ui.config_editor import ConfigEditorView
 from .ui.dashboard import DashboardView
+from .ui.first_run import PrereqPage, SetupWizard
 from .ui.logs_view import LogsView
 from .ui.operations_view import OperationsView
 from .ui.servers_view import ServersView
@@ -90,6 +94,10 @@ class MainWindow(QMainWindow):
         self.settings.changed.connect(self._on_settings_changed)
         self.settings.language_changed.connect(self._on_language_changed)
         self.settings.theme_changed.connect(lambda: theme.apply(QApplication.instance(), self.paths.theme))
+        self.settings.local_install.connect(self._on_local_install)
+        self.settings.local_apply.connect(self._on_local_apply)
+        self.settings.local_serve.connect(self._on_local_serve)
+        self.settings.local_stop.connect(self.runner.stop)
 
         i18n.translator.subscribe(self.retranslate)
         self._refresh_timer = QTimer(self)
@@ -107,6 +115,11 @@ class MainWindow(QMainWindow):
     def _build_statusbar(self) -> None:
         bar = QStatusBar()
         self.setStatusBar(bar)
+
+        self.build_label = QLabel(build_stamp())
+        self.build_label.setObjectName("muted")
+        bar.addWidget(self.build_label)
+
         self.state_label = QLabel(i18n.tr("dash.state.stopped"))
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
@@ -284,8 +297,21 @@ class MainWindow(QMainWindow):
         self.operations.refresh_settings()
         self.refresh_all()
 
+    def _on_local_install(self, tier: str, device: str, engine: str) -> None:
+        self.settings.set_local_status(i18n.tr("run.running"))
+        self.runner.run_local_install(tier, device, engine)
+
+    def _on_local_serve(self, tier: str, device: str, engine: str) -> None:
+        self.settings.set_local_status(i18n.tr("run.running"))
+        self.runner.run_local_serve(tier, device, engine)
+
+    def _on_local_apply(self, tier: str, device: str, engine: str) -> None:
+        self.settings.set_local_status(i18n.tr("set.local.ready"))
+        self.runner.run_local_apply_env(tier, device, engine)
+
     def _about(self) -> None:
-        QMessageBox.about(self, i18n.tr("about.title"), i18n.tr("about.body").format(version=__version__))
+        body = f"{i18n.tr('about.body').format(version=__version__)}\n\n{build_stamp()}"
+        QMessageBox.about(self, i18n.tr("about.title"), body)
 
     def retranslate(self) -> None:
         for index, key in enumerate(self.tab_keys):
@@ -362,9 +388,61 @@ class MainWindow(QMainWindow):
         event.accept()
 
 
-def main() -> int:
+def build_stamp() -> str:
+    """Identificativo della build in esecuzione (sorgente o eseguibile) + data.
+
+    È il massimo tra le date di modifica dei file del pacchetto (o la data
+    dell'eseguibile), così riflette davvero il codice caricato: serve a capire a
+    colpo d'occhio se l'interfaccia che si sta guardando corrisponde al sorgente
+    attuale — modificare il sorgente non cambia un processo già avviato.
+    """
+    import datetime
+
+    import omnimcp_studio as package
+
+    source = "eseguibile" if getattr(sys, "frozen", False) else "sorgente"
+    try:
+        if getattr(sys, "frozen", False):
+            newest = os.path.getmtime(sys.executable)
+        else:
+            root = Path(package.__file__).parent
+            newest = max(
+                os.path.getmtime(item)
+                for item in root.rglob("*.py")
+            )
+        stamp = datetime.datetime.fromtimestamp(newest).strftime("%Y-%m-%d %H:%M")
+    except OSError:
+        stamp = "?"
+    return f"{__version__} · {source} · {stamp}"
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Avvio dell'applicazione.
+
+    Opzioni:
+      ``--check``  stampa il controllo dei prerequisiti ed esce (0 = tutto ok);
+      ``--setup``  apre comunque la configurazione guidata del primo avvio.
+    """
+    argv = list(sys.argv if argv is None else argv)
     paths = AppPaths().load_state()
     i18n.translator.set_language(paths.language)
+
+    # azioni da riga di comando dei modelli locali (funzionano anche nell'eseguibile)
+    local_actions = ("--local-install", "--local-serve", "--local-plan")
+    if any(flag in argv for flag in local_actions):
+        from .local_models import main as local_main
+
+        mapping = {"--local-install": "--install", "--local-serve": "--serve", "--local-plan": "--print-plan"}
+        start = min(argv.index(flag) for flag in local_actions if flag in argv)
+        forwarded = [mapping.get(item, item) for item in argv[start:]]
+        return local_main(forwarded)
+
+    if "--check" in argv or "--doctor-cli" in argv:
+        critical, lines = report(paths)
+        report_text = "\n".join(lines)
+        if sys.stdout is not None:
+            print(report_text)
+        return 1 if critical else 0
 
     app = QApplication(sys.argv)
     app.setApplicationName("OmniMCP-Studio")
@@ -373,7 +451,7 @@ def main() -> int:
     app_icon = icon_module.app_icon()
     app.setWindowIcon(app_icon)
 
-    theme.apply(app, paths.theme)
+    theme.apply(app, paths.theme, force=True)
 
     from .ui.splash import Splash
 
@@ -383,14 +461,7 @@ def main() -> int:
     app.processEvents()
 
     def open_window() -> None:
-        window = MainWindow(paths)
-        window.show()
-        splash.close()
-        app._studio_splash = splash
-        app._studio_window = window
-        if window.tray is not None:
-            window.tray.showMessage("OmniMCP-Studio", i18n.tr("tray.started"),
-                                    QSystemTrayIcon.MessageIcon.Information, 2500)
+        _open_main_window(app, paths, splash, argv)
 
     splash.finished.connect(open_window)
     splash.run_sequence([
@@ -402,6 +473,44 @@ def main() -> int:
     code = app.exec()
     # Alcune dipendenze (pyzmq/tornado) lasciano thread non-daemon: garantiamo la chiusura
     # del processo. Lo stato è già salvato in closeEvent.
-    sys.stdout.flush()
-    sys.stderr.flush()
+    # Attenzione: nell'eseguibile windowed (console=False) sys.stdout/sys.stderr sono None.
+    if sys.stdout is not None:
+        sys.stdout.flush()
+    if sys.stderr is not None:
+        sys.stderr.flush()
     os._exit(code)
+
+
+def _show_main_window(app: QApplication, paths: AppPaths) -> MainWindow:
+    window = MainWindow(paths)
+    window.show()
+    app._studio_window = window
+    if window.tray is not None:
+        window.tray.showMessage("OmniMCP-Studio", i18n.tr("tray.started"),
+                                QSystemTrayIcon.MessageIcon.Information, 2500)
+    # avvio del servizio: "auto" (impostazione) oppure manuale dal pannello
+    if paths.start_mode == "auto":
+        QTimer.singleShot(700, window._start_server)
+    return window
+
+
+def _open_main_window(app: QApplication, paths: AppPaths, splash, argv: list[str]) -> None:
+    """Primo avvio: prerequisiti → configurazione guidata → finestra principale."""
+    splash.close()
+    app._studio_splash = splash
+
+    failed = [check for check in check_prerequisites(paths) if not check.ok]
+    if failed:
+        page = PrereqPage(paths)
+        app._studio_prereq = page  # evita la distruzione da GC
+        page.exec()
+        if page.result() == QDialog.DialogCode.Rejected:
+            app.quit()
+            return
+
+    if needs_setup(paths) or "--setup" in argv:
+        wizard = SetupWizard(paths)
+        app._studio_wizard = wizard  # evita la distruzione da GC
+        wizard.exec()
+
+    _show_main_window(app, paths)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -189,16 +190,56 @@ class Runner(QObject):
         )
 
     def run_setup(self) -> None:
-        from shutil import which
+        from .firstrun import find_uv
 
-        uv_exe = Path.home() / ".local" / "bin" / "uv.exe"
-        if not uv_exe.exists():
-            found = which("uv")
-            uv_exe = Path(found) if found else None
+        uv_exe = find_uv()
         if uv_exe is None:
             self.phase.emit("uv non trovato: installa uv per creare l'ambiente locale")
             return
         self._start("Ambiente locale", str(uv_exe), ["sync", "--project", self.paths.omnimcp_dir])
+
+    # ------------------------------------------------------------ modelli locali
+    def _local_argv(self, action: str, tier: str, device: str, engine: str) -> list[str]:
+        """Argomenti per il processo dei modelli locali (sorgente o eseguibile)."""
+        flags = [
+            action, "--tier", tier, "--device", device, "--engine", engine,
+        ]
+        if getattr(sys, "frozen", False):
+            return flags
+        return ["-m", "omnimcp_studio", *flags]
+
+    def run_local_install(self, tier: str, device: str, engine: str) -> None:
+        """Scarica il binario di inferenza e i modelli del profilo scelto."""
+        from .local_models import ENGINES, TIERS
+
+        label = f"{TIERS[tier]['name']} · {ENGINES[engine]['name']}"
+        self._start(f"Modelli locali: {label}", sys.executable,
+                    self._local_argv("--local-install", tier, device, engine))
+
+    def run_local_serve(self, tier: str, device: str, engine: str) -> None:
+        """Avvia i server locali (embedding + chat) come processo sorvegliato."""
+        from .local_models import ENGINES, TIERS
+
+        label = f"{TIERS[tier]['name']} · {ENGINES[engine]['name']}"
+        self._start(f"Server locale: {label}", sys.executable,
+                    self._local_argv("--local-serve", tier, device, engine))
+
+    def run_local_apply_env(self, tier: str, device: str, engine: str) -> None:
+        """Scrive nel .env della deployment gli endpoint dei server locali."""
+        from .local_models import apply_env, plan
+
+        try:
+            env_file = apply_env(self.paths, plan(tier, device, engine))
+            message = f".env aggiornato: {env_file}"
+            ok = True
+        except Exception as exc:  # noqa: BLE001 - il messaggio va nel log
+            message, ok = f"Errore scrittura .env: {exc}", False
+        rid = self.bus.new_request("Configurazione locale")
+        self.line.emit(("" if ok else "[Studio] ") + message)
+        self.bus.done_request(rid, "OK" if ok else "ERRORE", "Configurazione locale")
+        self.finished.emit("Configurazione locale", ok, 0 if ok else 1, rid)
+        if ok:
+            self.data_changed.emit()
 
     def run_doctor(self) -> None:
         """Diagnostica sincrona dei prerequisiti (nessun processo lungo)."""

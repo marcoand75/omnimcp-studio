@@ -13,6 +13,9 @@ Progetto: **OmniMCP-Studio** — interfaccia PySide6 per il router MCP semantico
 - Segreti: solo in `omnimcp/.env` e `omnimcp/mcp-servers.env`; entrambi esclusi da git.
 - Versioni dipendenze del motore bloccate in `pyproject.toml`
   (`mcp==1.22.0`, `fastmcp==2.13.1`) — necessarie per l'API usata da OmniMCP.
+- La documentazione è **bilingue**: ogni documento in `docs/` ha il mirror inglese
+  in `docs/en/` (vedi `docs/README.md`); le stringhe dell'interfaccia sono in
+  `src/omnimcp_studio/i18n.py` con dizionari `it` ed `en`.
 
 ## Percorsi predefiniti
 
@@ -33,9 +36,21 @@ Progetto: **OmniMCP-Studio** — interfaccia PySide6 per il router MCP semantico
 
 ```powershell
 uv --project E:\OMNIMCP-Studio run python -m compileall src
-# + smoke headless (QT_QPA_PLATFORM=offscreen) del flusso modificato
+# + smoke headless: pwsh -NoProfile -File scripts\smoke-headless.ps1 -NoPause
+#   (compileall + prerequisiti + primo avvio + finestra principale IT/EN)
+# + controllo prerequisiti: uv run python -m omnimcp_studio --check
 # + avvio reale: scripts\run.bat
 ```
+
+## Primo avvio e release
+
+- All'avvio l'app esegue `check_prerequisites()` (`src/omnimcp_studio/firstrun.py`):
+  se qualcosa manca mostra la pagina di controllo, altrimenti (primo avvio) la
+  configurazione guidata in `src/omnimcp_studio/ui/first_run.py`. Lo stato
+  `setup_completed` in `%LOCALAPPDATA%\OmniMCP-Studio\state.json` ricorda il
+  completamento; `--setup` forza il wizard e `--check` stampa il controllo.
+- Versionamento SemVer e pubblicazione: [`docs/RELEASE.md`](docs/RELEASE.md)
+  (`scripts/release.ps1`, workflow `.github/workflows/release.yml`).
 
 ## Cose da non fare
 

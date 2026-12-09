@@ -1,7 +1,294 @@
-# Changelog
+﻿# Changelog
 
 Tutte le modifiche rilevanti al progetto. Formato ispirato a
 [Keep a Changelog](https://keepachangelog.com/).
+Versionamento **SemVer** (`MAJOR.MINOR.PATCH`, tag `vX.Y.Z`): il processo di
+rilascio è descritto in [`docs/RELEASE.md`](docs/RELEASE.md).
+All notable changes to this project. Format inspired by
+[Keep a Changelog](https://keepachangelog.com/). **SemVer** versioning
+(`MAJOR.MINOR.PATCH`, tags `vX.Y.Z`): the release process is described in
+[`docs/en/RELEASE.md`](docs/en/RELEASE.md).
+
+Le voci della sezione non ancora rilasciata sono bilingui (italiano con
+traduzione inglese annidata).
+Entries in the unreleased section are bilingual (Italian with a nested English
+translation).
+
+## [Unreleased]
+
+### Aggiunto / Added
+- **Modelli locali in app** (`src/omnimcp_studio/local_models.py`, Impostazioni →
+  Provider modelli): scelta provider OpenAI/locale, motore di inferenza (llama.cpp
+  precompilato / ollama / vLLM), dispositivo CPU/GPU e tre profili a consumo crescente
+  — 1 Leggero CPU: LFM2.5-Embedding-350M Q8 + LFM3-1.7B Q4 (~1,4 GB, ~2 GB RAM, nessuna
+  VRAM); 2 Medio: descrittore Q6 (~1,8 GB, ~3 GB); 3 Pesante GPU: Qwen2.5-7B Q4 (~5 GB,
+  8 GB VRAM). Installazione automatica (binario + GGUF in
+  `%LOCALAPPDATA%\OmniMCP-Studio\local-llm`), "Applica al progetto" scrive gli endpoint
+  locali (embedding :8081, chat :8082) nel `.env` della deployment preservando le chiavi
+  esistenti, avvio/stop dei due server OpenAI-compatibili dal Runner. Anche da CLI:
+  `python -m omnimcp_studio --local-install|--local-serve|--local-plan`.
+  - *EN:* **In-app local models** (`src/omnimcp_studio/local_models.py`, Settings →
+    Model provider): OpenAI/local provider choice, inference engine (prebuilt
+    llama.cpp / ollama / vLLM), CPU/GPU device and three profiles with increasing
+    footprint — 1 Light CPU: LFM2.5-Embedding-350M Q8 + LFM3-1.7B Q4 (~1.4 GB, ~2 GB
+    RAM, no VRAM); 2 Medium: Q6 descriptor (~1.8 GB, ~3 GB); 3 Heavy GPU: Qwen2.5-7B Q4
+    (~5 GB, 8 GB VRAM). Automatic install (binary + GGUF into
+    `%LOCALAPPDATA%\OmniMCP-Studio\local-llm`), "Apply to project" writes the local
+    endpoints (embedding :8081, chat :8082) into the deployment `.env` preserving the
+    existing keys, start/stop of the two OpenAI-compatible servers from the Runner.
+    Also from the CLI:
+    `python -m omnimcp_studio --local-install|--local-serve|--local-plan`.
+- **Percorso config da deployment alternativa**: `AppPaths.omnimcp_dir` resta il default
+  e la modalità locale può essere attivata senza toccare i file esistenti.
+  - *EN:* **Deployment-independent config**: `AppPaths.omnimcp_dir` stays the default and
+    the local mode can be enabled without touching the existing files.
+- Dashboard: tabella **"Statistiche per server"** (stato, tipo, tool indicizzati,
+  operazioni della sessione, target) e tabella **Operazioni** estesa (ora,
+  operazione, esito, durata, dettaglio dall'ultimo messaggio di fase) con
+  riepilogo delle operazioni di sessione.
+  - *EN:* Dashboard: **"Server statistics"** table (state, type, indexed tools,
+    session operations, target) and extended **Operations** table (time,
+    operation, outcome, duration, detail from the latest phase message) with a
+    session operations summary.
+- Impostazioni: riquadro **"Avvio del servizio"** con scelta *Automatico/Manuale*
+  (`start_mode` nello stato dell'app): con Automatico il server OmniMCP viene
+  avviato all'apertura dell'interfaccia.
+  - *EN:* Settings: **"Service start"** section with an *Automatic/Manual*
+    choice (`start_mode` in the app state): with Automatic the OmniMCP server
+    starts when the UI opens.
+- `scripts/check-multi-connection.py`: verifica automatica che il server HTTP
+  accetti connessioni multiple in ingresso (client sequenziali, contemporanei e
+  sessioni sovrapposte).
+  - *EN:* `scripts/check-multi-connection.py`: automated verification that the
+    HTTP server accepts multiple incoming connections (sequential, concurrent
+    and overlapping clients).
+- Primo avvio: pagina di controllo dei prerequisiti (`firstrun.py`) — motore
+  incorporato, cartella deployment, `omnimcp.exe`, `uv`, `mcp-servers.json`,
+  `OPENAI_API_KEY`, cartella dati scrivibile; sette controlli con esito
+  critico/opzionale.
+  - *EN:* first-run prerequisite check page — bundled engine, deployment folder,
+    `omnimcp.exe`, `uv`, `mcp-servers.json`, `OPENAI_API_KEY`, writable data
+    folder; seven checks with critical/optional outcome.
+- Configurazione guidata (`ui/first_run.py`, 5 pagine): scelta lingua, cartella
+  deployment con creazione da `vendor/omnimcp` + `uv sync` (log live),
+  creazione di `mcp-servers.json`, salvataggio in `.env` di chiavi/modelli/
+  indice/Qdrant, riepilogo; al termine imposta `setup_completed` nello stato.
+  - *EN:* setup wizard (`ui/first_run.py`, 5 pages): language choice, deployment
+    folder with creation from `vendor/omnimcp` + `uv sync` (live log), creation
+    of `mcp-servers.json`, keys/models/index/Qdrant saved to `.env`, summary;
+    it sets `setup_completed` in the state file.
+- Opzioni a riga di comando: `python -m omnimcp_studio --check` (stampa il
+  controllo dei prerequisiti; exit 1 solo se un controllo è critico) e
+  `--setup` (apre la configurazione guidata).
+  - *EN:* command line options: `python -m omnimcp_studio --check` (prints the
+    prerequisite check; exit 1 only on critical failures) and `--setup`
+    (opens the setup wizard).
+- Strumenti di rilascio e verifica: `scripts/release.ps1` (bump SemVer),
+  `scripts/changelog-notes.ps1` (note di rilascio dal CHANGELOG),
+  `scripts/setup.ps1` (bootstrap utente), `scripts/smoke-headless.ps1` +
+  `scripts/smoke_headless.py` (smoke headless usato dai workflow).
+  - *EN:* release and verification tooling: `scripts/release.ps1` (SemVer bump),
+    `scripts/changelog-notes.ps1` (release notes from the CHANGELOG),
+    `scripts/setup.ps1` (user bootstrap), `scripts/smoke-headless.ps1` +
+    `scripts/smoke_headless.py` (headless smoke test used by the workflows).
+- Workflow GitHub: `.github/workflows/ci.yml` (verifiche a ogni push/PR) e
+  `.github/workflows/release.yml` (build + zip + sha256 + GitHub Release al
+  push di un tag `vX.Y.Z`).
+  - *EN:* GitHub workflows: `.github/workflows/ci.yml` (checks on every push/PR)
+    and `.github/workflows/release.yml` (build + zip + sha256 + GitHub Release
+    on pushing a `vX.Y.Z` tag).
+- Documentazione bilingue: `README.md` (IT/EN), mirror inglesi `docs/en/*` di
+  tutti i documenti, nuovo `docs/RELEASE.md` (+ `docs/en/RELEASE.md`), indice
+  bilingue `docs/README.md`, modello `.env.example` bilingue.
+  - *EN:* bilingual documentation: `README.md` (IT/EN), English mirrors
+    `docs/en/*` for every document, new `docs/RELEASE.md` (+ `docs/en/RELEASE.md`),
+    bilingual index `docs/README.md`, bilingual `.env.example` template.
+- Metadati di pubblicazione in `pyproject.toml`: autore, URL (home, repository,
+  issues, changelog), parole chiave e classificatori.
+  - *EN:* publishing metadata in `pyproject.toml`: author, URLs (home,
+    repository, issues, changelog), keywords and classifiers.
+
+### Modificato / Changed
+- **Pagina Impostazioni riorganizzata**: da 6 riquadri a 4 (Generale con lingua e tema,
+  Percorsi, Server, Comportamento con avvio automatico/manuale, aggiornamento e tray),
+  ognuno con una nota che spiega a cosa serve; combo localizzate
+  ("Italiano/English", "Chiaro/Scuro"), campi con larghezza minima e checkbox su riga
+  singola (non si sovrappone più alle sezioni).
+  - *EN:* **Settings page reorganized**: from 6 sections to 4 (General with language
+    and theme, Paths, Server, Behaviour with automatic/manual start, refresh and
+    tray), each with an explanatory hint; localized combo boxes
+    ("Italiano/English", "Chiaro/Scuro"), controls with minimum widths and a
+    single-line checkbox row (no longer overlaps the sections).
+- **Dashboard senza Qdrant**: rimosse tutte le statistiche che richiedevano l'accesso
+  all'indice (tool indicizzati, vettori, copertura indice, tool per server) perché non
+  disponibili mentre il server OmniMCP è attivo. Nuovi dati, tutti da file di
+  configurazione e log live: tile **richieste servite** (`POST /mcp`), **tool
+  eseguiti** (task in background), errori di sessione, **barre percentuali**
+  attivi/ignorati, torta, tabella **Tool più usati** (tool, server, esecuzioni,
+  ultimo uso) e tool rilevati in sessione per server (`[server] Found N tools`).
+  - *EN:* **Dashboard without Qdrant**: removed every statistic that required index
+    access (indexed tools, vectors, index coverage, tools per server) because they
+    are unavailable while the OmniMCP server runs. New data, all from the
+    configuration file and the live log: **served requests** (`POST /mcp`),
+    **executed tools** (background tasks) and session error tiles, **percentage
+    bars** for active/ignored, pie chart, **Most used tools** table (tool, server,
+    calls, last used) and per-server tools seen this session
+    (`[server] Found N tools`).
+- **Rinnovamento grafico** in stile dashboard di monitoraggio: nuovo design system
+  con token condivisi chiaro/scuro (`theme.py`), tema chiaro neutro freddo e tema
+  scuro near-black con accenti verde/teal, barre delle tab come pillole, tabelle
+  con intestazioni maiuscole, scrollbar sottili, progress bar sottili.
+  - *EN:* **Visual refresh** in a monitoring-dashboard style: new design system
+    with shared light/dark tokens (`theme.py`), cool neutral light theme and
+    near-black dark theme with green/teal accents, pill-shaped tab bar, tables
+    with uppercase headers, thin scrollbars, thin progress bars.
+- **Dashboard riorganizzata**: hero con pillola di stato e azioni rapide, griglia
+  di 6 tile con valori grandi/unità/didascalia e **sparkline** per le metriche
+  temporali (errori, tool, operazioni), **anello di copertura indice** con barra,
+  grafici QtCharts con la palette del tema, tabella statistiche per server e
+  tabella operazioni (ora, operazione, esito, durata, dettaglio).
+  - *EN:* **Reorganized dashboard**: hero with status pill and quick actions, grid
+    of 6 tiles with big values/units/hints and **sparklines** for temporal metrics
+    (errors, tools, operations), **index coverage ring** with progress bar,
+    QtCharts using the theme palette, per-server statistics table and operations
+    table (time, operation, outcome, duration, detail).
+- Nuovi widget riutilizzabili in `ui/widgets.py`: `Tile`, `Sparkline`, `RingGauge`
+  (QPainter, senza dipendenze), `make_bar_chart`/`make_pie_chart` tematizzati.
+  - *EN:* New reusable widgets in `ui/widgets.py`: `Tile`, `Sparkline`, `RingGauge`
+    (QPainter, no extra dependencies), themed `make_bar_chart`/`make_pie_chart`.
+
+### Corretto / Fixed
+- **Motore OmniMCP**: rimosso il `RuntimeWarning` di pyzmq ("Proactor event loop
+  does not implement add_reader") applicando
+  `asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())`
+  all'avvio di `index` e `serve` (`src/omnimcp/__init__.py`, entrambe le copie
+  `vendor/` e deployment). Il warning era del processo OmniMCP, non di un server
+  MCP configurato. Richiede il riavvio del server.
+  - *EN:* **OmniMCP engine**: removed the pyzmq `RuntimeWarning` ("Proactor event
+    loop does not implement add_reader") by applying
+    `asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())`
+    when starting `index` and `serve` (`src/omnimcp/__init__.py`, both the
+    `vendor/` and deployment copies). The warning came from the OmniMCP process
+    itself, not from a configured MCP server. Requires a server restart.
+- **Cambio tema**: cambiare tema da *Visualizza → Tema* chiudeva l'applicazione
+  (ricreare lo stile Fusion a runtime). Ora il cambio tema è a runtime: si aggiorna
+  solo il foglio di stile, senza toccare lo stile (impostato una volta all'avvio).
+  - *EN:* **Theme switch**: changing the theme from *View → Theme* closed the
+    application (recreating the Fusion style at runtime). Theme changes are now
+    runtime-only: the stylesheet is swapped, the style is set once at startup.
+- **Configurazione guidata**: il pulsante *Avanti* restava disabilitato sulla prima
+  pagina (i campi "obbligatori" di QWizard con le combo). Rimosti i marker
+  obbligatori: la disponibilità dei pulsanti passa da `isComplete()` su ogni pagina
+  (verificato nello smoke per tutte le pagine, con *Fine* sull'ultima).
+  - *EN:* **Setup wizard**: the *Next* button stayed disabled on the first page
+    (QWizard mandatory fields with combo boxes). The mandatory markers were
+    removed: button availability now comes from `isComplete()` on every page
+    (verified in the smoke for all pages, with *Finish* on the last one).
+- **Wizard lingua**: `_apply` salvava l'etichetta visualizzata invece del codice
+  lingua (`currentText` → `currentData`).
+  - *EN:* **Wizard language**: `_apply` saved the displayed label instead of the
+    language code (`currentText` → `currentData`).
+- **Preparazione pubblicazione (repo privati)**: dalla copia vendored del motore
+  togliamo da git `mcp-servers.json` e `mcp_config.json` (contenevano l'elenco
+  dei server personali e puntavano a tutto il disco `e:\`) e l'intera cartella
+  `.github` del upstream (i workflow `publish.yml`/`tests.yml` pubblicavano su
+  PyPI ed eseguivo CI nel repo destinatario); il default della cartella deployment non
+  e' piu' un percorso assoluto della macchina di sviluppo ma `<repo>\\omnimcp`
+  (override con `OMNIMCP_DIR`).
+  - *EN:* **Publication preparation (private repos)**: from the vendored engine copy
+    we removed `mcp-servers.json` and `mcp_config.json` from git (they held the
+    personal server list pointing at the whole `e:\` drive) and the whole upstream
+    `.github` folder (its `publish.yml`/`tests.yml` workflows would publish to
+    PyPI and run CI in the receiving repo); the default deployment folder is no longer
+    an absolute path of the development machine but `<repo>\\omnimcp`
+    (override with `OMNIMCP_DIR`).
+- **Timbro di build visibile**: la barra di stato e la finestra Informazioni mostrano
+  `versione · sorgente/eseguibile · data` (data piu' recente tra i file del pacchetto
+  caricati, o la data dell'eseguibile). Serve a distinguere a colpo d'occhio se
+  l'interfaccia aperta corrisponde al codice attuale: modificare il sorgente non
+  cambia un processo gia' avviato.
+  - *EN:* **Visible build stamp**: the status bar and the About dialog show
+    `version · source/executable · date` (the most recent date among the loaded
+    package files, or the executable date). It makes it immediately clear whether
+    the running UI matches the current code: editing the source does not change an
+    already running process.
+- **Pagina Impostazioni, fix definitivo**: abbandonato QFormLayout (causa delle
+  sovrapposizioni fra etichette e campi) a favore di una griglia esplicita con
+  etichette a larghezza fissa e controlli in colonna separata; ogni riquadro ha una
+  nota esplicativa. Aggiunto allo smoke test un controllo geometrico che **fallisce se
+  due controlli si sovrappongono** (verificato con un caso sintetico), così il
+  regressione non può ripresentarsi.
+  - *EN:* **Settings page, definitive fix**: dropped QFormLayout (the cause of
+    label/field overlaps) for an explicit grid with fixed-width labels and controls in
+    a separate column; every panel has an explanatory hint. The smoke test now has a
+    geometric check that **fails if two controls overlap** (validated with a synthetic
+    case), so the regression cannot silently come back.
+- **Pagina Impostazioni**: layout riscritto (etichette allineate, campi con larghezza
+  minima, checkbox su riga singola senza sovrapposizioni) e combo localizzate
+  ("Italiano/English", "Chiaro/Scuro") invece dei codici grezzi.
+  - *EN:* **Settings page**: rewritten layout (aligned labels, min-width controls,
+    single-line checkbox row without overlaps) and localized combo boxes
+    ("Italiano/English", "Chiaro/Scuro") instead of raw codes.
+- **Dashboard - indice bloccato**: la riga di avviso ha ora un'azione *Ferma e
+  aggiorna* e mostra l'errore tecnico nel tooltip; `stats.index_stats` supporta
+  anche Qdrant remoto (`QDRANT_URL`/`QDRANT_API_KEY`), che elimina il lock
+  esclusivo perché server e Studio leggono l'indice via HTTP.
+  - *EN:* **Dashboard - locked index**: the warning row now has a *Stop and refresh*
+    action and shows the technical error in a tooltip; `stats.index_stats` also
+    supports remote Qdrant (`QDRANT_URL`/`QDRANT_API_KEY`), which removes the
+    exclusive lock since the server and the Studio read the index over HTTP.
+- **Smoke test**: forza una cartella di stato temporanea: in esecuzione diretta
+  (`python scripts\smoke_headless.py`) sovrascriveva `state.json` reale
+  (percorso deployment, lingua).
+  - *EN:* **Smoke test**: forces a temporary state directory: a direct run
+    (`python scripts\smoke_headless.py`) was overwriting the real `state.json`
+    (deployment path, language).
+- **Uscita dall'app**: `AttributeError: 'NoneType' object has no attribute 'flush'`
+  nell'eseguibile windowed — `sys.stdout`/`sys.stderr` sono `None` con
+  `console=False`: i flush in uscita e la stampa di `--check` sono ora protetti.
+  - *EN:* **App exit**: `AttributeError: 'NoneType' object has no attribute 'flush'`
+    in the windowed executable — `sys.stdout`/`sys.stderr` are `None` with
+    `console=False`: the shutdown flushes and the `--check` output are now guarded.
+- Dashboard: usata la struttura reale di `stats.index_stats` (`vector_store`) e
+  `config_counts` (nessuna chiave `indexed`): anello e grafici tornano corretti.
+  - *EN:* Dashboard: now uses the real structure of `stats.index_stats`
+    (`vector_store`) and `config_counts` (no `indexed` key): the ring and charts
+    are correct again.
+- Grafico a torta: rimosso l'uso di `QPieSlice.setVisible` (assente in PySide6) che
+  generava un `AttributeError` all'apertura della dashboard con indice disponibile;
+  le fette nulle non vengono più aggiunte.
+  - *EN:* Pie chart: removed the use of `QPieSlice.setVisible` (missing in PySide6)
+    which raised `AttributeError` when opening the dashboard with an available
+    index; empty slices are no longer added.
+- `scripts/build.bat` usa lo spec portabile `OmniMCP-Studio.spec` (percorsi
+  derivati da `SPECPATH`) e la venv locale `.venv\Scripts\pyinstaller.exe`;
+  `CI=1` elimina le pause (utile in GitHub Actions).
+  - *EN:* `scripts/build.bat` uses the portable spec `OmniMCP-Studio.spec`
+    (paths derived from `SPECPATH`) and the local virtual environment
+    `.venv\Scripts\pyinstaller.exe`; `CI=1` disables the pauses (GitHub Actions).
+- Commenti degli script batch (`run.bat`, `index.bat`, `start-http.bat`,
+  `build.bat`) resi bilingui IT/EN.
+  - *EN:* batch script comments (`run.bat`, `index.bat`, `start-http.bat`,
+    `build.bat`) are now bilingual IT/EN.
+- `i18n.Translator.unsubscribe()`: le viste temporanee (pagina di controllo,
+  configurazione guidata) si disiscrivono alla chiusura.
+  - *EN:* `i18n.Translator.unsubscribe()`: transient views (check page, setup
+    wizard) unsubscribe on close.
+
+### Corretto / Fixed
+- `--check` restituisce exit 1 solo per i prerequisiti **critici**: le
+  componenti mancanti (deployment, chiavi) non bloccano più l'uso in CI.
+  - *EN:* `--check` exits 1 only on **critical** prerequisites: missing
+    components (deployment, keys) no longer break the CI exit code.
+
+### Verificato / Verified
+- Il server OmniMCP (trasporto HTTP) accetta e risponde a **connessioni multiple
+  in ingresso**: verificato con `scripts/check-multi-connection.py` sul server
+  attivo — 7 prove su 7 OK (sequenziali, contemporanee, sessioni sovrapposte).
+  - *EN:* the OmniMCP server (HTTP transport) accepts and answers **multiple
+    incoming connections**: verified with `scripts/check-multi-connection.py`
+    against the running server — 7 out of 7 checks OK (sequential, concurrent,
+    overlapping sessions).
 
 ## [1.0.0] — 2026-12-08
 
@@ -54,3 +341,9 @@ Rilascio originale di Ibrahima BA (`v0.1.1`), incluso in `vendor/omnimcp` e in `
   (`EMBEDDING_BASE_URL`, `DESCRIPTOR_BASE_URL`, `VISION_BASE_URL`, relative chiavi).
 - `execute_tool` con autostart (`MCP_TOOL_AUTOSTART`) e messaggi di errore con causa.
 - Messaggi di offload strutturati (`ref_id`, `total_chunks`, `total_tokens`, comandi `get_content`).
+
+## Collegamenti / Links
+
+- [Unreleased]: https://github.com/marcoand75/omnimcp-studio/compare/v1.0.0...master
+- [1.0.0]: https://github.com/marcoand75/omnimcp-studio/releases/tag/v1.0.0
+- [0.1.1]: https://github.com/milkymap/omnimcp/releases/tag/v0.1.1

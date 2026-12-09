@@ -31,6 +31,12 @@ scripts\start-http.bat                       :: HTTP su 0.0.0.0:18000
 omnimcp.exe serve --config-path mcp-servers.json --transport stdio
 ```
 
+Dallo Studio l'avvio può essere **automatico o manuale**:
+*Impostazioni → Avvio del servizio → Automatico/Manuale*. Con "Automatico" il
+server OmniMCP parte all'apertura dell'app (stessa configurazione di trasporto,
+host e porta mostrata in Impostazioni → Server); con "Manuale" si avvia dal
+pannello Dashboard, da Operazioni o con gli script sopra.
+
 All'avvio il server:
 1. apre l'indice (lock esclusivo su `qdrant_data`);
 2. se necessario indicizza i server mancanti;
@@ -107,3 +113,28 @@ Alternativa: usare il trasporto locale `stdio` puntando direttamente all'eseguib
 `qdrant_data` è accessibile a **un solo processo**:
 - se avvii il server (HTTP o stdio), le statistiche dello Studio mostrano un avviso;
 - ferma il processo per leggere l'indice o ricostruirlo.
+
+## 8. Connessioni multiple in ingresso
+
+Il server HTTP gestisce **più client contemporanei**: più sessioni MCP (opencode,
+Claude Desktop, più client sullo stesso endpoint) condividono lo stesso processo
+server. Il modello di concorrenza del motore è:
+
+- **trasporto HTTP**: un solo processo uvicorn/FastMCP con sessioni multiple;
+- **ricerca e indice**: `IndexService` usa il client Qdrant asincrono (`await`),
+  quindi le query non bloccano il loop e più chiamate procedono in parallelo;
+- **esecuzione tool**: ogni server MCP gira in un task dedicato con un socket
+  ZMQ `ROUTER` in-process; `handle_tool_call` apre un `DEALER` per chiamata, così
+  più chiamate sullo stesso server non si interferiscono;
+- **task in background**: coda con priorità e subscriber dedicati.
+
+Verifica automatica (server già avviato sulla porta 18000):
+
+```powershell
+.\.venv\Scripts\python.exe scripts\check-multi-connection.py
+# oppure: ... --url http://127.0.0.1:18000/mcp
+```
+
+Lo script apre client sequenziali, contemporanei e sessioni sovrapposte e
+verifica che tutti ricevano risposta (l'operazione usata è
+`list_running_servers`: nessun accesso all'indice o al provider LLM).

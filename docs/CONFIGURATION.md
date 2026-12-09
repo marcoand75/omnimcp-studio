@@ -1,6 +1,10 @@
-# Configurazione
+﻿# Configurazione
 
 > Percorsi riferiti alla deployment: `E:\OMNIMCP-Studio\omnimcp`
+
+Il modello pronto all'uso è `.env.example` nella radice del repository: copialo
+nella deployment come `.env` (oppure lascia che lo scriva la configurazione
+guidata al primo avvio — vedi [UI.md](UI.md) §8).
 
 ## 1. File coinvolti
 

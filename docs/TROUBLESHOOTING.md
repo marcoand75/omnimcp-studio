@@ -1,4 +1,4 @@
-# Risoluzione problemi
+﻿# Risoluzione problemi
 
 ## Qdrant: "Storage folder ... is already accessed by another instance"
 
@@ -58,9 +58,19 @@ EMBEDDING_SEND_DIMENSIONS=false     # e DIMENSIONS allineata al modello
 
 ## zmq: "Proactor event loop does not implement add_reader..."
 
-Manca `tornado` nel venv del motore: `uv --project E:\OMNIMCP-Studio\omnimcp sync`
-(è già previsto in `pyproject.toml`).
+**Causa**: su Windows il loop asyncio predefinito (Proactor) non implementa
+`add_reader`, richiesto da pyzmq: pyzmq registra un thread selector aggiuntivo
+(tramite tornado) e stampa il `RuntimeWarning`. E' un **warning del processo
+OmniMCP stesso** (nel messaggio il percorso e' `omnimcp\.venv\...`), non di un
+server MCP configurato: quelli girano in venv separati. Il servizio continua a
+funzionare (le richieste `POST /mcp` rispondono `200`).
 
+**Soluzione**: il motore applica ora
+`asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())`
+all'avvio di `index` e `serve` (`src/omnimcp/__init__.py`). Dopo un aggiornamento
+del motore **riavvia il server** perche' la policy abbia effetto. Se il warning
+ricompare, verifica che `omnimcp\src` e `vendor\omnimcp\src` siano allineate
+(sono le due copie del motore).
 ## La tray non è disponibile
 
 Sessioni headless/servizio: `QSystemTrayIcon.isSystemTrayAvailable()` è falsa.

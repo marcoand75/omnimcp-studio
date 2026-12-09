@@ -5,7 +5,17 @@ description = "OmniMCP-Studio - GUI di gestione completa per OmniMCP (server, co
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
-authors = [{ name = "OmniMCP-Studio contributors" }]
+authors = [{ name = "Marco Andreacchio", email = "marcoand75@gmail.com" }]
+keywords = ["mcp", "omnimcp", "gui", "pyqt", "pyside6", "semantic-router", "llm-tools"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Utilities",
+]
 dependencies = [
     "PySide6>=6.6.0",
     "omnimcp",
@@ -16,6 +26,14 @@ build = ["pyinstaller>=6.10.0"]
 
 [project.scripts]
 omnimcp-studio = "omnimcp_studio.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/marcoand75/omnimcp-studio"
+Repository = "https://github.com/marcoand75/omnimcp-studio"
+Issues = "https://github.com/marcoand75/omnimcp-studio/issues"
+Changelog = "https://github.com/marcoand75/omnimcp-studio/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/marcoand75/omnimcp-studio/tree/main/docs"
+Author = "https://github.com/marcoand75"
 
 [tool.uv.sources]
 omnimcp = { path = "vendor/omnimcp" }

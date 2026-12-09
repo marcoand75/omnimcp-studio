@@ -1,5 +1,6 @@
 import asyncio
 import os
+import sys
 import click
 
 from omnimcp.log import logger
@@ -8,6 +9,19 @@ from omnimcp.mcp_engine import MCPEngine
 from omnimcp.mcp_server import MCPServer
 from omnimcp.utilities import load_mcp_config
 from dotenv import load_dotenv
+
+
+def _use_selector_event_loop() -> None:
+    """Su Windows il loop Proactor non implementa add_reader, richiesto da pyzmq.
+
+    Senza questa policy pyzmq registra un thread selector aggiuntivo (via
+    tornado) e stampa un RuntimeWarning a ogni avvio.
+    On Windows the Proactor loop does not implement add_reader, required by
+    pyzmq: without this policy pyzmq registers an extra selector thread (via
+    tornado) and prints a RuntimeWarning on every start.
+    """
+    if sys.platform == "win32":
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 
 def build_settings(**cli_overrides) -> ApiKeysSettings:
@@ -60,6 +74,7 @@ def index(**kwargs) -> None:
             await mcp_engine.index_mcp_servers()
         logger.info("Indexing completed.")
 
+    _use_selector_event_loop()
     asyncio.run(async_index())
 
 
@@ -108,6 +123,7 @@ def serve(**kwargs) -> None:
                 port=settings.PORT
             )
 
+    _use_selector_event_loop()
     asyncio.run(async_serve())
 
 

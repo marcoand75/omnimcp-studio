@@ -1,144 +1,349 @@
 # OmniMCP-Studio
 
-**Interfaccia di gestione (PySide6) per OmniMCP**, il router MCP semantico: stato del servizio,
-statistiche dell'indice, editor dei file di configurazione, indicizzazione, avvio/stop,
-diagnostica e log live.
+**Interfaccia di gestione (PySide6) per OmniMCP**, il router MCP semantico:
+stato del servizio, statistiche dell'indice, editor dei file di configurazione,
+indicizzazione, avvio/stop, diagnostica e log live.
 
-> Derivato da **[OmniMCP](https://github.com/milkymap/omnimcp)** — Copyright (c) 2025 Ibrahima BA —
-> licenza **MIT**. Dettagli e file inclusi dal progetto originale: [`NOTICE.md`](NOTICE.md).
+**Control interface (PySide6) for OmniMCP**, the semantic MCP router: service
+status, index statistics, configuration file editor, indexing, start/stop,
+diagnostics and live log.
 
----
+[![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](https://www.python.org/)
+[![Platform](https://img.shields.io/badge/Platform-Windows-lightgrey.svg)](#)
+[![Release](https://img.shields.io/badge/Release-v1.0.0-green.svg)](https://github.com/marcoand75/omnimcp-studio/releases)
 
-## Struttura del repository
+**[Italiano](#italiano)** · **[English](#english)**
 
-```
-E:\OMNIMCP-Studio\
-├─ src\omnimcp_studio\        # codice dell'interfaccia (questo progetto)
-│  ├─ app.py                  # finestra principale, menu, tray, chiusura, auto-refresh
-│  ├─ config.py               # percorsi, lettura .env, stato persistente
-│  ├─ runner.py               # esecuzione index/serve/uv sync (QProcess) + parsing log
-│  ├─ stats.py                # statistiche configurazione e indice Qdrant
-│  ├─ doctor.py               # diagnostica prerequisiti
-│  ├─ i18n.py                 # traduzioni IT/EN
-│  ├─ theme.py                # tema chiaro (default) / scuro
-│  ├─ icon.py                 # icona generata (risorse in src\omnimcp_studio\resources\)
-│  ├─ bus.py                  # bus log/attività
-│  └─ ui\                     # splash, dashboard, servers, config, operazioni, log, impostazioni
-├─ omnimcp\                   # DEPLOYMENT runtime di OmniMCP (config, dati, .venv)
-├─ mcp\                       # server MCP locali (Windows-MCP, FlaUI-MCP, cad-mcp)
-├─ vendor\omnimcp\            # progetto originale OmniMCP usato come dipendenza
-├─ scripts\                   # run.bat, build.bat, index.bat, start-http.bat
-├─ docs\                      # documentazione (questo file e gli altri)
-├─ LICENSE  NOTICE.md  CHANGELOG.md  AGENTS.md  pyproject.toml
-```
-
-**Nota importante — due copie di OmniMCP:**
-- `vendor\omnimcp\` è usato per **compilare** l'app (dipendenza Python).
-- `omnimcp\` è la **deployment** che gira davvero (config, segreti, indice Qdrant, venv).
-- Quando modifichi il motore, applica la modifica in `vendor\omnimcp\src\omnimcp\` e poi copia
-  i file in `omnimcp\src\omnimcp\` (vedi `docs/DEVELOPMENT.md` → "Sincronizzare le due copie").
+> Derivato da **[OmniMCP](https://github.com/milkymap/omnimcp)** — Copyright (c) 2025
+> Ibrahima BA — licenza **MIT**. Dettagli e file inclusi dal progetto originale:
+> [`NOTICE.md`](NOTICE.md).
+>
+> Derived from **[OmniMCP](https://github.com/milkymap/omnimcp)** — Copyright (c) 2025
+> Ibrahima BA — **MIT** license. Details and files bundled from the original
+> project: [`NOTICE.md`](NOTICE.md).
 
 ---
 
-## Avvio rapido
+<a name="italiano"></a>
 
-```bat
-scripts\run.bat                 :: avvia l'interfaccia grafica
-```
+## Italiano
 
-Alternative equivalenti:
+### Cos'è
+
+OmniMCP-Studio è l'interfaccia grafica completa per **OmniMCP**, il router che
+espone un unico tool `semantic_router` a qualsiasi client MCP (opencode, Claude
+Desktop, Cline…). Dall'interfaccia si controlla l'ambiente, si configurano i
+server MCP, si indicizzano i tool e si monitora il servizio.
+
+Autore: **Marco Andreacchio** ([marcoand75](https://github.com/marcoand75),
+marcoand75@gmail.com) — altri progetti su [marcoand75.github.io](https://marcoand75.github.io/).
+
+### Funzionalità
+
+- **Dashboard**: stato del servizio, azioni rapide, indicatori (server attivi,
+  ignorati, configurati, indicizzati, tool, vettori, errori), grafici,
+  **statistiche per ogni server** (stato, tipo, tool indicizzati, operazioni
+  eseguite, target) e tabella delle operazioni della sessione con dettaglio,
+  esito e durata.
+- **Server MCP**: ricerca, attivazione/disattivazione, tool indicizzati per
+  server, indicizzazione e ricostruzione del singolo server.
+- **Configurazione**: editor di `mcp-servers.json`, `.env`, `mcp-servers.env`
+  con validazione, backup `.bak` e formattazione JSON.
+- **Operazioni**: ambiente (`uv sync`), indice (indicizza / ricostruisci /
+  elimina), server (avvia / ferma), diagnostica e apertura cartelle.
+- **Log**: console live con filtri testo/livello, scorrimento automatico, salvataggio.
+- **Impostazioni**: lingua, tema chiaro/scuro, cartella deployment,
+  trasporto/host/porta, intervallo di aggiornamento, riduci a icona,
+  **avvio del servizio automatico o manuale**.
+- **Primo avvio guidato**: pagina di controllo dei prerequisiti e wizard di
+  configurazione dell'ambiente (vedi sotto).
+
+### Requisiti
+
+| Componente | Necessario per |
+|---|---|
+| Windows 10/11 | piattaforma dell'interfaccia e degli script |
+| [uv](https://docs.astral.sh/uv/) | creazione degli ambienti Python (`omnimcp sync`) |
+| Endpoint OpenAI o compatibile | descrizione dei tool e embedding (anche locale: llama.cpp, vLLM…) |
+| `npx`/Node (facoltativo) | server MCP di esempio basati su Node |
+
+Il servizio OmniMCP (trasporto HTTP) accetta **più connessioni contemporanee**:
+più client MCP (opencode, Claude Desktop, più sessioni dello stesso client)
+condividono lo stesso processo server. La verifica è automatizzata in
+`scripts\check-multi-connection.py` (vedi `docs/OPERATIONS.md`).
+
+### Installazione
+
+**Pacchetto pronto all'uso (consigliato).** Dalla pagina
+[Releases](https://github.com/marcoand75/omnimcp-studio/releases) scarica
+`OmniMCP-Studio-vX.Y.Z-win64.zip`, estraila ed esegui
+`OmniMCP-Studio\OmniMCP-Studio.exe`. Al primo avvio la procedura guidata crea
+l'ambiente locale e scrive la configurazione.
+
+**Dal codice sorgente.**
 
 ```powershell
-E:\OMNIMCP-Studio\.venv\Scripts\omnimcp-studio.exe
-uv --project E:\OMNIMCP-Studio run omnimcp-studio
-E:\OMNIMCP-Studio\.venv\Scripts\python.exe -m omnimcp_studio
+git clone https://github.com/marcoand75/omnimcp-studio.git
+cd omnimcp-studio
+scripts\setup.ps1                 # verifica uv, crea la .venv, avvia l'app
 ```
 
-### Operazioni senza interfaccia
+### Primo avvio: controllo e configurazione guidata
 
-```bat
-scripts\index.bat         :: indicizza i server configurati
-scripts\start-http.bat    :: avvia il server HTTP su http://0.0.0.0:18000/mcp
-```
+Al primo avvio l'app verifica sette prerequisiti (motore incorporato, cartella
+deployment, `omnimcp.exe`, `uv`, `mcp-servers.json`, `OPENAI_API_KEY`, cartella
+dati scrivibile):
+
+1. se un controllo fallisce compare la **pagina di controllo** con l'elenco
+   OK/MANCANTE e le azioni possibili (*Ricontrolla*, *Configurazione guidata…*,
+   *Continua comunque*, *Esci*);
+2. la **configurazione guidata** (5 passi) chiede la lingua, la cartella di
+   deploy, crea l'ambiente con `uv sync`, prepara `mcp-servers.json` e salva in
+   `.env` chiavi, modelli, nome indice e cartella Qdrant;
+3. superato il wizard, gli avvii successivi aprono direttamente la finestra
+   principale.
 
 Da riga di comando:
 
 ```powershell
-cd E:\OMNIMCP-Studio\omnimcp
-.\.venv\Scripts\omnimcp.exe index --config-path mcp-servers.json
-.\.venv\Scripts\omnimcp.exe serve --config-path mcp-servers.json --transport http --host 0.0.0.0 --port 18000
+.venv\Scripts\python.exe -m omnimcp_studio --check    # controllo prerequisiti
+.venv\Scripts\python.exe -m omnimcp_studio --setup    # apre il wizard
 ```
 
-### Creazione dell'ambiente dal nulla
+### Avvio rapido e operazioni senza interfaccia
 
-```powershell
-uv --project E:\OMNIMCP-Studio sync                                    # interfaccia
-uv --project E:\OMNIMCP-Studio\omnimcp sync                            # motore/deployment
+```bat
+scripts\run.bat                 :: avvia l'interfaccia grafica
+scripts\index.bat               :: indicizza i server configurati
+scripts\start-http.bat          :: server HTTP su http://0.0.0.0:18000/mcp
 ```
 
----
+### Configurazione
 
-## Cosa fa l'interfaccia
+- Modello delle variabili: [`.env.example`](.env.example) (da copiare in
+  `omnimcp\.env`; il wizard lo scrive da sé).
+- Guida completa: [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) e
+  [`docs/en/CONFIGURATION.md`](docs/en/CONFIGURATION.md).
+- Le API key dei singoli server vivono in `mcp-servers.env` e si riferiscono con
+  `{env:VAR}` dentro `mcp-servers.json`. I segreti sono esclusi da git.
 
-Sei pannelli, tema **chiaro di default** (scuro dal menu *Visualizza*), **lingua IT/EN**
-commutabile al volo, icona propria, **aggiornamento automatico** delle statistiche e
-riduzione a icona nella barra delle applicazioni.
+### Struttura del repository
 
-| Pannello | Contenuto |
-|-----|-----------|
-| **Dashboard** | stato del servizio, azioni rapide (avvia/ferma/indicizza/ricostruisci), indicatori (attivi, ignorati, configurati, indicizzati, tool, errori), grafico tool per server, torta attivi/ignorati, attività recente |
-| **Server MCP** | ricerca, attivazione/disattivazione (`ignore`), tool indicizzati per server, indicizza/ricostruisci il singolo server |
-| **Configurazione** | editor di `mcp-servers.json`, `.env`, `mcp-servers.env` con validazione, backup `.bak`, formattazione JSON |
-| **Operazioni** | ambiente (`uv sync`), indice (indicizza / ricostruisci / elimina), server (avvia / ferma, target in sola lettura), strumenti (diagnostica, apertura cartelle) con barra di avanzamento |
-| **Log** | console live con filtri testo/livello, scorrimento automatico, salvataggio |
-| **Impostazioni** | lingua, tema, cartella deployment, trasporto/host/porta, intervallo di aggiornamento automatico, riduci a icona, ripristino predefiniti |
+```
+omnimcp-studio\
+├─ src\omnimcp_studio\      codice dell'interfaccia (app, runner, i18n, doctor…)
+│  └─ ui\                   viste: dashboard, server, config, operazioni, log, impostazioni
+│                            + first_run.py (pagina prerequisiti e wizard)
+├─ scripts\                 setup.ps1, run.bat, index.bat, start-http.bat, build.bat,
+│                           release.ps1, changelog-notes.ps1, smoke-headless.ps1
+├─ docs\                    documentazione italiana (docs\en\ = inglese)
+├─ vendor\omnimcp\          progetto OmniMCP originale (dipendenza di percorso)
+├─ omnimcp\                 deployment runtime (config, dati, .venv) — esclusa da git
+├─ mcp\                     server MCP locali — esclusi da git
+├─ .github\workflows\       ci.yml (verifiche) e release.yml (build + release)
+├─ OmniMCP-Studio.spec      build PyInstaller portatile
+├─ .env.example             modello delle variabili d'ambiente
+└─ LICENSE  NOTICE.md  CHANGELOG.md  AGENTS.md  pyproject.toml
+```
 
-### Chiusura e barra delle applicazioni
-- Con **"Riduci a icona"** attivo la chiusura nasconde l'app (menu tray: mostra / nascondi / esci).
-- Con l'opzione disattiva viene chiesto **se uscire dall'app o annullare**.
-
----
-
-## Configurazione predefinita dello Studio
-
-| Impostazione | Valore |
-|---|---|
-| Cartella deployment | `E:\OMNIMCP-Studio\omnimcp` |
-| Trasporto / host / porta | `http` / `0.0.0.0` / **18000** (allineato alla voce remota di opencode) |
-| Tema | chiaro |
-| Lingua | italiano |
-| Aggiornamento automatico | 20 secondi |
-| File di stato | `%LOCALAPPDATA%\OmniMCP-Studio\state.json` |
-
----
-
-## Build dell'eseguibile
+### Build dell'eseguibile
 
 ```bat
 scripts\build.bat
 ```
 
-Produce `dist\OmniMCP-Studio\OmniMCP-Studio.exe` (PyInstaller, onedir, icona inclusa).
+Produce `dist\OmniMCP-Studio\OmniMCP-Studio.exe` (PyInstaller, cartella onedir,
+icona inclusa), con la venv locale del progetto.
+
+### Release
+
+Versionamento **SemVer** e pubblicazione su GitHub Releases sono descritti in
+[`docs/RELEASE.md`](docs/RELEASE.md) /
+[`docs/en/RELEASE.md`](docs/en/RELEASE.md). In sintesi:
+`scripts\release.ps1 -Bump patch` → verifiche → commit → tag `vX.Y.Z` → push del
+tag (il workflow costruisce e pubblica gli artefatti).
+
+### Documentazione
+
+| Documento | Italiano | English |
+|---|---|---|
+| Indice / Index | [docs/README.md](docs/README.md) | — |
+| Architettura / Architecture | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | [docs/en/ARCHITECTURE.md](docs/en/ARCHITECTURE.md) |
+| Configurazione / Configuration | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | [docs/en/CONFIGURATION.md](docs/en/CONFIGURATION.md) |
+| Interfaccia / UI | [docs/UI.md](docs/UI.md) | [docs/en/UI.md](docs/en/UI.md) |
+| Operazioni / Operations | [docs/OPERATIONS.md](docs/OPERATIONS.md) | [docs/en/OPERATIONS.md](docs/en/OPERATIONS.md) |
+| Sviluppo / Development | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | [docs/en/DEVELOPMENT.md](docs/en/DEVELOPMENT.md) |
+| Problemi / Troubleshooting | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | [docs/en/TROUBLESHOOTING.md](docs/en/TROUBLESHOOTING.md) |
+| Release | [docs/RELEASE.md](docs/RELEASE.md) | [docs/en/RELEASE.md](docs/en/RELEASE.md) |
+| Regole per agenti / Agent rules | [AGENTS.md](AGENTS.md) | [AGENTS.md](AGENTS.md) |
+
+### Licenza
+
+**MIT** — vedi [`LICENSE`](LICENSE). Il motore OmniMCP resta © Ibrahima BA con
+licenza MIT (dettagli in [`NOTICE.md`](NOTICE.md)).
 
 ---
 
-## Documentazione
+<a name="english"></a>
 
-| File | Contenuto |
+## English
+
+### What it is
+
+OmniMCP-Studio is the complete graphical interface for **OmniMCP**, the router
+that exposes a single `semantic_router` tool to any MCP client (opencode, Claude
+Desktop, Cline…). From the UI you manage the environment, configure MCP servers,
+index the tools and monitor the service.
+
+Author: **Marco Andreacchio** ([marcoand75](https://github.com/marcoand75),
+marcoand75@gmail.com) — more projects at [marcoand75.github.io](https://marcoand75.github.io/).
+
+### Features
+
+- **Dashboard**: service status, quick actions, indicators (active, ignored,
+  configured and indexed servers, tools, vectors, errors), charts,
+  **per-server statistics** (state, type, indexed tools, executed operations,
+  target) and a session operations table with detail, outcome and duration.
+- **MCP servers**: search, enable/disable, indexed tools per server, single-server
+  indexing and rebuild.
+- **Configuration**: editor for `mcp-servers.json`, `.env`, `mcp-servers.env`
+  with validation, `.bak` backups and JSON formatting.
+- **Operations**: environment (`uv sync`), index (index / rebuild / delete),
+  server (start / stop), diagnostics and folder shortcuts.
+- **Log**: live console with text/level filters, auto-scroll and save.
+- **Settings**: language, light/dark theme, deployment folder,
+  transport/host/port, refresh interval, minimize to tray,
+  **automatic or manual service start**.
+- **Guided first run**: prerequisite check page and environment setup wizard
+  (see below).
+
+### Requirements
+
+| Component | Needed for |
 |---|---|
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | moduli, flusso dei dati, stati del servizio |
-| [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) | tutte le variabili, schema `mcp-servers.json`, provider OpenAI-compatibili |
-| [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | indicizzazione, serve, offload, task in background, integrazione opencode |
-| [`docs/UI.md`](docs/UI.md) | pannelli, tema, internazionalizzazione, icona, tray |
-| [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | come continuare lo sviluppo, verifiche, aggiunta di una vista |
-| [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | problemi noti e soluzioni |
-| [`AGENTS.md`](AGENTS.md) | regole per agenti/sviluppatori che lavorano al progetto |
-| [`CHANGELOG.md`](CHANGELOG.md) | storico delle versioni |
+| Windows 10/11 | platform of the UI and the scripts |
+| [uv](https://docs.astral.sh/uv/) | creation of the Python environments (`uv sync`) |
+| OpenAI or compatible endpoint | tool descriptions and embeddings (also local: llama.cpp, vLLM…) |
+| `npx`/Node (optional) | example Node-based MCP servers |
 
----
+The OmniMCP service (HTTP transport) accepts **multiple concurrent
+connections**: several MCP clients (opencode, Claude Desktop, multiple sessions
+of the same client) share the same server process. Verification is automated in
+`scripts\check-multi-connection.py` (see `docs/en/OPERATIONS.md`).
 
-## Nota sui segreti
+### Installation
 
-`.env`, `*.env`, `qdrant_data/`, `tool_offloaded_data/`, `omnimcp/` e `mcp/` sono esclusi da git
-(`.gitignore`). Le API key vivono in `omnimcp\mcp-servers.env` e sono referenziate con
-`{env:VAR}` dentro `mcp-servers.json`.
+**Ready-to-use package (recommended).** From the
+[Releases](https://github.com/marcoand75/omnimcp-studio/releases) page download
+`OmniMCP-Studio-vX.Y.Z-win64.zip`, extract it and run
+`OmniMCP-Studio\OmniMCP-Studio.exe`. On first run the guided setup creates the
+local environment and writes the configuration.
+
+**From source.**
+
+```powershell
+git clone https://github.com/marcoand75/omnimcp-studio.git
+cd omnimcp-studio
+scripts\setup.ps1                 # checks uv, creates the .venv, starts the app
+```
+
+### First run: check page and setup wizard
+
+On first run the app checks seven prerequisites (bundled engine, deployment
+folder, `omnimcp.exe`, `uv`, `mcp-servers.json`, `OPENAI_API_KEY`, writable
+data folder):
+
+1. when a check fails, the **check page** appears with the OK/MISSING list and
+   the available actions (*Re-check*, *Setup wizard…*, *Continue anyway*, *Quit*);
+2. the **setup wizard** (5 steps) asks for the language and the deployment
+   folder, creates the environment with `uv sync`, prepares
+   `mcp-servers.json` and saves keys, models, index name and Qdrant folder to
+   `.env`;
+3. once the wizard is completed, later launches open the main window directly.
+
+From the command line:
+
+```powershell
+.venv\Scripts\python.exe -m omnimcp_studio --check    # prerequisite check
+.venv\Scripts\python.exe -m omnimcp_studio --setup    # opens the wizard
+```
+
+### Quick start and headless operations
+
+```bat
+scripts\run.bat                 :: starts the graphical interface
+scripts\index.bat               :: indexes the configured servers
+scripts\start-http.bat          :: HTTP server on http://0.0.0.0:18000/mcp
+```
+
+### Configuration
+
+- Environment variables template: [`.env.example`](.env.example) (copy it to
+  `omnimcp\.env`; the wizard writes it for you).
+- Full guide: [`docs/en/CONFIGURATION.md`](docs/en/CONFIGURATION.md) and
+  [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md).
+- Per-server API keys live in `mcp-servers.env` and are referenced with
+  `{env:VAR}` inside `mcp-servers.json`. Secrets are excluded from git.
+
+### Repository layout
+
+```
+omnimcp-studio\
+├─ src\omnimcp_studio\      interface code (app, runner, i18n, doctor…)
+│  └─ ui\                   views: dashboard, servers, config, operations, log, settings
+│                            + first_run.py (prerequisite page and wizard)
+├─ scripts\                 setup.ps1, run.bat, index.bat, start-http.bat, build.bat,
+│                           release.ps1, changelog-notes.ps1, smoke-headless.ps1
+├─ docs\                    Italian documentation (docs\en\ = English)
+├─ vendor\omnimcp\          original OmniMCP project (path dependency)
+├─ omnimcp\                 runtime deployment (config, data, .venv) — excluded from git
+├─ mcp\                     local MCP servers — excluded from git
+├─ .github\workflows\       ci.yml (checks) and release.yml (build + release)
+├─ OmniMCP-Studio.spec      portable PyInstaller build spec
+├─ .env.example             environment variables template
+└─ LICENSE  NOTICE.md  CHANGELOG.md  AGENTS.md  pyproject.toml
+```
+
+### Building the executable
+
+```bat
+scripts\build.bat
+```
+
+Produces `dist\OmniMCP-Studio\OmniMCP-Studio.exe` (PyInstaller, onedir folder,
+icon included), using the project local virtual environment.
+
+### Releases
+
+**SemVer** versioning and publishing on GitHub Releases are described in
+[`docs/en/RELEASE.md`](docs/en/RELEASE.md) /
+[`docs/RELEASE.md`](docs/RELEASE.md). In short:
+`scripts\release.ps1 -Bump patch` → checks → commit → tag `vX.Y.Z` → push the
+tag (the workflow builds and publishes the artifacts).
+
+### Documentation
+
+| Document | English | Italiano |
+|---|---|---|
+| Index | — | [docs/README.md](docs/README.md) |
+| Architecture | [docs/en/ARCHITECTURE.md](docs/en/ARCHITECTURE.md) | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Configuration | [docs/en/CONFIGURATION.md](docs/en/CONFIGURATION.md) | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) |
+| UI | [docs/en/UI.md](docs/en/UI.md) | [docs/UI.md](docs/UI.md) |
+| Operations | [docs/en/OPERATIONS.md](docs/en/OPERATIONS.md) | [docs/OPERATIONS.md](docs/OPERATIONS.md) |
+| Development | [docs/en/DEVELOPMENT.md](docs/en/DEVELOPMENT.md) | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) |
+| Troubleshooting | [docs/en/TROUBLESHOOTING.md](docs/en/TROUBLESHOOTING.md) | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) |
+| Release | [docs/en/RELEASE.md](docs/en/RELEASE.md) | [docs/RELEASE.md](docs/RELEASE.md) |
+| Agent rules | [AGENTS.md](AGENTS.md) | [AGENTS.md](AGENTS.md) |
+
+### License
+
+**MIT** — see [`LICENSE`](LICENSE). The OmniMCP engine stays © Ibrahima BA under
+the MIT license (details in [`NOTICE.md`](NOTICE.md)).
+
+### Contact
+
+- Author: Marco Andreacchio — [marcoand75@gmail.com](mailto:marcoand75@gmail.com)
+- GitHub: [github.com/marcoand75](https://github.com/marcoand75) ·
+  Issues: [omnimcp-studio/issues](https://github.com/marcoand75/omnimcp-studio/issues)
+- Website: [marcoand75.github.io](https://marcoand75.github.io/) (IT/EN)

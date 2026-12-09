@@ -1,4 +1,4 @@
-__pycache__/
+﻿__pycache__/
 *.py[cod]
 .venv/
 build/
@@ -7,6 +7,16 @@ out/
 *.spec.bak
 .vscode/
 .idea/
+
+# tool di sviluppo / development tooling
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# artefatti di release generati / generated release artifacts
+RELEASE_NOTES.md
+*.zip
+*.zip.sha256
 
 # runtime data & secrets (mai committare)
 .env
@@ -23,3 +33,7 @@ studio-state*.json
 
 # risorse generate dall'icona (rigenerate a runtime)
 src/omnimcp_studio/resources/icon.png
+# copia vendored del motore: configurazioni personali e CI upstream fuori da git
+vendor/omnimcp/mcp-servers.json
+vendor/omnimcp/mcp_config.json
+vendor/omnimcp/.github/

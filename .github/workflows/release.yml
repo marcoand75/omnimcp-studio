@@ -1,0 +1,60 @@
+name: Release
+
+# Attivato dal push di un tag SemVer (vX.Y.Z): builda l'eseguibile Windows,
+# crea lo zip della cartella onedir e pubblica la GitHub Release.
+# Triggered by pushing a SemVer tag (vX.Y.Z): builds the Windows executable,
+# zips the onedir folder and publishes the GitHub Release.
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Verify (compileall + prerequisites + headless smoke)
+        run: pwsh -NoProfile -File scripts\smoke-headless.ps1 -NoPause
+        env:
+          CI: true
+          QT_QPA_PLATFORM: offscreen
+
+      - name: Extract release notes from CHANGELOG
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts\changelog-notes.ps1 -Version "${{ github.ref_name }}" -Output RELEASE_NOTES.md
+
+      - name: Build executable (PyInstaller)
+        run: pwsh -NoProfile -File scripts\build.bat
+        env:
+          CI: true
+
+      - name: Package release zip
+        shell: pwsh
+        run: |
+          $name = "OmniMCP-Studio-${{ github.ref_name }}-win64"
+          Compress-Archive -Path "dist\OmniMCP-Studio\*" -DestinationPath "$name.zip" -Force
+          Get-FileHash "$name.zip" -Algorithm SHA256 | ForEach-Object {
+            "$($_.Hash)  $name.zip" | Out-File -FilePath "$name.zip.sha256" -Encodingascii
+          }
+          Write-Host "Archive: $name.zip"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: OmniMCP-Studio ${{ github.ref_name }}
+          body_path: RELEASE_NOTES.md
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            OmniMCP-Studio-${{ github.ref_name }}-win64.zip
+            OmniMCP-Studio-${{ github.ref_name }}-win64.zip.sha256

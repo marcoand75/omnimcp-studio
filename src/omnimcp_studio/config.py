@@ -1,4 +1,4 @@
-"""Percorsi, lettura file .env e stato persistente dell'applicazione."""
+﻿"""Percorsi, lettura file .env e stato persistente dell'applicazione."""
 
 from __future__ import annotations
 
@@ -11,6 +11,24 @@ from pathlib import Path
 APP_NAME = "OmniMCP-Studio"
 
 
+def _default_deployment() -> str:
+    """Cartella deployment predefinita, portabile su qualsiasi macchina.
+
+    Ordine: variabile ``OMNIMCP_DIR``, poi ``<repo>\\omnimcp`` (accanto ai
+    sorgenti, sia da sorgente che dall'eseguibile), infine il percorso usato
+    durante lo sviluppo.
+    """
+    here = Path(__file__).resolve()          # src/omnimcp_studio/config.py
+    override = os.environ.get("OMNIMCP_DIR", "").strip()
+    candidates = [Path(override)] if override else []
+    candidates.append(here.parents[2] / "omnimcp")   # <repo>\omnimcp
+    candidates.append(Path(r"E:\OMniMCP-Studio\omnimcp"))
+    for candidate in candidates:
+        if (candidate / "pyproject.toml").exists():
+            return str(candidate)
+    return str(candidates[0])
+
+
 def state_dir() -> Path:
     base = os.environ.get("LOCALAPPDATA") or str(Path.home())
     path = Path(base) / APP_NAME
@@ -20,7 +38,7 @@ def state_dir() -> Path:
 
 @dataclass
 class AppPaths:
-    omnimcp_dir: str = r"E:\OMNIMCP-Studio\omnimcp"
+    omnimcp_dir: str = _default_deployment()
     transport: str = "http"
     host: str = "0.0.0.0"
     port: int = 18000
@@ -29,6 +47,18 @@ class AppPaths:
     refresh_seconds: int = 20
     close_to_tray: bool = False
     log_font: int = 10
+    # "auto" = il server OmniMCP parte all'apertura dell'app, "manual" = a richiesta
+    start_mode: str = "manual"
+    # True dopo il completamento della configurazione guidata del primo avvio
+    setup_completed: bool = False
+    # provider dei modelli: "openai" (cloud) o "local" (server locale del Studio)
+    provider: str = "openai"
+    # motore di inferenza locale: "llamacpp", "ollama", "vllm"
+    local_engine: str = "llamacpp"
+    # profilo di consumo: "1" leggero (CPU), "2" medio (CPU/GPU), "3" pesante (GPU)
+    local_tier: str = "1"
+    # dispositivo di esecuzione: "cpu" o "gpu"
+    local_device: str = "cpu"
 
     def reset_to_defaults(self) -> None:
         """Ripristina i valori predefiniti (tema chiaro, italiano, senza tray)."""
@@ -36,9 +66,14 @@ class AppPaths:
         self.language = "it"
         self.refresh_seconds = 20
         self.close_to_tray = False
+        self.start_mode = "manual"
         self.transport = "http"
         self.host = "0.0.0.0"
-        self.port = 8000
+        self.port = 18000
+        self.provider = "openai"
+        self.local_engine = "llamacpp"
+        self.local_tier = "1"
+        self.local_device = "cpu"
 
     # ---- percorsi derivati -------------------------------------------------
     @property
