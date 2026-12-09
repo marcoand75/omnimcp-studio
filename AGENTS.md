@@ -1,4 +1,4 @@
-# Regole per agenti e sviluppatori (OmniMCP-Studio)
+﻿# Regole per agenti e sviluppatori (OmniMCP-Studio)
 
 Progetto: **OmniMCP-Studio** — interfaccia PySide6 per il router MCP semantico **OmniMCP**
 (derivato, licenza MIT del progetto originale di Ibrahima BA).
@@ -52,8 +52,23 @@ uv --project E:\OMNIMCP-Studio run python -m compileall src
 - Versionamento SemVer e pubblicazione: [`docs/RELEASE.md`](docs/RELEASE.md)
   (`scripts/release.ps1`, workflow `.github/workflows/release.yml`).
 
-## Cose da non fare
+## Repository GitHub (entrambi privati)
 
+| Repository | Contenuto | URL |
+|---|---|---|
+| omnimcp-studio | GUI + endor/omnimcp (copia vendored del motore), documentazione, script | https://github.com/marcoand75/omnimcp-studio |
+| omnimcp | il motore con le modifiche locali (working copy in E:\OMniMCP-Engine) | https://github.com/marcoand75/omnimcp |
+
+- Il repo del motore **non** è un submodule: endor/omnimcp resta una copia
+  sincronizzata a mano (come da `docs/DEVELOPMENT.md` §6), così build e release non
+  dipendono da token per repo privati.
+- omnimcp/ (deployment) e mcp/ restano **fuori** da git (dati e chiavi).
+- La copia vendored è ripulita da configurazioni personali (mcp-servers.json,
+  mcp_config.json) e dai workflow CI dell'upstream.
+- Licenza: il motore è © Ibrahima BA (MIT); le modifiche sono documentate in
+  NOTICE.md sia nel repo del motore sia nella copia vendored.
+
+## Cose da non fare
 - Non avviare due processi OmniMCP sullo stesso `qdrant_data` (lock esclusivo).
 - Non scrivere chiavi in chiaro in `mcp-servers.json`: usare `{env:VAR}` + `mcp-servers.env`.
 - Non modificare `LICENSE`, `NOTICE.md`, `vendor/omnimcp/uv.lock` senza motivo.
