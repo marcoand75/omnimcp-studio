@@ -1,4 +1,4 @@
-"""Smoke test headless di OmniMCP-Studio (QT_QPA_PLATFORM=offscreen).
+﻿"""Smoke test headless di OmniMCP-Studio (QT_QPA_PLATFORM=offscreen).
 
 Verifica in ordine:
   1. controllo prerequisiti (`--check` via le API dirette);
@@ -111,6 +111,11 @@ def main() -> int:
     for page_id in wizard_nav.pageIds():
         wizard_nav.setCurrentId(page_id)
         page = wizard_nav.currentPage()
+        # senza deployment il campo chiave e' vuoto: simulo l'inserimento
+        # dell'utente (su una macchina pulita la chiave va digitata).
+        if isinstance(page, wizard.config_page.__class__) and not page.api_key.text():
+            page.api_key.setText("sk-test-smoke")
+            check("config page completes after typing a key", page.isComplete() is True)
         if page_id == last_id:
             check(f"wizard finish enabled on {type(page).__name__}",
                   wizard_nav.button(QWizard.WizardButton.FinishButton).isEnabled() is True)

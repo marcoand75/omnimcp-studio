@@ -290,9 +290,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "wizard.config.embedding": "Modello embedding",
         "wizard.config.index": "Nome dell'indice",
         "wizard.config.qdrant": "Cartella dati Qdrant",
-        "wizard.config.hint": (
-            "I valori vengono salvati nel file .env della deployment; le chiavi non lasciano il computer."
-        ),
+        "wizard.config.key.placeholder": "obbligatoria: incolla qui la chiave del provider",
         "wizard.summary.title": "Riepilogo",
         "wizard.summary.deployment": "Cartella deployment: {path}",
         "wizard.summary.engine": "Ambiente locale: {state}",

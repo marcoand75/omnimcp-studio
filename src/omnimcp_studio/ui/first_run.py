@@ -524,6 +524,7 @@ class ConfigPage(_WizardPage):
         existing = self._existing_env()
         self.api_key = QLineEdit(existing.get("OPENAI_API_KEY", ""))
         self.api_key.setEchoMode(QLineEdit.EchoMode.Password)
+        self.api_key.setPlaceholderText(i18n.tr("wizard.config.key.placeholder"))
         self.api_key.textChanged.connect(lambda _text: self.completeChanged.emit())
         self.registerField("apiKey", self.api_key)
         self.base_url = QLineEdit(existing.get("OPENAI_BASE_URL", ""))
