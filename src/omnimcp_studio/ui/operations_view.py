@@ -67,7 +67,6 @@ class OperationsView(QWidget):
         layout.addWidget(QLabel(i18n.tr("act.group.index.desc")))
         buttons = QHBoxLayout()
         index_button = QPushButton(i18n.tr("act.index"))
-        index_button.setObjectName("primary")
         index_button.clicked.connect(self.runner.run_index)
         rebuild_button = QPushButton(i18n.tr("act.rebuild"))
         rebuild_button.setObjectName("danger")

@@ -100,21 +100,14 @@ class DashboardView(QWidget):
 
     # ------------------------------------------------------------ pannelli
     def _hero_panel(self) -> QGroupBox:
+        """Master-detail: controlli a sinistra, monitoraggio stato a destra."""
         hero = QGroupBox(i18n.tr("app.name"))
-        layout = QVBoxLayout(hero)
-        layout.setSpacing(8)
+        layout = QHBoxLayout(hero)
+        layout.setSpacing(16)
 
-        row = QHBoxLayout()
-        self.hero_title = QLabel(i18n.tr("dash.state"))
-        self.hero_title.setObjectName("heroTitle")
-        self.state_label = status_led("…", running=False)
-        self.phase = QLabel()
-        self.phase.setObjectName("muted")
-        self.phase.setWordWrap(True)
-        row.addWidget(self.hero_title)
-        row.addWidget(self.state_label)
-        row.addWidget(self.phase, 1)
-
+        # --- colonna sinistra: controlli (una sola CTA primaria) ---
+        controls = QVBoxLayout()
+        controls.setSpacing(8)
         self.start_button = QPushButton(i18n.tr("act.start_server"))
         self.start_button.setObjectName("primary")
         self.start_button.clicked.connect(lambda: self.quick_action.emit("start"))
@@ -125,14 +118,32 @@ class DashboardView(QWidget):
         self.refresh_button = QPushButton(i18n.tr("dash.refresh"))
         self.refresh_button.setObjectName("flat")
         self.refresh_button.clicked.connect(self.refresh_data)
-        for button in (self.start_button, self.stop_button, self.index_button, self.refresh_button):
-            row.addWidget(button)
-        layout.addLayout(row)
+        controls.addWidget(self.start_button)
+        controls.addWidget(self.stop_button)
+        controls.addWidget(self.index_button)
+        controls.addWidget(self.refresh_button)
+        layout.addLayout(controls)
+
+        # --- colonna destra: monitoraggio (telemetria in monospace) ---
+        monitor = QVBoxLayout()
+        monitor.setSpacing(6)
+        self.hero_title = QLabel(i18n.tr("dash.state"))
+        self.hero_title.setObjectName("kicker")
+        self.state_label = status_led("…", running=False)
+        self.phase = QLabel()
+        self.phase.setObjectName("muted")
+        self.phase.setFont(theme.mono_font(10))
+        self.phase.setWordWrap(True)
+        monitor.addWidget(self.hero_title)
+        monitor.addWidget(self.state_label)
+        monitor.addWidget(self.phase)
 
         self.hero_info = QLabel()
         self.hero_info.setObjectName("muted")
+        self.hero_info.setFont(theme.mono_font(9))
         self.hero_info.setWordWrap(True)
-        layout.addWidget(self.hero_info)
+        monitor.addWidget(self.hero_info)
+        layout.addLayout(monitor, 1)
         self._refresh_hero_info()
         return hero
 
@@ -389,9 +400,9 @@ class DashboardView(QWidget):
         else:
             text, running_flag = i18n.tr("dash.state.stopped"), False
         self.state_label.setText(("◉ " if running_flag else "○ ") + text)
-        self.state_label.setStyleSheet(
-            f"color: {self._palette['accent'] if running_flag else self._palette['danger']};"
-        )
+        t = theme.tokens()
+        color = t["warn"] if working else (t["success"] if running_flag else t["danger"])
+        self.state_label.setStyleSheet(f"color: {color};")
 
     def _on_ready(self) -> None:
         self.set_state(running=True, working=False)

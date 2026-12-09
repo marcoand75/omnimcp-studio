@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import i18n
+from .. import theme
 from ..config import AppPaths, validate_env_text
 
 
@@ -59,13 +60,16 @@ class ConfigEditorView(QWidget):
             label.setObjectName("muted")
             status = QLabel("-")
             status.setObjectName("muted")
+            status.setFont(theme.mono_font(9))
             self.status[filename] = status
             bar.addWidget(label)
             bar.addWidget(status, 1)
 
             reload_button = QPushButton(i18n.tr("cfg.reload"))
+            reload_button.setObjectName("flat")
             reload_button.clicked.connect(lambda _=False, f=filename: self.load(f))
             save_button = QPushButton(i18n.tr("cfg.save"))
+            save_button.setObjectName("primary")
             save_button.clicked.connect(lambda _=False, f=filename: self.save(f))
             bar.addWidget(reload_button)
             bar.addWidget(save_button)

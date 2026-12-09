@@ -114,10 +114,12 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------- chrome
     def _build_statusbar(self) -> None:
         bar = QStatusBar()
+        bar.setFixedHeight(28)
         self.setStatusBar(bar)
 
         self.build_label = QLabel(build_stamp())
         self.build_label.setObjectName("muted")
+        self.build_label.setFont(theme.mono_font(9))
         bar.addWidget(self.build_label)
 
         self.state_label = QLabel(i18n.tr("dash.state.stopped"))
@@ -126,6 +128,7 @@ class MainWindow(QMainWindow):
         self.progress.setMaximumWidth(200)
         self.progress.setVisible(False)
         self.phase_label = QLabel("")
+        self.phase_label.setFont(theme.mono_font(9))
         bar.addWidget(self.state_label)
         bar.addPermanentWidget(self.progress)
         bar.addPermanentWidget(self.phase_label)

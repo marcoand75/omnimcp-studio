@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 
 from .. import i18n
 from .. import stats
+from .. import theme
 from ..config import AppPaths, write_json
 from ..runner import Runner
 
@@ -54,6 +55,7 @@ class ServersView(QWidget):
             toolbar.addWidget(button)
         self.counter = QLabel()
         self.counter.setObjectName("muted")
+        self.counter.setFont(theme.mono_font(10))
         toolbar.addWidget(self.counter)
         root.addLayout(toolbar)
 
@@ -125,6 +127,7 @@ class ServersView(QWidget):
             count = per_server.get(name)
             item = QTableWidgetItem(str(count) if count else "—")
             item.setTextAlignment(Qt.AlignCenter)
+            item.setFont(theme.mono_font(10))
             self.table.setItem(row, 4, item)
 
         self.counter.setText(f"{len(data)}")

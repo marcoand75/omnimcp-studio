@@ -9,6 +9,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "app.name": "OmniMCP-Studio",
         "app.tagline": "Gestione OmniMCP",
 
+        "splash.step.config": "Caricamento configurazione",
+        "splash.step.engine": "Verifica ambiente OmniMCP",
+        "splash.step.mcp": "Lettura configurazione MCP",
+        "splash.step.ui": "Preparazione interfaccia",
+        "splash.footer": "versione {version}  •  MIT  •  derivato da OmniMCP",
+
         "tab.dashboard": "Dashboard",
         "tab.servers": "Server MCP",
         "tab.config": "Configurazione",
@@ -305,6 +311,12 @@ STRINGS: dict[str, dict[str, str]] = {
     "en": {
         "app.name": "OmniMCP-Studio",
         "app.tagline": "OmniMCP control center",
+
+        "splash.step.config": "Loading configuration",
+        "splash.step.engine": "Checking OmniMCP environment",
+        "splash.step.mcp": "Reading MCP configuration",
+        "splash.step.ui": "Preparing interface",
+        "splash.footer": "version {version}  •  MIT  •  derived from OmniMCP",
 
         "tab.dashboard": "Dashboard",
         "tab.servers": "MCP servers",
