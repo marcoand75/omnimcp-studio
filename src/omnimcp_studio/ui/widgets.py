@@ -105,16 +105,16 @@ class Tile(QFrame):
 
 
 def status_led(text: str, running: bool = False, busy: bool = False) -> QLabel:
-    """LED testuale con punto pieno/vuoto e colore di stato."""
+    """LED testuale con punto pieno/vuoto e colore di stato (token semantici)."""
     led = QLabel(("◉ " if running or busy else "○ ") + text)
     led.setObjectName("led")
-    ok, off, work = "#3FB950", "#F85149", "#F0B429"
+    t = theme.tokens()
     if running:
-        led.setStyleSheet(f"color: {ok};")
+        led.setStyleSheet(f"color: {t['success']};")
     elif busy:
-        led.setStyleSheet(f"color: {work};")
+        led.setStyleSheet(f"color: {t['warn']};")
     else:
-        led.setStyleSheet(f"color: {off};")
+        led.setStyleSheet(f"color: {t['danger']};")
     return led
 
 
@@ -122,10 +122,10 @@ def status_led(text: str, running: bool = False, busy: bool = False) -> QLabel:
 class Sparkline(QWidget):
     """Mini grafico a linea/area per serie temporali compatte."""
 
-    def __init__(self, color: str = "#3FB950", parent=None) -> None:
+    def __init__(self, color: str | None = None, parent=None) -> None:
         super().__init__(parent)
         self._values: list[float] = []
-        self._color = QColor(color)
+        self._color = QColor(color) if color else QColor(theme.tokens()["accent"])
         self.setMinimumHeight(32)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
@@ -179,9 +179,10 @@ class RingGauge(QWidget):
         self._thickness = thickness
         self._fraction = 0.0
         self._text = ""
-        self._color = QColor("#3FB950")
-        self._track = QColor("#1E2836")
-        self._text_color = QColor("#E6EDF3")
+        t = theme.tokens()
+        self._color = QColor(t["accent"])
+        self._track = QColor(t["border_subtle"])
+        self._text_color = QColor(t["text"])
         self.setFixedSize(size, size)
 
     def set_colors(self, color: str, track: str, text: str) -> None:
