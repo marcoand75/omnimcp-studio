@@ -162,7 +162,7 @@ class MainWindow(QMainWindow):
         self._language_actions = {}
         language_menu = menu_view.addMenu(i18n.tr("menu.language"))
         for code in ("it", "en"):
-            action = QAction({"it": "Italiano", "en": "English"}[code], self, checkable=True)
+            action = QAction(i18n.tr(f"set.lang.{code}"), self, checkable=True)
             action.setChecked(i18n.translator.language == code)
             action.triggered.connect(lambda _=False, c=code: self._select_language(c))
             self._language_actions[code] = action

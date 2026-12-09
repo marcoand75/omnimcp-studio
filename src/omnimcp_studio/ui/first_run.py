@@ -338,9 +338,7 @@ class WelcomePage(_WizardPage):
         self.language = QComboBox()
         self.language.setMinimumWidth(200)
         for code in ("it", "en"):
-            self.language.addItem(
-                {"it": "Italiano", "en": "English"}[code], code
-            )
+            self.language.addItem(i18n.tr(f"set.lang.{code}"), code)
         index = self.language.findData(i18n.translator.language)
         self.language.setCurrentIndex(max(index, 0))
         self.language.currentTextChanged.connect(self._change_language)

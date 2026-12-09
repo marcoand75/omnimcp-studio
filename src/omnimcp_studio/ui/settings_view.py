@@ -317,7 +317,7 @@ class SettingsView(QWidget):
         current = self.language.currentData() or self.paths.language
         self.language.clear()
         for code in ("it", "en"):
-            self.language.addItem({"it": "Italiano", "en": "English"}[code], code)
+            self.language.addItem(i18n.tr(f"set.lang.{code}"), code)
         index = self.language.findData(current)
         self.language.setCurrentIndex(max(index, 0))
 
