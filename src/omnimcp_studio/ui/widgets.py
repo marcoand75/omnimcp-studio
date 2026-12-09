@@ -1,42 +1,277 @@
-"""Widget grafici condivisi: card, tile, sparkline, gauge e chart QtCharts."""
+"""Componenti riutilizzabili (Cyber-Editorial Precision).
+
+Tutti i colori provengono dai token di `omnimcp_studio.theme`: nessun valore
+e' scritto a mano.  I componenti rileggono i token al cambio tema, quindi
+grafici e sparkline restano coerenti con il tema attivo.
+"""
 
 from __future__ import annotations
 
 from typing import Iterable
 
-from PySide6.QtCore import QMargins, QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QButtonGroup,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QPushButton,
     QSizePolicy,
+    QTableWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from .. import i18n, theme
+from .. import theme
+
+# --------------------------------------------------------------- tabelle
+def configure_table(table: QTableWidget, *, mono_columns: tuple[int, ...] = ()) -> None:
+    """Stile cyber-editoriale di una tabella: header 38px, righe 44px, ordinamento.
+
+    Le colonne elencate in `mono_columns` ricevono il font monospace con cifre
+    tabulari (identificatori, conteggi, durate).
+    """
+    table.setAlternatingRowColors(True)
+    table.setSortingEnabled(True)
+    table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+    table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+    table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+    table.setShowGrid(False)
+    table.setWordWrap(False)
+    table.verticalHeader().setVisible(False)
+    table.verticalHeader().setDefaultSectionSize(theme.metric("row_h"))
+    header = table.horizontalHeader()
+    header.setDefaultSectionSize(140)
+    header.setMinimumSectionSize(64)
+    header.setHighlightSections(False)
+    header.setSortIndicatorShown(True)
+    header.setStretchLastSection(True)
+    for column in mono_columns:
+        if 0 <= column < table.columnCount():
+            table.setColumnWidth(column, 100)
 
 
-# --------------------------------------------------------------------- card
+def apply_mono_column(table: QTableWidget, column: int, size: int = 10) -> None:
+    """Applica il font monospace tabulare a una colonna gia' popolata."""
+    font = theme.mono_font(size)
+    for row in range(table.rowCount()):
+        item = table.item(row, column)
+        if item is not None:
+            item.setFont(font)
+
+
+# ------------------------------------------------------------------ stato
+PILL_KINDS = {
+    "success": "pillSuccess",
+    "warn": "pillWarn",
+    "danger": "pillDanger",
+    "info": "pillInfo",
+    "neutral": "pillNeutral",
+}
+
+
+class StatusPill(QLabel):
+    """Etichetta di stato pill (mono, maiuscola, colori semantici)."""
+
+    def __init__(self, text: str = "", kind: str = "neutral", parent=None) -> None:
+        super().__init__(parent)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setObjectName(PILL_KINDS.get(kind, "pillNeutral"))
+        self.set_text(text)
+
+    def set_text(self, text: str) -> None:
+        self.setText(text.upper() if text else "")
+
+    def set_kind(self, kind: str) -> None:
+        self.setObjectName(PILL_KINDS.get(kind, "pillNeutral"))
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+
+def status_led(text: str, running: bool = False, busy: bool = False) -> QLabel:
+    """LED testuale con punto pieno/vuoto e colore di stato (token semantici)."""
+    led = QLabel(("◉ " if running or busy else "○ ") + text)
+    led.setObjectName("mono")
+    t = theme.tokens()
+    if running:
+        led.setStyleSheet(f"color: {t['success']};")
+    elif busy:
+        led.setStyleSheet(f"color: {t['warn']};")
+    else:
+        led.setStyleSheet(f"color: {t['faint']};")
+    return led
+
+
+# ------------------------------------------------------------- segmenti
+class SegmentedGroup(QWidget):
+    """Gruppo radio segmentato (`role=radiogroup`): un solo bottone attivo."""
+
+    def __init__(self, options: list[tuple[str, str]], parent=None) -> None:
+        """`options` e' una lista di (etichetta, valore)."""
+        super().__init__(parent)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        self._group = QButtonGroup(self)
+        self._group.setExclusive(True)
+        self._buttons: dict[str, QPushButton] = {}
+        for index, (label, value) in enumerate(options):
+            button = QPushButton(label)
+            button.setObjectName("segment")
+            button.setCheckable(True)
+            button.setProperty("segmentActive", False)
+            button.setAccessibleName(label)
+            self._group.addButton(button, index)
+            layout.addWidget(button)
+            self._buttons[value] = button
+        self._group.idClicked.connect(lambda _id: self._sync())
+
+    def _sync(self) -> None:
+        value = self.value()
+        for key, item in self._buttons.items():
+            active = key == value
+            item.setProperty("segmentActive", active)
+            item.style().unpolish(item)
+            item.style().polish(item)
+
+    def set_value(self, value: str) -> None:
+        button = self._buttons.get(value)
+        if button is None:
+            return
+        button.setChecked(True)
+        self._sync()
+
+    def value(self) -> str:
+        checked = self._group.checkedButton()
+        if checked is None:
+            return ""
+        for key, button in self._buttons.items():
+            if button is checked:
+                return key
+        return ""
+
+    def set_labels(self, labels: dict[str, str]) -> None:
+        """Ritraduce le etichette (valore -> testo localizzato)."""
+        for value, button in self._buttons.items():
+            text = labels.get(value)
+            if text:
+                button.setText(text)
+                button.setAccessibleName(text)
+
+
+# ---------------------------------------------------------------- widget
+class Sparkline(QWidget):
+    """Mini grafico linea/area per serie temporali (QPainter, nessuna dipendenza)."""
+
+    def __init__(self, color: str | None = None, parent=None) -> None:
+        super().__init__(parent)
+        self.setMinimumHeight(32)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self._values: list[float] = []
+        self._color = QColor(color) if color else QColor(theme.tokens()["chart1"])
+        self.set_values([])
+
+    def set_values(self, values: Iterable[float]) -> None:
+        self._values = list(values)
+        self.update()
+
+    def set_color(self, color: str | None) -> None:
+        self._color = QColor(color) if color else QColor(theme.tokens()["chart1"])
+        self.update()
+
+    def paintEvent(self, event) -> None:  # noqa: ANN001
+        if len(self._values) < 2:
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        color = self._color
+        width = self.width()
+        height = self.height()
+        low = min(self._values)
+        high = max(self._values)
+        span = (high - low) or 1.0
+        step = width / (len(self._values) - 1)
+
+        points = [
+            QPointF(index * step, height - 2 - (value - low) / span * (height - 6))
+            for index, value in enumerate(self._values)
+        ]
+
+        area = QPainterPath()
+        area.moveTo(points[0].x(), height)
+        for point in points:
+            area.lineTo(point)
+        area.lineTo(points[-1].x(), height)
+        area.closeSubpath()
+        fill = QColor(color)
+        fill.setAlpha(64)
+        painter.fillPath(area, fill)
+
+        painter.setPen(QPen(color, 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                             Qt.PenJoinStyle.RoundJoin))
+        painter.drawPolyline(points)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(color))
+        painter.drawEllipse(points[-1], 2.5, 2.5)
+        painter.end()
+
+
+class RingGauge(QWidget):
+    """Anello di avanzamento con percentuale al centro."""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(92, 92)
+        self._value = 0.0
+        self._caption = ""
+
+    def set_value(self, value: float, caption: str = "") -> None:
+        self._value = max(0.0, min(1.0, float(value)))
+        self._caption = caption
+        self.update()
+
+    def paintEvent(self, event) -> None:  # noqa: ANN001
+        t = theme.tokens()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = QRectF(self.rect()).adjusted(8, 8, -8, -8)
+        painter.setPen(QPen(QColor(t["border_subtle"]), 7))
+        painter.drawArc(rect, 0, 360 * 16)
+        if self._value > 0:
+            painter.setPen(QPen(QColor(t["accent"]), 7, Qt.PenStyle.SolidLine,
+                                Qt.PenCapStyle.RoundCap))
+            painter.drawArc(rect, 90 * 16, int(-360 * 16 * self._value))
+        painter.setPen(QColor(t["text"]))
+        painter.setFont(theme.sans_font(13, bold=True))
+        painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter,
+                         f"{int(self._value * 100)}%")
+        if self._caption:
+            painter.setPen(QColor(t["muted"]))
+            painter.setFont(theme.sans_font(8))
+            painter.drawText(QRectF(0, self.height() * 0.62, self.width(), 16),
+                             Qt.AlignmentFlag.AlignCenter, self._caption)
+        painter.end()
+
+
 class Card(QFrame):
-    """Scheda informativa compatta (titolo, valore, nota)."""
+    """Scheda compatta: titolo, valore, nota."""
 
-    def __init__(self, title: str, value: str = "-", hint: str = "", parent=None) -> None:
+    def __init__(self, title: str = "", value: str = "-", hint: str = "", parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("card")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 12, 14, 12)
-        layout.setSpacing(2)
-
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(4)
         self.title_label = QLabel(title)
-        self.title_label.setObjectName("cardTitle")
+        self.title_label.setObjectName("muted")
         self.value_label = QLabel(value)
-        self.value_label.setObjectName("cardValue")
+        self.value_label.setObjectName("h2")
         self.hint_label = QLabel(hint)
-        self.hint_label.setObjectName("cardHint")
+        self.hint_label.setObjectName("faint")
         self.hint_label.setWordWrap(True)
-
         layout.addWidget(self.title_label)
         layout.addWidget(self.value_label)
         layout.addWidget(self.hint_label)
@@ -49,44 +284,39 @@ class Card(QFrame):
 
 
 class Tile(QFrame):
-    """Tile da monitor: etichetta, valore grande con unità, didascalia e sparkline."""
+    """Tile del monitor: etichetta, valore, unita', didascalia e sparkline."""
 
-    def __init__(
-        self,
-        title: str,
-        unit: str = "",
-        hint: str = "",
-        theme_name: str = "light",
-        parent=None,
-    ) -> None:
+    def __init__(self, title: str, unit: str = "", hint: str = "",
+                 theme_name: str = "light", parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("card")
         self._palette = theme.chart_palette(theme_name)
-
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 12, 14, 12)
-        layout.setSpacing(2)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(4)
 
         self.title_label = QLabel(title)
-        self.title_label.setObjectName("tileLabel")
-        self.value_label = QLabel("-")
-        self.value_label.setObjectName("tileValue")
-        self.unit_label = QLabel(unit)
-        self.unit_label.setObjectName("tileUnit")
-        self.hint_label = QLabel(hint)
-        self.hint_label.setObjectName("tileHint")
-        self.spark = Sparkline(self._palette["accent"], parent=self)
-
-        value_row = QHBoxLayout()
-        value_row.setSpacing(5)
-        value_row.setContentsMargins(0, 0, 0, 0)
-        value_row.addWidget(self.value_label)
-        value_row.addWidget(self.unit_label)
-        value_row.addStretch(1)
-
+        self.title_label.setObjectName("muted")
         layout.addWidget(self.title_label)
-        layout.addLayout(value_row)
+
+        row = QHBoxLayout()
+        row.setSpacing(5)
+        self.value_label = QLabel("-")
+        self.value_label.setObjectName("mono")
+        self.value_label.setStyleSheet("font-size: 22px; font-weight: 700;")
+        row.addWidget(self.value_label)
+        self.unit_label = QLabel(unit)
+        self.unit_label.setObjectName("faint")
+        row.addWidget(self.unit_label)
+        row.addStretch(1)
+        layout.addLayout(row)
+
+        self.hint_label = QLabel(hint)
+        self.hint_label.setObjectName("faint")
+        self.hint_label.setWordWrap(True)
         layout.addWidget(self.hint_label)
+
+        self.spark = Sparkline(self._palette[0], parent=self)
         layout.addWidget(self.spark)
         self.setMinimumHeight(112)
 
@@ -101,198 +331,46 @@ class Tile(QFrame):
             self.spark.set_color(color)
 
     def set_history(self, values: Iterable[float]) -> None:
-        self.spark.set_values(list(values))
+        self.spark.set_values(values)
+
+    def refresh_theme(self) -> None:
+        """Rilegge i token del tema attivo (chiamata al cambio tema)."""
+        self.spark.set_color(self._palette[0])
 
 
-def status_led(text: str, running: bool = False, busy: bool = False) -> QLabel:
-    """LED testuale con punto pieno/vuoto e colore di stato (token semantici)."""
-    led = QLabel(("◉ " if running or busy else "○ ") + text)
-    led.setObjectName("led")
-    t = theme.tokens()
-    if running:
-        led.setStyleSheet(f"color: {t['success']};")
-    elif busy:
-        led.setStyleSheet(f"color: {t['warn']};")
-    else:
-        led.setStyleSheet(f"color: {t['danger']};")
-    return led
-
-
-# ---------------------------------------------------------------- sparkline
-class Sparkline(QWidget):
-    """Mini grafico a linea/area per serie temporali compatte."""
-
-    def __init__(self, color: str | None = None, parent=None) -> None:
-        super().__init__(parent)
-        self._values: list[float] = []
-        self._color = QColor(color) if color else QColor(theme.tokens()["accent"])
-        self.setMinimumHeight(32)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-
-    def set_color(self, color: str) -> None:
-        self._color = QColor(color)
-        self.update()
-
-    def set_values(self, values: list[float]) -> None:
-        self._values = values[-48:]
-        self.update()
-
-    def append(self, value: float, keep: int = 48) -> None:
-        self._values.append(float(value))
-        del self._values[:-keep]
-        self.update()
-
-    def paintEvent(self, event) -> None:  # noqa: N802 - nome imposto da Qt
-        if len(self._values) < 2:
-            return
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        width = max(self.width(), 1)
-        height = max(self.height(), 1)
-        low, high = min(self._values), max(self._values)
-        span = (high - low) or 1.0
-        step = width / (len(self._values) - 1)
-
-        points = [
-            (index * step, height - ((value - low) / span) * (height - 4) - 2)
-            for index, value in enumerate(self._values)
-        ]
-
-        area = QColor(self._color)
-        area.setAlpha(46)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(area)
-        painter.drawPolygon(QPolygonF([QPointF(x, y) for x, y in points]
-                                      + [QPointF(points[-1][0], height), QPointF(points[0][0], height)]))
-        painter.setPen(QPen(self._color, 1.8))
-        for (x0, y0), (x1, y1) in zip(points, points[1:]):
-            painter.drawLine(x0, y0, x1, y1)
-        painter.end()
-
-
-# -------------------------------------------------------------------- gauge
-class RingGauge(QWidget):
-    """Anello di avanzamento con valore centrale (stile monitoraggio)."""
-
-    def __init__(self, size: int = 112, thickness: int = 9, parent=None) -> None:
-        super().__init__(parent)
-        self._thickness = thickness
-        self._fraction = 0.0
-        self._text = ""
-        t = theme.tokens()
-        self._color = QColor(t["accent"])
-        self._track = QColor(t["border_subtle"])
-        self._text_color = QColor(t["text"])
-        self.setFixedSize(size, size)
-
-    def set_colors(self, color: str, track: str, text: str) -> None:
-        self._color = QColor(color)
-        self._track = QColor(track)
-        self._text_color = QColor(text)
-        self.update()
-
-    def set_value(self, fraction: float, text: str) -> None:
-        self._fraction = max(0.0, min(1.0, fraction))
-        self._text = text
-        self.update()
-
-    def paintEvent(self, event) -> None:  # noqa: N802 - nome imposto da Qt
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        side = min(self.width(), self.height())
-        margin = self._thickness / 2 + 2
-        rect = QRectF(margin, margin, side - margin * 2, side - margin * 2)
-        start = 90 * 16
-        span_full = 360 * 16
-
-        painter.setPen(QPen(self._track, self._thickness, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        painter.drawArc(rect, start, -span_full)
-        painter.setPen(QPen(self._color, self._thickness, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        painter.drawArc(rect, start, -int(span_full * self._fraction))
-
-        font = painter.font()
-        font.setPointSize(15)
-        font.setBold(True)
-        painter.setFont(font)
-        painter.setPen(self._text_color)
-        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, self._text)
-        painter.end()
-
-
-# ------------------------------------------------------------------- charts
-def _chart_margins() -> QMargins:
-    return QMargins(8, 8, 8, 8)
-
-
-def _apply_chart_style(chart, palette: dict) -> None:
-    chart.setAnimationOptions(chart.AnimationOption.NoAnimation)
-    chart.setBackgroundBrush(QColor(palette["background"]))
-    chart.setBackgroundPen(QColor(palette["grid"]))
-    chart.layout().setContentsMargins(0, 0, 0, 0)
-    chart.setMargins(_chart_margins())
-    chart.setTitleBrush(QColor(palette["muted"]))
-    chart.setTitleFont(QFont(theme.FONT_STACK, 10))
-    chart.legend().setLabelColor(QColor(palette["muted"]))
-    chart.legend().setFont(QFont(theme.FONT_STACK, 9))
-
-
-def make_bar_chart(data: dict[str, int], theme_name: str) -> object:
-    """Grafico a barre: tool indicizzati per server."""
-    from PySide6.QtCharts import QBarCategoryAxis, QBarSeries, QBarSet, QChart, QValueAxis
+def make_bar_chart(series: list[tuple[str, list[float]]], theme_name: str | None = None):
+    """Grafico a barre con la palette del tema (token `--chart-series-*`)."""
+    from PySide6.QtCharts import QBarSeries, QBarSet, QChart, QChartView
 
     palette = theme.chart_palette(theme_name)
     chart = QChart()
-    _apply_chart_style(chart, palette)
-    chart.setTitle(i18n.tr("dash.chart.tools"))
-    chart.legend().setVisible(False)
-
-    names = list(data.keys())
-    values = list(data.values())
-    series = QBarSeries()
-    bar_set = QBarSet(i18n.tr("dash.col.tools"))
-    bar_set.append(values or [0])
-    bar_set.setColor(QColor(palette["accent"]))
-    series.append(bar_set)
-    chart.addSeries(series)
-
-    axis_x = QBarCategoryAxis()
-    axis_x.append(names or ["-"])
-    axis_x.setLabelsColor(QColor(palette["muted"]))
-    axis_x.setLabelsFont(QFont(theme.FONT_STACK, 9))
-    axis_x.setGridLineColor(QColor(palette["grid"]))
-    chart.addAxis(axis_x, Qt.AlignmentFlag.AlignBottom)
-    series.attachAxis(axis_x)
-
-    axis_y = QValueAxis()
-    axis_y.setLabelsColor(QColor(palette["muted"]))
-    axis_y.setLabelsFont(QFont(theme.FONT_STACK, 9))
-    axis_y.setGridLineColor(QColor(palette["grid"]))
-    axis_y.setLabelFormat("%d")
-    chart.addAxis(axis_y, Qt.AlignmentFlag.AlignLeft)
-    series.attachAxis(axis_y)
-    return chart
+    for index, (name, values) in enumerate(series):
+        bar_set = QBarSet(name)
+        bar_set.setColor(QColor(palette[index % len(palette)]))
+        bar_set.append(values)
+        chart.append(bar_set)
+    chart.setTitleFont(QFont(theme.FONT_SANS[0], 10))
+    chart.legend().setFont(QFont(theme.FONT_SANS[0], 9))
+    view = QChartView(chart)
+    view.setRenderHint(QPainter.RenderHint.Antialiasing)
+    view.setStyleSheet("background: transparent;")
+    return view
 
 
-def make_pie_chart(data: dict[str, int], theme_name: str) -> object:
-    """Torta: attivi / ignorati / altri conteggi."""
-    from PySide6.QtCharts import QChart, QPieSeries
+def make_pie_chart(series: list[tuple[str, float]], theme_name: str | None = None):
+    """Grafico a torta con la palette del tema (token `--chart-series-*`)."""
+    from PySide6.QtCharts import QChart, QChartView, QPieSeries
 
     palette = theme.chart_palette(theme_name)
     chart = QChart()
-    _apply_chart_style(chart, palette)
-    chart.setTitle(i18n.tr("dash.chart.share"))
-    chart.legend().setVisible(True)
-    chart.legend().setAlignment(Qt.AlignmentFlag.AlignBottom)
-
-    series = QPieSeries()
-    positive = [(name, value) for name, value in data.items() if value]
-    if not positive:
-        positive = [("-", 1)]
-    for name, value in positive:
-        series.append(name, value)
-    for index, slice_ in enumerate(series.slices()):
-        slice_.setColor(QColor(palette["series"][index % len(palette["series"])]))
-        slice_.setBorderColor(QColor(palette["background"]))
-        slice_.setLabelColor(QColor(palette["muted"]))
-    chart.addSeries(series)
-    return chart
+    pie = QPieSeries()
+    for index, (name, value) in enumerate(series):
+        pie.append(name, value)
+        pie.setColor(index % len(palette), QColor(palette[index % len(palette)]))
+    chart.addSeries(pie)
+    chart.legend().setFont(QFont(theme.FONT_SANS[0], 9))
+    chart.setTitleFont(QFont(theme.FONT_SANS[0], 10))
+    view = QChartView(chart)
+    view.setRenderHint(QPainter.RenderHint.Antialiasing)
+    view.setStyleSheet("background: transparent;")
+    return view

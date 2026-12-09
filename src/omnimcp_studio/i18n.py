@@ -1,7 +1,14 @@
-﻿"""Internazionalizzazione minimale (IT/EN) per OmniMCP-Studio."""
+﻿"""Internazionalizzazione (IT/EN) per OmniMCP-Studio.
+
+Il dizionario contiene tutte le stringhe visibili: etichette, intestazioni,
+tooltip, stati vuoti, messaggi di errore e nomi accessibili.  La formattazione
+di numeri, orari e durate segue la lingua attiva (equivalente di `Intl`).
+"""
 
 from __future__ import annotations
 
+import locale
+from datetime import datetime
 from typing import Callable
 
 STRINGS: dict[str, dict[str, str]] = {
@@ -193,6 +200,154 @@ STRINGS: dict[str, dict[str, str]] = {
         "set.state_file": "File di stato",
         "set.saved": "Impostazioni salvate.",
 
+        # ---- shell: top bar, navigazione, telemetria, footer ----
+        "shell.brand": "OmniMCP-Studio",
+        "shell.version": "v{version}",
+        "shell.nav": "Navigazione principale",
+        "shell.nav.dashboard": "Dashboard",
+        "shell.nav.servers": "Server",
+        "shell.nav.config": "Config",
+        "shell.nav.operations": "Operazioni",
+        "shell.nav.logs": "Log",
+        "shell.nav.settings": "Impostazioni",
+        "shell.telemetry": "Telemetria",
+        "shell.telemetry.hint": "Indicatori compatti del servizio",
+        "shell.theme.toggle": "Cambia tema",
+        "shell.theme.light": "Chiaro",
+        "shell.theme.dark": "Scuro",
+        "shell.lang.toggle": "Cambia lingua",
+        "shell.lang.it": "IT",
+        "shell.lang.en": "EN",
+        "shell.footer.state": "Servizio",
+        "shell.footer.queue": "Coda",
+        "shell.footer.job": "Attivita'",
+        "shell.footer.idle": "In attesa",
+        "shell.footer.ready": "Pronto",
+        "shell.footer.busy": "In corso",
+        "shell.footer.error": "Errore",
+        "shell.toast.dismiss": "Chiudi notifica",
+
+        # ---- master-detail: colonna sinistra / colonna destra ----
+        "detail.controls": "Controlli",
+        "detail.monitor": "Monitoraggio",
+        "detail.hint.monitor": "Colonna di monitoraggio: resta sempre visibile mentre scorri i controlli.",
+        "dash.monitor.title": "Monitoraggio servizio",
+        "dash.monitor.hint": "Stato del motore, code e risorse.",
+        "dash.monitor.target": "Endpoint",
+        "dash.monitor.engine": "Motore",
+        "dash.monitor.engine.missing": "Non installato",
+        "dash.monitor.engine.ready": "Installato",
+        "dash.monitor.queue": "Operazioni in coda",
+        "dash.monitor.queue.empty": "Nessuna operazione in coda.",
+        "dash.monitor.requests": "Richieste servite",
+        "dash.monitor.tools": "Tool eseguiti",
+        "dash.monitor.errors": "Errori di sessione",
+        "dash.detail.title": "Dettaglio server",
+        "dash.detail.hint": "Seleziona un server per vederne i dettagli.",
+        "dash.detail.empty": "Nessun server selezionato.",
+        "dash.detail.type": "Tipo",
+        "dash.detail.target": "Target",
+        "dash.detail.tools": "Tool indicizzati",
+        "dash.detail.state": "Stato",
+        "dash.action.activate": "Attiva",
+        "dash.action.deactivate": "Disattiva",
+
+        # ---- guardrail: pulsanti disabilitati con spiegazione ----
+        "guard.engine.missing": "OmniMCP non e' installato: crea l'ambiente dalle Impostazioni.",
+        "guard.server.running": "Il server e' gia' in esecuzione: fermalo prima.",
+        "guard.no.selection": "Seleziona una riga per procedere.",
+        "guard.config.missing": "File di configurazione non presente: creane uno dall'Installazione guidata.",
+        "guard.busy": "Operazione in corso: attendi il completamento.",
+        "guard.local.notinstalled": "Modelli locali non installati: usa 'Installa modelli'.",
+
+        # ---- editor: toolbar, gutter, contatori, validazione ----
+        "editor.toolbar": "Barra strumenti editor",
+        "editor.copy": "Copia",
+        "editor.copied": "Copiato negli appunti.",
+        "editor.validate": "Valida",
+        "editor.expand": "Espandi",
+        "editor.collapse": "Riduci",
+        "editor.lines": "{count} righe",
+        "editor.chars": "{count} caratteri",
+        "editor.gutter": "Numeri di riga",
+        "editor.valid": "Sintassi valida",
+        "editor.invalid": "Sintassi non valida",
+        "editor.json.valid": "JSON valido",
+        "editor.json.invalid": "JSON non valido",
+
+        # ---- tabelle: ordinamento e stati vuoti ----
+        "table.sort.asc": "Ordina in senso crescente",
+        "table.sort.desc": "Ordina in senso decrescente",
+        "table.empty": "Nessun dato disponibile.",
+        "table.col.active": "Attivo",
+        "table.col.state": "Stato",
+        "table.col.count": "Conteggio",
+        "table.row.count": "{count} righe",
+        "state.active": "Attivo",
+        "state.inactive": "Disattivo",
+        "state.ok": "Completato",
+        "state.failed": "Fallito",
+        "state.running": "In corso",
+        "state.queued": "In coda",
+        "state.idle": "Inattivo",
+        "duration.hours": "{hours}h {minutes:02d}m",
+        "duration.minutes": "{minutes}m {seconds:02d}s",
+        "duration.seconds": "{seconds}s",
+
+        # ---- runner / diagnostica / statistiche (messaggi utente) ----
+        "run.phase.indexing": "Indicizzazione di {count} server",
+        "run.phase.indexed": "Indicizzati {count} server",
+        "run.phase.server_ready": "Server attivo con {count} server indicizzati",
+        "run.phase.indexing_done": "Indicizzazione completata",
+        "run.phase.summary": "Completato: {servers} server, {tools} tool, {errors} errori",
+        "run.phase.running": "Server in esecuzione",
+        "run.phase.busy": "Un'altra operazione e' gia' in corso",
+        "run.phase.done": "{task}: completato",
+        "run.phase.exit": "{task}: uscita con codice {code}",
+        "run.phase.interrupted": "{task}: interrotto",
+        "run.phase.local.env": ".env aggiornato: {path}",
+        "run.phase.local.error": "Errore scrittura .env: {error}",
+        "run.local.config": "Configurazione locale",
+        "run.local.models": "Modelli locali: {label}",
+        "run.local.server": "Server locale: {label}",
+        "run.uv.missing": "uv non trovato: installa uv per creare l'ambiente locale",
+        "run.exe.missing": "Eseguibile OmniMCP non trovato (crea l'ambiente locale)",
+        "doctor.title": "Diagnostica OmniMCP-Studio",
+        "doctor.end": "Fine diagnostica",
+        "doctor.folder": "Cartella OmniMCP",
+        "doctor.exe": "Eseguibile OmniMCP",
+        "doctor.uv": "uv",
+        "doctor.apikey": "OPENAI_API_KEY",
+        "doctor.apikey.chars": "{count} caratteri",
+        "doctor.endpoint": "Endpoint OpenAI",
+        "doctor.endpoint.default": "OpenAI ufficiale",
+        "doctor.descriptor": "Modello descrittore",
+        "doctor.embedding": "Modello embedding",
+        "doctor.qdrant": "Modalita' Qdrant",
+        "doctor.offload": "TOOL_OFFLOADED_DATA_PATH",
+        "doctor.envkeys": "Chiavi {{env:VAR}} referenziate",
+        "doctor.envkeys.ok": "ok",
+        "doctor.envkeys.missing": "mancanti: {keys}",
+        "doctor.json": "mcp-servers.json valido",
+        "doctor.qdrant_client": "qdrant-client",
+        "doctor.pyside": "PySide6 (interfaccia)",
+        "doctor.yes": "si'",
+        "doctor.no": "no",
+        "stats.error.local": "Qdrant non in modalita' file locale (nessuna statistica disponibile).",
+        "stats.error.index": "Indice non presente: {path}",
+        "stats.reset.unavailable": "Qdrant non in modalita' file locale: reset non applicabile.",
+        "stats.reset.none": "Nessun indice da eliminare.",
+        "stats.reset.done": "Indice eliminato: {path}",
+        "stats.reset.error": "Errore eliminazione indice: {error}",
+        "cfg.error.line": "riga {line}: manca '=' -> {value}",
+        "cfg.error.env": "riga {line}: variabile non valida -> {value}",
+        "prereq.critical": "critico",
+        "prereq.critical.mark": "[critico]",
+        "prereq.critical.mark.en": "[critical]",
+        "build.source": "sorgente",
+        "build.binary": "eseguibile",
+        "build.stamp": "v{version} · {mode} · {date}",
+
         "tray.show": "Mostra",
         "tray.hide": "Nascondi",
         "tray.quit": "Esci",
@@ -290,6 +445,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "wizard.servers.found": "{count} server configurati.",
         "wizard.servers.path": "Percorso",
         "wizard.config.title": "Configurazione essenziale",
+        "wizard.config.hint": (
+            "Chiavi e modelli usati dal motore OmniMCP: vengono salvati nel file .env "
+            "della cartella deployment."
+        ),
         "wizard.config.key": "Chiave API (OPENAI_API_KEY)",
         "wizard.config.baseurl": "Endpoint OpenAI-compatibile (opzionale)",
         "wizard.config.descriptor": "Modello descrittore",
@@ -496,6 +655,154 @@ STRINGS: dict[str, dict[str, str]] = {
         "set.state_file": "State file",
         "set.saved": "Settings saved.",
 
+        # ---- shell: top bar, navigation, telemetry, footer ----
+        "shell.brand": "OmniMCP-Studio",
+        "shell.version": "v{version}",
+        "shell.nav": "Main navigation",
+        "shell.nav.dashboard": "Dashboard",
+        "shell.nav.servers": "Servers",
+        "shell.nav.config": "Config",
+        "shell.nav.operations": "Operations",
+        "shell.nav.logs": "Log",
+        "shell.nav.settings": "Settings",
+        "shell.telemetry": "Telemetry",
+        "shell.telemetry.hint": "Compact service indicators",
+        "shell.theme.toggle": "Switch theme",
+        "shell.theme.light": "Light",
+        "shell.theme.dark": "Dark",
+        "shell.lang.toggle": "Switch language",
+        "shell.lang.it": "IT",
+        "shell.lang.en": "EN",
+        "shell.footer.state": "Service",
+        "shell.footer.queue": "Queue",
+        "shell.footer.job": "Activity",
+        "shell.footer.idle": "Idle",
+        "shell.footer.ready": "Ready",
+        "shell.footer.busy": "Running",
+        "shell.footer.error": "Error",
+        "shell.toast.dismiss": "Dismiss notification",
+
+        # ---- master-detail: left column / right column ----
+        "detail.controls": "Controls",
+        "detail.monitor": "Monitoring",
+        "detail.hint.monitor": "Monitoring column: it stays visible while you scroll the controls.",
+        "dash.monitor.title": "Service monitoring",
+        "dash.monitor.hint": "Engine state, queues and resources.",
+        "dash.monitor.target": "Endpoint",
+        "dash.monitor.engine": "Engine",
+        "dash.monitor.engine.missing": "Not installed",
+        "dash.monitor.engine.ready": "Installed",
+        "dash.monitor.queue": "Queued operations",
+        "dash.monitor.queue.empty": "No queued operation.",
+        "dash.monitor.requests": "Served requests",
+        "dash.monitor.tools": "Executed tools",
+        "dash.monitor.errors": "Session errors",
+        "dash.detail.title": "Server detail",
+        "dash.detail.hint": "Select a server to see its details.",
+        "dash.detail.empty": "No server selected.",
+        "dash.detail.type": "Type",
+        "dash.detail.target": "Target",
+        "dash.detail.tools": "Indexed tools",
+        "dash.detail.state": "State",
+        "dash.action.activate": "Enable",
+        "dash.action.deactivate": "Disable",
+
+        # ---- guardrails: disabled buttons with an explanation ----
+        "guard.engine.missing": "OmniMCP is not installed: create the environment from Settings.",
+        "guard.server.running": "The server is already running: stop it first.",
+        "guard.no.selection": "Select a row to proceed.",
+        "guard.config.missing": "Configuration file missing: create one from the setup wizard.",
+        "guard.busy": "Operation in progress: wait for it to finish.",
+        "guard.local.notinstalled": "Local models are not installed: use 'Install models'.",
+
+        # ---- editor: toolbar, gutter, counters, validation ----
+        "editor.toolbar": "Editor toolbar",
+        "editor.copy": "Copy",
+        "editor.copied": "Copied to the clipboard.",
+        "editor.validate": "Validate",
+        "editor.expand": "Expand",
+        "editor.collapse": "Collapse",
+        "editor.lines": "{count} lines",
+        "editor.chars": "{count} characters",
+        "editor.gutter": "Line numbers",
+        "editor.valid": "Valid syntax",
+        "editor.invalid": "Invalid syntax",
+        "editor.json.valid": "Valid JSON",
+        "editor.json.invalid": "Invalid JSON",
+
+        # ---- tables: sorting and empty states ----
+        "table.sort.asc": "Sort ascending",
+        "table.sort.desc": "Sort descending",
+        "table.empty": "No data available.",
+        "table.col.active": "Active",
+        "table.col.state": "State",
+        "table.col.count": "Count",
+        "table.row.count": "{count} rows",
+        "state.active": "Active",
+        "state.inactive": "Inactive",
+        "state.ok": "Completed",
+        "state.failed": "Failed",
+        "state.running": "Running",
+        "state.queued": "Queued",
+        "state.idle": "Idle",
+        "duration.hours": "{hours}h {minutes:02d}m",
+        "duration.minutes": "{minutes}m {seconds:02d}s",
+        "duration.seconds": "{seconds}s",
+
+        # ---- runner / diagnostics / statistics (user-facing messages) ----
+        "run.phase.indexing": "Indexing {count} servers",
+        "run.phase.indexed": "Indexed {count} servers",
+        "run.phase.server_ready": "Server running with {count} indexed servers",
+        "run.phase.indexing_done": "Indexing completed",
+        "run.phase.summary": "Completed: {servers} servers, {tools} tools, {errors} errors",
+        "run.phase.running": "Server running",
+        "run.phase.busy": "Another operation is already running",
+        "run.phase.done": "{task}: completed",
+        "run.phase.exit": "{task}: exited with code {code}",
+        "run.phase.interrupted": "{task}: interrupted",
+        "run.phase.local.env": ".env updated: {path}",
+        "run.phase.local.error": "Error writing .env: {error}",
+        "run.local.config": "Local configuration",
+        "run.local.models": "Local models: {label}",
+        "run.local.server": "Local server: {label}",
+        "run.uv.missing": "uv not found: install uv to create the local environment",
+        "run.exe.missing": "OmniMCP executable not found (create the local environment)",
+        "doctor.title": "OmniMCP-Studio diagnostics",
+        "doctor.end": "End of diagnostics",
+        "doctor.folder": "OmniMCP folder",
+        "doctor.exe": "OmniMCP executable",
+        "doctor.uv": "uv",
+        "doctor.apikey": "OPENAI_API_KEY",
+        "doctor.apikey.chars": "{count} characters",
+        "doctor.endpoint": "OpenAI endpoint",
+        "doctor.endpoint.default": "Official OpenAI",
+        "doctor.descriptor": "Descriptor model",
+        "doctor.embedding": "Embedding model",
+        "doctor.qdrant": "Qdrant mode",
+        "doctor.offload": "TOOL_OFFLOADED_DATA_PATH",
+        "doctor.envkeys": "Referenced {{env:VAR}} keys",
+        "doctor.envkeys.ok": "ok",
+        "doctor.envkeys.missing": "missing: {keys}",
+        "doctor.json": "Valid mcp-servers.json",
+        "doctor.qdrant_client": "qdrant-client",
+        "doctor.pyside": "PySide6 (interface)",
+        "doctor.yes": "yes",
+        "doctor.no": "no",
+        "stats.error.local": "Qdrant is not in local file mode (no statistics available).",
+        "stats.error.index": "Index missing: {path}",
+        "stats.reset.unavailable": "Qdrant is not in local file mode: reset not applicable.",
+        "stats.reset.none": "No index to delete.",
+        "stats.reset.done": "Index deleted: {path}",
+        "stats.reset.error": "Error deleting the index: {error}",
+        "cfg.error.line": "line {line}: missing '=' -> {value}",
+        "cfg.error.env": "line {line}: invalid variable -> {value}",
+        "prereq.critical": "critical",
+        "prereq.critical.mark": "[critico]",
+        "prereq.critical.mark.en": "[critical]",
+        "build.source": "source",
+        "build.binary": "executable",
+        "build.stamp": "v{version} · {mode} · {date}",
+
         "tray.show": "Show",
         "tray.hide": "Hide",
         "tray.quit": "Quit",
@@ -593,12 +900,17 @@ STRINGS: dict[str, dict[str, str]] = {
         "wizard.servers.found": "{count} servers configured.",
         "wizard.servers.path": "Path",
         "wizard.config.title": "Essential configuration",
+        "wizard.config.hint": (
+            "Keys and models used by the OmniMCP engine: they are saved in the .env "
+            "file of the deployment folder."
+        ),
         "wizard.config.key": "API key (OPENAI_API_KEY)",
         "wizard.config.baseurl": "OpenAI-compatible endpoint (optional)",
         "wizard.config.descriptor": "Descriptor model",
         "wizard.config.embedding": "Embedding model",
         "wizard.config.index": "Index name",
         "wizard.config.qdrant": "Qdrant data folder",
+        "wizard.config.key.placeholder": "required: paste the provider key here",
         "wizard.summary.title": "Summary",
         "wizard.summary.deployment": "Deployment folder: {path}",
         "wizard.summary.engine": "Local environment: {state}",
@@ -655,3 +967,45 @@ translator = Translator("it")
 
 def tr(key: str) -> str:
     return translator.tr(key)
+
+
+# ------------------------------------------------------------- formattazione
+#: Schema numerico per lingua (separatore decimale / delle migliaia).
+_NUMBER_FORMATS = {
+    "it": (",", "."),
+    "en": (".", ","),
+}
+
+
+def fmt_number(value: float, decimals: int = 0) -> str:
+    """Numero formattato secondo la lingua attiva (separatori locali)."""
+    decimal, thousands = _NUMBER_FORMATS.get(translator.language, (".", ","))
+    return f"{value:,.{decimals}f}".replace(",", "\x00").replace(".", decimal).replace(
+        "\x00", thousands
+    )
+
+
+def fmt_time(moment: datetime) -> str:
+    """Orario locale (24h in italiano, 12h in inglese)."""
+    if translator.language == "en":
+        return moment.strftime("%I:%M:%S %p").lstrip("0")
+    return moment.strftime("%H:%M:%S")
+
+
+def fmt_datetime(moment: datetime) -> str:
+    """Data e ora locali."""
+    if translator.language == "en":
+        return moment.strftime("%m/%d/%Y, %I:%M %p").lstrip("0")
+    return moment.strftime("%d/%m/%Y, %H:%M")
+
+
+def fmt_duration(seconds: float) -> str:
+    """Durata compatta e localizzata (`1m 05s`, `45s`)."""
+    total = int(seconds)
+    minutes, secs = divmod(max(total, 0), 60)
+    hours, minutes = divmod(minutes, 60)
+    if hours:
+        return tr("duration.hours").format(hours=hours, minutes=minutes)
+    if minutes:
+        return tr("duration.minutes").format(minutes=minutes, seconds=secs)
+    return tr("duration.seconds").format(seconds=secs)
