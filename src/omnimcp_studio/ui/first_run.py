@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import i18n
+from .. import theme
 from ..bus import LogBus
 from ..config import AppPaths, write_json
 from ..firstrun import (
@@ -45,8 +46,6 @@ from ..firstrun import (
 )
 from ..runner import Runner
 
-COLOR_OK = "#2E9E5B"
-COLOR_MISSING = "#C2453D"
 _IGNORE_COPY = shutil.ignore_patterns(
     ".venv", "__pycache__", ".git", ".pytest_cache", "qdrant_data",
     "tool_offloaded_data", "dist", ".ruff_cache",
@@ -184,13 +183,14 @@ class PrereqPage(QDialog):
         self.continue_button.setEnabled(not blocking)
 
         self.tree.clear()
+        t = theme.tokens()
         for check in self._checks:
             item = QTreeWidgetItem([
                 check.label,
                 _status_text(check.ok),
                 check.detail,
             ])
-            item.setForeground(1, QBrush(QColor(COLOR_OK if check.ok else COLOR_MISSING)))
+            item.setForeground(1, QBrush(QColor(t["success"] if check.ok else t["danger"])))
             self.tree.addTopLevelItem(item)
         for column in range(3):
             self.tree.resizeColumnToContents(column)

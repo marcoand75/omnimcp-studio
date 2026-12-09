@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtGui import QColor, QFont, QFontInfo, QTextCharFormat, QTextCursor
+from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import i18n
+from .. import theme
 from ..bus import LogBus
 from ..config import AppPaths
 
@@ -61,11 +62,7 @@ class LogsView(QWidget):
         self.view.setReadOnly(True)
         self.view.setLineWrapMode(QPlainTextEdit.NoWrap)
         self.view.setMaximumBlockCount(20000)
-        font = QFont("Cascadia Mono", self.paths.log_font)
-        if not QFontInfo(font).exactMatch():
-            font = QFont("Consolas", self.paths.log_font)
-        font.setStyleHint(QFont.StyleHint.Monospace)
-        font.setFixedPitch(True)
+        font = theme.mono_font(self.paths.log_font)
         self.view.setFont(font)
         root.addWidget(self.view, 1)
 
@@ -88,10 +85,11 @@ class LogsView(QWidget):
 
     def _format_for(self, text: str) -> QTextCharFormat:
         fmt = QTextCharFormat()
+        t = theme.tokens()
         if any(token in text for token in ERROR_TOKENS):
-            fmt.setForeground(QColor("#ff7b72"))
+            fmt.setForeground(QColor(t["danger"]))
         elif any(token in text for token in WARN_TOKENS):
-            fmt.setForeground(QColor("#d29922"))
+            fmt.setForeground(QColor(t["warn"]))
         return fmt
 
     def _matches(self, text: str) -> bool:

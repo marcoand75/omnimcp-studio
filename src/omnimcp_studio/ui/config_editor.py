@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import json
 
-from PySide6.QtGui import QFont, QFontInfo
-
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -46,12 +44,7 @@ class ConfigEditorView(QWidget):
 
             editor = QPlainTextEdit()
             editor.setLineWrapMode(QPlainTextEdit.NoWrap)
-            font = QFont("Cascadia Mono", 10)
-            if not QFontInfo(font).exactMatch():
-                font = QFont("Consolas", 10)
-            font.setStyleHint(QFont.StyleHint.Monospace)
-            font.setFixedPitch(True)
-            editor.setFont(font)
+            editor.setFont(theme.mono_font(10))
             layout.addWidget(editor, 1)
             self.editors[filename] = editor
 
