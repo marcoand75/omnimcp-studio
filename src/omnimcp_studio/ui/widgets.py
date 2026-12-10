@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Iterable
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -19,7 +19,10 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QSizePolicy,
+    QStyle,
+    QStyledItemDelegate,
     QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -60,6 +63,68 @@ def apply_mono_column(table: QTableWidget, column: int, size: int = 10) -> None:
         item = table.item(row, column)
         if item is not None:
             item.setFont(font)
+
+
+class SortItem(QTableWidgetItem):
+    """Item con chiave di ordinamento dedicata (le colonne quantitative
+    ordinano per valore numerico, non per la stringa visualizzata)."""
+
+    def __init__(self, text: str, sort_key: float | str | None = None) -> None:
+        super().__init__(text)
+        self._sort_key = sort_key
+
+    def __lt__(self, other) -> bool:  # noqa: ANN001
+        if isinstance(other, SortItem) and self._sort_key is not None \
+                and other._sort_key is not None:
+            try:
+                return self._sort_key < other._sort_key
+            except TypeError:
+                pass
+        return super().__lt__(other)
+
+
+class StatusPillDelegate(QStyledItemDelegate):
+    """Disegna la cella come status pill (testo maiuscolo, colori semantici).
+
+    Il ruolo ``UserRole`` dell'item indica il tipo di stato
+    (``success``/``warn``/``danger``/``info``/``neutral``): la cella resta
+    quindi un normale item, e l'ordinamento delle colonne continua a funzionare.
+    """
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+
+    @staticmethod
+    def _colors(kind: str) -> tuple[str, str]:
+        tokens = theme.tokens()
+        return {
+            "success": (tokens["success"], tokens["success_bg"]),
+            "warn": (tokens["warn"], tokens["warn_bg"]),
+            "danger": (tokens["danger"], tokens["danger_bg"]),
+            "info": (tokens["info"], tokens["info_bg"]),
+        }.get(kind, (tokens["muted"], tokens["field"]))
+
+    def paint(self, painter, option, index) -> None:  # noqa: ANN001
+        kind = index.data(Qt.ItemDataRole.UserRole)
+        text = index.data(Qt.ItemDataRole.DisplayRole)
+        if not kind or not text:
+            super().paint(painter, option, index)
+            return
+        foreground, background = self._colors(str(kind))
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = option.rect.adjusted(8, 8, -8, -8)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(background))
+        painter.drawRoundedRect(rect, rect.height() / 2, rect.height() / 2)
+        painter.setPen(QColor(foreground))
+        painter.setFont(theme.mono_font(8))
+        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, str(text).upper())
+        painter.restore()
+
+    def sizeHint(self, option, index) -> QSize:  # noqa: ANN001
+        size = super().sizeHint(option, index)
+        return QSize(size.width() + 16, max(size.height(), 28))
 
 
 # ------------------------------------------------------------------ stato
@@ -290,6 +355,7 @@ class Tile(QFrame):
                  theme_name: str = "light", parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("card")
+        self._theme_name = theme_name
         self._palette = theme.chart_palette(theme_name)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 10, 12, 10)
@@ -333,8 +399,11 @@ class Tile(QFrame):
     def set_history(self, values: Iterable[float]) -> None:
         self.spark.set_values(values)
 
-    def refresh_theme(self) -> None:
+    def refresh_theme(self, theme_name: str | None = None) -> None:
         """Rilegge i token del tema attivo (chiamata al cambio tema)."""
+        if theme_name:
+            self._theme_name = theme_name
+        self._palette = theme.chart_palette(self._theme_name)
         self.spark.set_color(self._palette["series"][0])
 
 

@@ -1,18 +1,25 @@
-"""Vista Dashboard: stato del servizio, tile con sparkline, utilizzo e server.
+"""Vista Dashboard: layout master-detail (tabelle | monitoraggio).
+
+Colonna sinistra: controlli, tile di sintesi, statistiche per server e
+attivita' recente.  Colonna destra (sticky): monitoraggio del servizio,
+dettaglio del server selezionato e utilizzo.
 
 Tutte le statistiche sono **Qdrant-free**: provengono dal file di configurazione
-(`mcp-servers.json`) e dal log live del processo OmniMCP, così restano
-disponibili anche mentre il server è in esecuzione e l'indice è occupato.
+(`mcp-servers.json`) e dal log live del processo OmniMCP, cosi' restano
+disponibili anche mentre il server e' in esecuzione e l'indice e' occupato.
 """
 
 from __future__ import annotations
 
 import re
 import time
+from datetime import datetime
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtCharts import QChartView
+from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import (
+    QFrame,
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
@@ -20,6 +27,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QProgressBar,
     QPushButton,
+    QScrollArea,
     QSplitter,
     QTableWidget,
     QTableWidgetItem,
@@ -31,7 +39,14 @@ from .. import i18n, stats, theme
 from ..bus import LogBus
 from ..config import AppPaths
 from ..runner import Runner
-from .widgets import Tile, make_pie_chart, status_led
+from .widgets import (
+    SortItem,
+    StatusPill,
+    StatusPillDelegate,
+    Tile,
+    configure_table,
+    make_pie_chart,
+)
 
 # --- pattern dal log live del motore (nessun accesso all'indice) ------------
 RE_REQUEST = re.compile(r'"(?:POST|GET) /mcp HTTP/[\d.]+" (\d{3})')
@@ -44,9 +59,31 @@ RE_BG_TOOL = re.compile(
 )
 RE_ERROR = re.compile(r"\[Studio\] (ERRORE|Error)|ERROR")
 
+#: Ruolo Qt custom: identificativo della richiesta nella tabella attivita'.
+ROLE_RID = int(Qt.ItemDataRole.UserRole) + 1
+
+#: Larghezza massima (px) sotto la quale il layout passa a colonna singola.
+BREAKPOINT_W = 1024
+
+
+def _mutate(table: QTableWidget, action) -> None:  # noqa: ANN001
+    """Esegue `action` sulla tabella con l'ordinamento temporaneamente spento.
+
+    Popolare una tabella con l'ordinamento attivo riordina le righe a ogni
+    inserimento: i riferimenti alle righe (richiesta -> riga) non reggono piu'.
+    """
+    sorting = table.isSortingEnabled()
+    if sorting:
+        table.setSortingEnabled(False)
+    try:
+        action()
+    finally:
+        if sorting:
+            table.setSortingEnabled(True)
+
 
 class DashboardView(QWidget):
-    """Pagina principale: stato, indicatori, utilizzo e attività recente."""
+    """Pagina principale: stato, indicatori, utilizzo e attivita' recente."""
 
     quick_action = Signal(str)
 
@@ -56,7 +93,6 @@ class DashboardView(QWidget):
         self.runner = runner
         self.bus = bus
         self._palette = theme.chart_palette(paths.theme)
-        self._rows: dict[int, int] = {}
         # serie temporali per le sparkline
         self._hist_requests: list[float] = []
         self._hist_errors: list[float] = []
@@ -67,24 +103,31 @@ class DashboardView(QWidget):
         self._ops_total = 0
         self._ops_ok = 0
         self._ops_errors = 0
-        # utilizzo: tool → server, esecuzioni, ultimo uso; tool per server (log)
+        # utilizzo: tool -> server, esecuzioni, ultimo uso; tool per server (log)
         self._tool_usage: dict[str, dict] = {}
         self._server_tools: dict[str, int] = {}
         self._active_rid: int | None = None
+        # richieste in coda (monitoraggio) e timestamp di avvio (durate)
+        self._pending_ids: set[int] = set()
+        self._started_at: dict[int, float] = {}
+        # ultimo conteggio dei server (ricalcolo grafici al cambio tema)
+        self._counts: dict[str, int] = {"total": 0, "active": 0, "ignored": 0}
 
         root = QVBoxLayout(self)
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(10)
-        root.addWidget(self._hero_panel())
-        root.addLayout(self._tile_grid())
 
-        splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.addWidget(self._servers_panel())
-        splitter.addWidget(self._usage_panel())
-        splitter.setSizes([660, 420])
-        root.addWidget(splitter, 3)
-
-        root.addWidget(self._activity_panel(), 2)
+        # workspace split 7fr/5fr: a sinistra contenuti e tabelle, a destra la
+        # colonna di monitoraggio (resta visibile mentre la sinistra scorre).
+        self._splitter = QSplitter(Qt.Orientation.Horizontal)
+        self._splitter.setChildrenCollapsible(False)
+        self._splitter.setHandleWidth(6)
+        self._splitter.addWidget(self._master_column())
+        self._splitter.addWidget(self._detail_column())
+        self._splitter.setStretchFactor(0, 7)
+        self._splitter.setStretchFactor(1, 5)
+        self._splitter.setSizes([700, 500])
+        root.addWidget(self._splitter, 1)
 
         bus.request_added.connect(self._on_request_added)
         bus.request_updated.connect(self._on_request_updated)
@@ -98,54 +141,178 @@ class DashboardView(QWidget):
 
         self._apply_refresh_interval(paths.refresh_seconds)
 
-    # ------------------------------------------------------------ pannelli
-    def _hero_panel(self) -> QGroupBox:
-        """Master-detail: controlli a sinistra, monitoraggio stato a destra."""
-        hero = QGroupBox(i18n.tr("app.name"))
-        layout = QHBoxLayout(hero)
-        layout.setSpacing(16)
+    # ------------------------------------------------------------- colonne
+    def _master_column(self) -> QWidget:
+        """Colonna sinistra scrollabile: controlli, tile, tabelle."""
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
-        # --- colonna sinistra: controlli (una sola CTA primaria) ---
-        controls = QVBoxLayout()
-        controls.setSpacing(8)
-        self.start_button = QPushButton(i18n.tr("act.start_server"))
-        self.start_button.setObjectName("primary")
-        self.start_button.clicked.connect(lambda: self.quick_action.emit("start"))
-        self.stop_button = QPushButton(i18n.tr("act.stop"))
-        self.stop_button.clicked.connect(lambda: self.quick_action.emit("stop"))
+        content = QWidget()
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(0, 0, 8, 0)
+        layout.setSpacing(10)
+        layout.addWidget(self._controls_panel())
+        layout.addLayout(self._tile_grid())
+        layout.addWidget(self._servers_panel(), 3)
+        layout.addWidget(self._activity_panel(), 2)
+        layout.addStretch(1)
+
+        scroll.setWidget(content)
+        return scroll
+
+    def _detail_column(self) -> QWidget:
+        """Colonna destra: monitoraggio, dettaglio server, utilizzo."""
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+        content = QWidget()
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(8, 0, 0, 0)
+        layout.setSpacing(10)
+        layout.addWidget(self._monitor_panel())
+        layout.addWidget(self._detail_panel())
+        layout.addWidget(self._usage_panel(), 1)
+        layout.addStretch(1)
+
+        scroll.setWidget(content)
+        return scroll
+
+    # ------------------------------------------------------------ pannelli
+    def _controls_panel(self) -> QGroupBox:
+        """Controlli: una sola CTA primaria (avvia/ferma il servizio)."""
+        panel = QGroupBox(i18n.tr("detail.controls"))
+        layout = QVBoxLayout(panel)
+        layout.setSpacing(8)
+
+        buttons = QHBoxLayout()
+        buttons.setSpacing(8)
+        self.run_button = QPushButton(i18n.tr("act.start_server"))
+        self.run_button.setObjectName("primary")
+        self.run_button.clicked.connect(self._on_run_clicked)
         self.index_button = QPushButton(i18n.tr("act.index"))
         self.index_button.clicked.connect(lambda: self.quick_action.emit("index"))
         self.refresh_button = QPushButton(i18n.tr("dash.refresh"))
         self.refresh_button.setObjectName("flat")
         self.refresh_button.clicked.connect(self.refresh_data)
-        controls.addWidget(self.start_button)
-        controls.addWidget(self.stop_button)
-        controls.addWidget(self.index_button)
-        controls.addWidget(self.refresh_button)
-        layout.addLayout(controls)
+        buttons.addWidget(self.run_button)
+        buttons.addWidget(self.index_button)
+        buttons.addWidget(self.refresh_button)
+        buttons.addStretch(1)
+        layout.addLayout(buttons)
 
-        # --- colonna destra: monitoraggio (telemetria in monospace) ---
-        monitor = QVBoxLayout()
-        monitor.setSpacing(6)
-        self.hero_title = QLabel(i18n.tr("dash.state"))
-        self.hero_title.setObjectName("kicker")
-        self.state_label = status_led("…", running=False)
+        # guardrail: motivo per cui un'azione non e' disponibile
+        self.guard_hint = QLabel()
+        self.guard_hint.setObjectName("muted")
+        self.guard_hint.setWordWrap(True)
+        layout.addWidget(self.guard_hint)
+
+        self._update_guards()
+        return panel
+
+    def _monitor_panel(self) -> QGroupBox:
+        """Colonna di monitoraggio: stato, endpoint, coda, risorse."""
+        panel = QGroupBox(i18n.tr("dash.monitor.title"))
+        layout = QVBoxLayout(panel)
+        layout.setSpacing(8)
+
+        hint = QLabel(i18n.tr("dash.monitor.hint"))
+        hint.setObjectName("muted")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+
+        self.state_label = StatusPill(i18n.tr("dash.state.stopped"), "neutral")
+        layout.addWidget(self.state_label, 0, Qt.AlignmentFlag.AlignLeft)
+
         self.phase = QLabel()
         self.phase.setObjectName("muted")
         self.phase.setFont(theme.mono_font(10))
         self.phase.setWordWrap(True)
-        monitor.addWidget(self.hero_title)
-        monitor.addWidget(self.state_label)
-        monitor.addWidget(self.phase)
+        layout.addWidget(self.phase)
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(6)
+        grid.setColumnStretch(1, 1)
+        self.monitor_target = self._monitor_row(grid, 0, i18n.tr("dash.monitor.target"))
+        self.monitor_engine = self._monitor_row(grid, 1, i18n.tr("dash.monitor.engine"))
+        self.monitor_queue = self._monitor_row(grid, 2, i18n.tr("dash.monitor.queue"))
+        self.monitor_requests = self._monitor_row(grid, 3, i18n.tr("dash.monitor.requests"))
+        self.monitor_tools = self._monitor_row(grid, 4, i18n.tr("dash.monitor.tools"))
+        self.monitor_errors = self._monitor_row(grid, 5, i18n.tr("dash.monitor.errors"))
+        layout.addLayout(grid)
+
+        self.queue_hint = QLabel(i18n.tr("dash.monitor.queue.empty"))
+        self.queue_hint.setObjectName("faint")
+        self.queue_hint.setWordWrap(True)
+        layout.addWidget(self.queue_hint)
 
         self.hero_info = QLabel()
-        self.hero_info.setObjectName("muted")
+        self.hero_info.setObjectName("faint")
         self.hero_info.setFont(theme.mono_font(9))
         self.hero_info.setWordWrap(True)
-        monitor.addWidget(self.hero_info)
-        layout.addLayout(monitor, 1)
+        layout.addWidget(self.hero_info)
+
         self._refresh_hero_info()
-        return hero
+        self._refresh_monitor()
+        return panel
+
+    def _monitor_row(self, grid: QGridLayout, row: int, label: str) -> QLabel:
+        """Riga etichetta/valore del monitoraggio (valore in monospace)."""
+        caption = QLabel(label)
+        caption.setObjectName("muted")
+        value = QLabel("-")
+        value.setObjectName("mono")
+        value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        grid.addWidget(caption, row, 0)
+        grid.addWidget(value, row, 1)
+        return value
+
+    def _detail_panel(self) -> QGroupBox:
+        """Dettaglio del server selezionato nella tabella a sinistra."""
+        panel = QGroupBox(i18n.tr("dash.detail.title"))
+        layout = QVBoxLayout(panel)
+        layout.setSpacing(6)
+
+        self.detail_hint = QLabel(i18n.tr("dash.detail.hint"))
+        self.detail_hint.setObjectName("muted")
+        self.detail_hint.setWordWrap(True)
+        layout.addWidget(self.detail_hint)
+
+        self.detail_empty = QLabel(i18n.tr("dash.detail.empty"))
+        self.detail_empty.setObjectName("faint")
+        self.detail_empty.setWordWrap(True)
+        layout.addWidget(self.detail_empty)
+
+        self.detail_name = QLabel()
+        self.detail_name.setObjectName("h2")
+        self.detail_name.setWordWrap(True)
+        layout.addWidget(self.detail_name)
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(6)
+        grid.setColumnStretch(1, 1)
+        self.detail_type = self._detail_row(grid, 0, i18n.tr("dash.detail.type"))
+        self.detail_target = self._detail_row(grid, 1, i18n.tr("dash.detail.target"))
+        self.detail_tools = self._detail_row(grid, 2, i18n.tr("dash.detail.tools"))
+        self.detail_state = self._detail_row(grid, 3, i18n.tr("dash.detail.state"))
+        layout.addLayout(grid)
+        layout.addStretch(1)
+        return panel
+
+    def _detail_row(self, grid: QGridLayout, row: int, label: str) -> QLabel:
+        caption = QLabel(label)
+        caption.setObjectName("muted")
+        value = QLabel("-")
+        value.setObjectName("mono")
+        value.setWordWrap(True)
+        grid.addWidget(caption, row, 0)
+        grid.addWidget(value, row, 1)
+        return value
 
     def _tile(self, key: str) -> Tile:
         return Tile(i18n.tr(key), theme_name=self.paths.theme)
@@ -176,12 +343,12 @@ class DashboardView(QWidget):
             i18n.tr("dash.col.server"), i18n.tr("dash.col.active"), i18n.tr("dash.col.type"),
             i18n.tr("dash.col.tools"), i18n.tr("dash.col.target"),
         ])
-        self.servers_table.verticalHeader().setVisible(False)
-        self.servers_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.servers_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.servers_table.setAlternatingRowColors(True)
-        self.servers_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        self.servers_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
+        configure_table(self.servers_table, mono_columns=(3,))
+        header = self.servers_table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
+        self.servers_table.setItemDelegateForColumn(1, StatusPillDelegate(self.servers_table))
+        self.servers_table.itemSelectionChanged.connect(self._update_server_detail)
         layout.addWidget(self.servers_table)
 
         self.servers_hint = QLabel(i18n.tr("dash.servers.hint"))
@@ -206,7 +373,7 @@ class DashboardView(QWidget):
         self.pie_host.setSpacing(10)
         layout.addLayout(self.pie_host)
 
-        # tool più usati (dal log live)
+        # tool piu' usati (dal log live)
         self.usage_title = QLabel(i18n.tr("dash.usage.tools"))
         self.usage_title.setObjectName("kicker")
         layout.addWidget(self.usage_title)
@@ -216,12 +383,10 @@ class DashboardView(QWidget):
             i18n.tr("dash.col.tool"), i18n.tr("dash.col.server"),
             i18n.tr("dash.col.calls"), i18n.tr("dash.col.last"),
         ])
-        self.usage_table.verticalHeader().setVisible(False)
-        self.usage_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.usage_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.usage_table.setAlternatingRowColors(True)
-        self.usage_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        self.usage_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        configure_table(self.usage_table, mono_columns=(2,))
+        header = self.usage_table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.usage_table.setMinimumHeight(150)
         self.usage_table.setMaximumHeight(220)
         layout.addWidget(self.usage_table)
@@ -233,7 +398,7 @@ class DashboardView(QWidget):
         layout.addStretch(1)
         return panel
 
-    def _percent_bar(self, key: str) -> tuple[QWidget, QProgressBar]:
+    def _percent_bar(self, key: str) -> tuple[QWidget, QProgressBar, QLabel]:
         """Barra percentuale sottile con etichetta e conteggio sopra."""
         row = QWidget()
         layout = QVBoxLayout(row)
@@ -249,7 +414,7 @@ class DashboardView(QWidget):
         bar.setTextVisible(True)
         layout.addWidget(label)
         layout.addWidget(bar)
-        return row, bar
+        return row, bar, label
 
     def _activity_panel(self) -> QGroupBox:
         panel = QGroupBox(i18n.tr("dash.activity"))
@@ -264,17 +429,18 @@ class DashboardView(QWidget):
             i18n.tr("dash.col.time"), i18n.tr("dash.col.action"), i18n.tr("dash.col.status"),
             i18n.tr("dash.col.duration"), i18n.tr("dash.col.detail"),
         ])
-        self.table.verticalHeader().setVisible(False)
-        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
+        configure_table(self.table, mono_columns=(0, 3))
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
+        self.table.setItemDelegateForColumn(2, StatusPillDelegate(self.table))
         layout.addWidget(self.table)
         return panel
 
     # ----------------------------------------------------------- refresh
     def refresh_data(self) -> None:
         counts = stats.config_counts(self.paths)
+        self._counts = counts
         total = max(counts["total"], 1)
         for tile, value, hint in (
             (self.tile_active, counts["active"],
@@ -301,33 +467,52 @@ class DashboardView(QWidget):
         self._fill_servers_table()
         self._fill_percent_bars(counts)
         self._fill_usage_table()
+        self._refresh_monitor()
+        self._update_guards()
 
     def _fill_servers_table(self) -> None:
         rows = stats.server_rows(self.paths)
-        self.servers_table.setRowCount(0)
-        for row in rows:
-            name = row["name"]
-            tools = self._server_tools.get(name)
-            values = [
-                name,
-                i18n.tr("dash.value.yes") if row["active"] else i18n.tr("dash.value.no"),
-                row["type"],
-                str(tools) if tools is not None else "-",
-                row["target"],
-            ]
-            index_row = self.servers_table.rowCount()
-            self.servers_table.insertRow(index_row)
-            for column, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                if column in (2, 3):
-                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                if not row["active"]:
-                    item.setForeground(Qt.GlobalColor.gray)
-                self.servers_table.setItem(index_row, column, item)
-        if not rows:
-            self.servers_table.setRowCount(1)
-            item = QTableWidgetItem(i18n.tr("dash.servers.empty"))
-            self.servers_table.setItem(0, 0, item)
+
+        def fill() -> None:
+            self.servers_table.setRowCount(0)
+            for row in rows:
+                name = row["name"]
+                tools = self._server_tools.get(name)
+                index_row = self.servers_table.rowCount()
+                self.servers_table.insertRow(index_row)
+
+                item = QTableWidgetItem(name)
+                item.setData(Qt.ItemDataRole.UserRole, name)
+                self.servers_table.setItem(index_row, 0, item)
+
+                # colonna "attivo": status pill (success/neutral)
+                active = QTableWidgetItem(
+                    i18n.tr("dash.value.yes") if row["active"] else i18n.tr("dash.value.no")
+                )
+                active.setData(Qt.ItemDataRole.UserRole, "success" if row["active"] else "neutral")
+                active.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.servers_table.setItem(index_row, 1, active)
+
+                kind = QTableWidgetItem(row["type"])
+                kind.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.servers_table.setItem(index_row, 2, kind)
+
+                count = SortItem(str(tools) if tools is not None else "-",
+                                 sort_key=tools if tools is not None else -1)
+                count.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                count.setFont(theme.mono_font(10))
+                self.servers_table.setItem(index_row, 3, count)
+
+                target = QTableWidgetItem(row["target"])
+                self.servers_table.setItem(index_row, 4, target)
+
+            if not rows:
+                self.servers_table.setRowCount(1)
+                item = QTableWidgetItem(i18n.tr("dash.servers.empty"))
+                item.setForeground(theme.token("faint"))
+                self.servers_table.setItem(0, 0, item)
+
+        _mutate(self.servers_table, fill)
 
     def _fill_percent_bars(self, counts: dict) -> None:
         total = max(counts["total"], 1)
@@ -336,10 +521,10 @@ class DashboardView(QWidget):
         self.bar_active[1].setValue(active_pct)
         self.bar_ignored[1].setValue(ignored_pct)
         # etichetta sopra la barra: nome, conteggio e percentuale
-        self.bar_active[0].layout().itemAt(0).widget().setText(
+        self.bar_active[2].setText(
             f"{i18n.tr('dash.servers.active')} — {counts['active']} ({active_pct}%)"
         )
-        self.bar_ignored[0].layout().itemAt(0).widget().setText(
+        self.bar_ignored[2].setText(
             f"{i18n.tr('dash.servers.ignored')} — {counts['ignored']} ({ignored_pct}%)"
         )
 
@@ -357,25 +542,34 @@ class DashboardView(QWidget):
                 self.paths.theme,
             )
             pie.setMaximumHeight(150)
-            self.pie_host.addWidget(QChartView(pie))
+            view = QChartView(pie)
+            view.setRenderHint(QPainter.RenderHint.Antialiasing)
+            # lo sfondo del widget segue il tema (il QSS non copre QChartView)
+            view.setStyleSheet(
+                f"background: {theme.chart_palette(self.paths.theme)['background']};"
+                f"border: none; border-radius: {theme.metric('radius_md')}px;"
+            )
+            self.pie_host.addWidget(view)
 
     def _fill_usage_table(self) -> None:
         top = sorted(self._tool_usage.items(), key=lambda kv: (-kv[1]["count"], kv[0]))[:12]
-        self.usage_table.setRowCount(0)
-        for tool, data in top:
-            values = [
-                tool,
-                data["server"],
-                str(data["count"]),
-                data["last"],
-            ]
-            index_row = self.usage_table.rowCount()
-            self.usage_table.insertRow(index_row)
-            for column, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                if column == 2:
-                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                self.usage_table.setItem(index_row, column, item)
+
+        def fill() -> None:
+            self.usage_table.setRowCount(0)
+            for tool, data in top:
+                index_row = self.usage_table.rowCount()
+                self.usage_table.insertRow(index_row)
+                self.usage_table.setItem(index_row, 0, QTableWidgetItem(tool))
+                self.usage_table.setItem(index_row, 1, QTableWidgetItem(data["server"]))
+                count = SortItem(str(data["count"]), sort_key=data["count"])
+                count.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                count.setFont(theme.mono_font(10))
+                self.usage_table.setItem(index_row, 2, count)
+                last = QTableWidgetItem(data["last"])
+                last.setFont(theme.mono_font(9))
+                self.usage_table.setItem(index_row, 3, last)
+
+        _mutate(self.usage_table, fill)
         self.usage_hint.setVisible(not top)
         if not top:
             self.usage_hint.setText(i18n.tr("dash.usage.empty"))
@@ -388,21 +582,74 @@ class DashboardView(QWidget):
             target = "stdio"
         self.hero_info.setText(f"{i18n.tr('set.transport')}: {target} · {self.paths.omnimcp_dir}")
 
+    def _refresh_monitor(self) -> None:
+        """Aggiorna i valori della colonna di monitoraggio."""
+        if self.paths.transport == "http":
+            target = f"http://{self.paths.host}:{self.paths.port}"
+        else:
+            target = "stdio"
+        self.monitor_target.setText(target)
+
+        engine_ok = self.paths.omnimcp_exe.exists()
+        self.monitor_engine.setText(
+            i18n.tr("dash.monitor.engine.ready") if engine_ok
+            else i18n.tr("dash.monitor.engine.missing")
+        )
+        self.monitor_engine.setStyleSheet(
+            f"color: {theme.token('success') if engine_ok else theme.token('warn')};"
+        )
+
+        queued = len(self._pending_ids)
+        self.monitor_queue.setText(i18n.fmt_number(queued))
+        self.queue_hint.setVisible(queued == 0)
+        self.monitor_requests.setText(i18n.fmt_number(self._requests))
+        self.monitor_tools.setText(i18n.fmt_number(self._tool_calls))
+        self.monitor_errors.setText(i18n.fmt_number(self.bus.errors))
+
+    def _update_guards(self) -> None:
+        """Abilita le azioni solo quando i prerequisiti sono soddisfatti."""
+        engine_ok = self.paths.omnimcp_exe.exists()
+        running = self.runner.running
+        ready = running and self.runner.server_ready
+
+        if ready:
+            self.run_button.setText(i18n.tr("act.stop"))
+            self.run_button.setEnabled(True)
+            self.index_button.setEnabled(False)
+            self.guard_hint.setText(i18n.tr("guard.server.running"))
+        elif running:
+            self.run_button.setText(i18n.tr("act.start_server"))
+            self.run_button.setEnabled(False)
+            self.index_button.setEnabled(False)
+            self.guard_hint.setText(i18n.tr("guard.busy"))
+        else:
+            self.run_button.setText(i18n.tr("act.start_server"))
+            self.run_button.setEnabled(engine_ok)
+            self.index_button.setEnabled(engine_ok)
+            self.guard_hint.setText("" if engine_ok else i18n.tr("guard.engine.missing"))
+        self.guard_hint.setVisible(bool(self.guard_hint.text()))
+
+    def _on_run_clicked(self) -> None:
+        """CTA primaria: avvia il servizio o lo ferma, se gia' in esecuzione."""
+        if self.runner.running and self.runner.server_ready:
+            self.quick_action.emit("stop")
+        else:
+            self.quick_action.emit("start")
+
     def set_state(self, running: bool | None = None, working: bool | None = None) -> None:
         if running is None:
             running = self.runner.running
         if working is None:
             working = self.runner.running
         if working:
-            text, running_flag = i18n.tr("dash.state.working"), True
+            text, kind = i18n.tr("dash.state.working"), "warn"
         elif running:
-            text, running_flag = i18n.tr("dash.state.running"), True
+            text, kind = i18n.tr("dash.state.running"), "success"
         else:
-            text, running_flag = i18n.tr("dash.state.stopped"), False
-        self.state_label.setText(("◉ " if running_flag else "○ ") + text)
-        t = theme.tokens()
-        color = t["warn"] if working else (t["success"] if running_flag else t["danger"])
-        self.state_label.setStyleSheet(f"color: {color};")
+            text, kind = i18n.tr("dash.state.stopped"), "neutral"
+        self.state_label.set_text(text)
+        self.state_label.set_kind(kind)
+        self._update_guards()
 
     def _on_ready(self) -> None:
         self.set_state(running=True, working=False)
@@ -438,7 +685,7 @@ class DashboardView(QWidget):
                 tool, {"server": server, "count": 0, "last": ""}
             )
             entry["count"] += 1
-            entry["last"] = time.strftime("%H:%M:%S")
+            entry["last"] = i18n.fmt_time(datetime.now())
             self._tool_calls += 1
             self.tile_tool_calls.set_value(
                 self._tool_calls,
@@ -456,41 +703,87 @@ class DashboardView(QWidget):
                 cell = self.servers_table.item(row, 3)
                 if cell is not None:
                     cell.setText(str(tools))
+                    if isinstance(cell, SortItem):
+                        cell._sort_key = tools
                 return
 
+    def _activity_row(self, rid: int) -> int | None:
+        """Indice della riga che contiene la richiesta `rid` (-1 se assente)."""
+        for row in range(self.table.rowCount()):
+            item = self.table.item(row, 0)
+            if item is not None and item.data(ROLE_RID) == rid:
+                return row
+        return None
+
     def _on_request_added(self, rid: int) -> None:
-        row = self.table.rowCount()
-        self.table.insertRow(row)
-        self.table.setItem(row, 0, QTableWidgetItem(time.strftime("%H:%M:%S")))
-        self.table.setItem(row, 1, QTableWidgetItem("…"))
-        self.table.setItem(row, 2, QTableWidgetItem(i18n.tr("run.running")))
-        self.table.setItem(row, 3, QTableWidgetItem("0s"))
-        self.table.setItem(row, 4, QTableWidgetItem("…"))
-        self._rows[rid] = row
+        self._pending_ids.add(rid)
+        self._started_at[rid] = time.time()
+
+        def add() -> None:
+            row = self.table.rowCount()
+            self.table.insertRow(row)
+            stamp = SortItem(i18n.fmt_time(datetime.now()), sort_key=self._started_at[rid])
+            stamp.setData(ROLE_RID, rid)
+            stamp.setFont(theme.mono_font(9))
+            self.table.setItem(row, 0, stamp)
+            self.table.setItem(row, 1, QTableWidgetItem("…"))
+            status = QTableWidgetItem(i18n.tr("run.running"))
+            status.setData(Qt.ItemDataRole.UserRole, "info")
+            status.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.table.setItem(row, 2, status)
+            duration = SortItem("0s", sort_key=0)
+            duration.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            duration.setFont(theme.mono_font(9))
+            self.table.setItem(row, 3, duration)
+            self.table.setItem(row, 4, QTableWidgetItem("…"))
+
+        _mutate(self.table, add)
         self._ops_total += 1
         self._update_ops_summary()
+        self._refresh_monitor()
         self.table.scrollToBottom()
 
     def _on_request_updated(self, rid: int, state: str, detail: str) -> None:
-        row = self._rows.get(rid)
+        self._pending_ids.discard(rid)
+        row = self._activity_row(rid)
         if row is None:
+            self._refresh_monitor()
             return
-        self.table.setItem(row, 1, QTableWidgetItem(detail))
-        item = QTableWidgetItem(i18n.tr("run.finished") if state == "OK" else state)
-        item.setForeground(Qt.GlobalColor.green if state == "OK" else Qt.GlobalColor.red)
-        self.table.setItem(row, 2, item)
-        self.table.setItem(row, 3, QTableWidgetItem(self.bus.elapsed(rid)))
+
+        def update() -> None:
+            self.table.setItem(row, 1, QTableWidgetItem(detail))
+            if state == "OK":
+                text, kind = i18n.tr("run.finished"), "success"
+            elif state.startswith("ERRORE"):
+                text, kind = state, "danger"
+            else:
+                text, kind = state, "warn"
+            status = QTableWidgetItem(text)
+            status.setData(Qt.ItemDataRole.UserRole, kind)
+            status.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.table.setItem(row, 2, status)
+            elapsed = max(int(time.time() - self._started_at.get(rid, time.time())), 0)
+            duration = SortItem(i18n.fmt_duration(elapsed), sort_key=elapsed)
+            duration.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            duration.setFont(theme.mono_font(9))
+            self.table.setItem(row, 3, duration)
+
+        _mutate(self.table, update)
         if state == "OK":
             self._ops_ok += 1
         else:
             self._ops_errors += 1
         self._update_ops_summary()
+        self._refresh_monitor()
         self.table.scrollToBottom()
 
     def _on_runner_started(self, task: str, rid: int) -> None:
         self._active_rid = rid
-        self._rows.setdefault(rid, self.table.rowCount())
-        row = self._rows.get(rid)
+        self._started_at.setdefault(rid, time.time())
+        row = self._activity_row(rid)
+        if row is None:
+            self._on_request_added(rid)
+            row = self._activity_row(rid)
         if row is not None:
             self.table.setItem(row, 1, QTableWidgetItem(task))
         self.set_state(running=True, working=True)
@@ -505,7 +798,7 @@ class DashboardView(QWidget):
         self.phase.setText(text)
         if self._active_rid is None:
             return
-        row = self._rows.get(self._active_rid)
+        row = self._activity_row(self._active_rid)
         if row is not None:
             self.table.setItem(row, 4, QTableWidgetItem(text[:80]))
 
@@ -513,6 +806,36 @@ class DashboardView(QWidget):
         self.ops_summary.setText(i18n.tr("dash.ops.summary").format(
             total=self._ops_total, ok=self._ops_ok, errors=self._ops_errors,
         ))
+
+    # ------------------------------------------------------- dettaglio server
+    def _update_server_detail(self) -> None:
+        """Mostra nella colonna destra i dati del server selezionato."""
+        row = self.servers_table.currentRow()
+        item = self.servers_table.item(row, 0) if row >= 0 else None
+        name = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+        if not name:
+            self.detail_empty.setVisible(True)
+            self.detail_name.clear()
+            for value in (self.detail_type, self.detail_target, self.detail_tools, self.detail_state):
+                value.setText("-")
+            return
+
+        self.detail_empty.setVisible(False)
+        self.detail_name.setText(str(name))
+        servers = {row_data["name"]: row_data for row_data in stats.server_rows(self.paths)}
+        data = servers.get(str(name))
+        if data is None:
+            return
+        self.detail_type.setText(str(data["type"]))
+        self.detail_target.setText(str(data["target"]))
+        tools = self._server_tools.get(str(name))
+        self.detail_tools.setText(str(tools) if tools is not None else "-")
+        self.detail_state.setText(
+            i18n.tr("state.active") if data["active"] else i18n.tr("state.inactive")
+        )
+        self.detail_state.setStyleSheet(
+            f"color: {theme.token('success') if data['active'] else theme.token('muted')};"
+        )
 
     # ------------------------------------------------------------ timer
     def _apply_refresh_interval(self, seconds: int) -> None:
@@ -530,10 +853,19 @@ class DashboardView(QWidget):
         self._refresh_hero_info()
         self.refresh_data()
 
+    def refresh_theme(self) -> None:
+        """Ricalcola grafici e sparkline dopo un cambio tema."""
+        self._palette = theme.chart_palette(self.paths.theme)
+        for tile in (self.tile_active, self.tile_ignored, self.tile_total,
+                     self.tile_requests, self.tile_tool_calls, self.tile_errors):
+            tile.refresh_theme(self.paths.theme)
+        self._fill_percent_bars(self._counts)
+        self._refresh_monitor()
+
     # ------------------------------------------------------------ lingua
     def retranslate(self) -> None:
-        self.start_button.setText(i18n.tr("act.start_server"))
-        self.stop_button.setText(i18n.tr("act.stop"))
+        self.run_button.setText(i18n.tr("act.stop") if self.runner.server_ready
+                                else i18n.tr("act.start_server"))
         self.index_button.setText(i18n.tr("act.index"))
         self.refresh_button.setText(i18n.tr("dash.refresh"))
         self.servers_table.setHorizontalHeaderLabels([
@@ -551,6 +883,18 @@ class DashboardView(QWidget):
         self.usage_title.setText(i18n.tr("dash.usage.tools"))
         self.servers_hint.setText(i18n.tr("dash.servers.hint"))
         self.usage_hint.setText(i18n.tr("dash.usage.empty"))
+        self.detail_hint.setText(i18n.tr("dash.detail.hint"))
+        self.detail_empty.setText(i18n.tr("dash.detail.empty"))
+        self.queue_hint.setText(i18n.tr("dash.monitor.queue.empty"))
         self._update_ops_summary()
         self.set_state()
         self.refresh_data()
+
+    # --------------------------------------------------------- responsive
+    def resizeEvent(self, event) -> None:  # noqa: ANN001
+        """Sotto 1024px il workspace passa a colonna singola."""
+        super().resizeEvent(event)
+        wanted = (Qt.Orientation.Vertical if self.width() < BREAKPOINT_W
+                  else Qt.Orientation.Horizontal)
+        if self._splitter.orientation() != wanted:
+            self._splitter.setOrientation(wanted)

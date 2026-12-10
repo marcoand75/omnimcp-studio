@@ -384,7 +384,7 @@ QPushButton {
     color: $text;
     border: 1px solid $border;
     border-radius: $radius_sm;
-    height: 34px;
+    height: $control_h;
     padding: 0 12px;
     font-weight: 600;
 }
@@ -397,7 +397,7 @@ QPushButton#primary {
         stop:0 $accent, stop:1 $cyan);
     color: $on_accent;
     border: 1px solid $accent;
-    height: 44px;
+    height: $cta_h;
     padding: 0 18px;
     font-weight: 700;
 }
@@ -434,7 +434,7 @@ QPushButton#segment {
     border: none;
     border-right: 1px solid $border;
     border-radius: 0;
-    height: 34px;
+    height: $control_h;
     padding: 0 14px;
     font-weight: 600;
 }

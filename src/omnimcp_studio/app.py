@@ -57,7 +57,8 @@ class MainWindow(QMainWindow):
 
         self.setWindowTitle("OmniMCP-Studio")
         self.resize(1240, 820)
-        self.setMinimumSize(1024, 680)
+        # larghezza minima sotto i 1024px: le viste passano a colonna singola
+        self.setMinimumSize(880, 640)
         QGuiApplication.setApplicationDisplayName("OmniMCP-Studio")
 
         tabs = QTabWidget()
@@ -298,6 +299,7 @@ class MainWindow(QMainWindow):
         for key, action in self._theme_actions.items():
             action.setChecked(key == name)
         self.topbar.set_theme(name)
+        self.dashboard.refresh_theme()
 
     def _select_language(self, code: str) -> None:
         self.paths.language = code
@@ -339,6 +341,7 @@ class MainWindow(QMainWindow):
         for key, action in self._theme_actions.items():
             action.setChecked(key == self.paths.theme)
         self.topbar.set_theme(self.paths.theme)
+        self.dashboard.refresh_theme()
 
     def _set_job_state(self, state: str) -> None:
         """Aggiorna lo stato sintetico del job nel footer."""
