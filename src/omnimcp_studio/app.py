@@ -403,7 +403,8 @@ def build_stamp() -> str:
 
     import omnimcp_studio as package
 
-    source = "eseguibile" if getattr(sys, "frozen", False) else "sorgente"
+    source = (i18n.tr("build.binary") if getattr(sys, "frozen", False)
+              else i18n.tr("build.source"))
     try:
         if getattr(sys, "frozen", False):
             newest = os.path.getmtime(sys.executable)
@@ -416,7 +417,7 @@ def build_stamp() -> str:
         stamp = datetime.datetime.fromtimestamp(newest).strftime("%Y-%m-%d %H:%M")
     except OSError:
         stamp = "?"
-    return f"{__version__} · {source} · {stamp}"
+    return i18n.tr("build.stamp").format(version=__version__, mode=source, date=stamp)
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Signal
 
+from . import i18n
 from .bus import LogBus
 from .config import AppPaths
 
@@ -17,6 +18,22 @@ RE_TOOL_DONE = re.compile(r"\[(.+?)\] Done \((\d+) tools\)")
 RE_SKIP = re.compile(r"\[(.+?)\] Skipping \((\w+)\)")
 RE_SUMMARY = re.compile(r"Indexing complete: (\d+) servers, (\d+) tools indexed, (\d+) failures")
 RE_SERVER_COUNT = re.compile(r"MCP Server starting with (\d+) indexed servers")
+
+#: Identificativi interni delle operazioni -> chiave i18n per la visualizzazione.
+TASK_KEYS: dict[str, str] = {
+    "Server": "run.server",
+    "Indicizzazione": "run.index",
+    "Ricostruzione indice": "run.rebuild",
+    "Ambiente locale": "run.environment",
+    "Diagnostica": "run.diagnose",
+    "Configurazione locale": "run.local.config",
+}
+
+
+def task_label(task: str) -> str:
+    """Nome leggibile di un'operazione, localizzato."""
+    key = TASK_KEYS.get(task)
+    return i18n.tr(key) if key else task
 
 
 class Runner(QObject):
@@ -67,38 +84,38 @@ class Runner(QObject):
     def _parse(self, text: str) -> None:
         if not text:
             return
+        tr = i18n.tr
         match = RE_INDEX_TOTAL.search(text)
         if match:
             self.progress.emit(0, int(match.group(1)))
-            self.phase.emit(f"Indicizzazione di {match.group(1)} server")
+            self.phase.emit(tr("run.phase.indexing").format(count=match.group(1)))
             return
         if RE_TOOL_DONE.search(text):
             self.tools_done += 1
-            self.phase.emit(f"Indicizzati {self.tools_done} server")
+            self.phase.emit(tr("run.phase.indexed").format(count=self.tools_done))
             return
         if RE_SKIP.search(text):
             self.tools_done += 1
             return
         match = RE_SERVER_COUNT.search(text)
         if match:
-            self.phase.emit(f"Server attivo con {match.group(1)} server indicizzati")
+            self.phase.emit(tr("run.phase.server_ready").format(count=match.group(1)))
             return
         if "Indexing completed" in text or "No servers to index" in text:
             self.progress.emit(100, 100)
-            self.phase.emit(" Indicizzazione completata")
+            self.phase.emit(tr("run.phase.indexing_done"))
             self.data_changed.emit()
             return
         match = RE_SUMMARY.search(text)
         if match:
-            self.phase.emit(
-                f"Completato: {match.group(1)} server, {match.group(2)} tool, {match.group(3)} errori"
-            )
+            self.phase.emit(tr("run.phase.summary").format(
+                servers=match.group(1), tools=match.group(2), errors=match.group(3)))
             self.data_changed.emit()
             return
         if "Uvicorn running on" in text or "transport 'stdio'" in text or "indexed servers" in text:
             # il processo è attivo: non è più una "operazione in corso"
             self.server_ready = True
-            self.phase.emit("Server in esecuzione")
+            self.phase.emit(tr("run.phase.running"))
             self.ready.emit(text)
             self.progress.emit(100, 100)
             return
@@ -106,7 +123,7 @@ class Runner(QObject):
     # ----------------------------------------------------------- esecuzione
     def _start(self, task: str, program: str, args: list[str]) -> bool:
         if self.running:
-            self.phase.emit("Un'altra operazione è già in corso")
+            self.phase.emit(i18n.tr("run.phase.busy"))
             return False
 
         self.task = task
@@ -147,9 +164,9 @@ class Runner(QObject):
         self.finished.emit(task, ok, code, self.request_id)
         self.progress.emit(0, 0)
         if ok:
-            self.phase.emit(f"{task}: completato")
+            self.phase.emit(i18n.tr("run.phase.done").format(task=task_label(task)))
         else:
-            self.phase.emit(f"{task}: uscita con codice {code}")
+            self.phase.emit(i18n.tr("run.phase.exit").format(task=task_label(task), code=code))
 
     def stop(self) -> None:
         if not self.running:
@@ -160,18 +177,18 @@ class Runner(QObject):
             QProcess.startDetached("cmd", ["/c", f"taskkill /F /T /PID {pid} >nul 2>&1"])
         self.proc.kill()
         self.bus.done_request(self.request_id, "INTERROTTO", self.task)
-        self.phase.emit(f"{self.task}: interrotto")
+        self.phase.emit(i18n.tr("run.phase.interrupted").format(task=task_label(self.task)))
 
     # ------------------------------------------------------------- comandi
     def run_index(self) -> None:
         if not self.paths.omnimcp_exe.exists():
-            self.phase.emit("Eseguibile OmniMCP non trovato (crea l'ambiente locale)")
+            self.phase.emit(i18n.tr("run.exe.missing"))
             return
         self._start("Indicizzazione", str(self.paths.omnimcp_exe), ["index", "--config-path", "mcp-servers.json"])
 
     def run_serve(self) -> None:
         if not self.paths.omnimcp_exe.exists():
-            self.phase.emit("Eseguibile OmniMCP non trovato (crea l'ambiente locale)")
+            self.phase.emit(i18n.tr("run.exe.missing"))
             return
         self._start(
             "Server",
@@ -194,7 +211,7 @@ class Runner(QObject):
 
         uv_exe = find_uv()
         if uv_exe is None:
-            self.phase.emit("uv non trovato: installa uv per creare l'ambiente locale")
+            self.phase.emit(i18n.tr("run.uv.missing"))
             return
         self._start("Ambiente locale", str(uv_exe), ["sync", "--project", self.paths.omnimcp_dir])
 
@@ -210,18 +227,18 @@ class Runner(QObject):
 
     def run_local_install(self, tier: str, device: str, engine: str) -> None:
         """Scarica il binario di inferenza e i modelli del profilo scelto."""
-        from .local_models import ENGINES, TIERS
+        from .local_models import engine_name, tier_name
 
-        label = f"{TIERS[tier]['name']} · {ENGINES[engine]['name']}"
-        self._start(f"Modelli locali: {label}", sys.executable,
+        label = f"{tier_name(tier)} · {engine_name(engine)}"
+        self._start(i18n.tr("run.local.models").format(label=label), sys.executable,
                     self._local_argv("--local-install", tier, device, engine))
 
     def run_local_serve(self, tier: str, device: str, engine: str) -> None:
         """Avvia i server locali (embedding + chat) come processo sorvegliato."""
-        from .local_models import ENGINES, TIERS
+        from .local_models import engine_name, tier_name
 
-        label = f"{TIERS[tier]['name']} · {ENGINES[engine]['name']}"
-        self._start(f"Server locale: {label}", sys.executable,
+        label = f"{tier_name(tier)} · {engine_name(engine)}"
+        self._start(i18n.tr("run.local.server").format(label=label), sys.executable,
                     self._local_argv("--local-serve", tier, device, engine))
 
     def run_local_apply_env(self, tier: str, device: str, engine: str) -> None:
@@ -230,14 +247,16 @@ class Runner(QObject):
 
         try:
             env_file = apply_env(self.paths, plan(tier, device, engine))
-            message = f".env aggiornato: {env_file}"
+            message = i18n.tr("run.phase.local.env").format(path=env_file)
             ok = True
         except Exception as exc:  # noqa: BLE001 - il messaggio va nel log
-            message, ok = f"Errore scrittura .env: {exc}", False
-        rid = self.bus.new_request("Configurazione locale")
+            message = i18n.tr("run.phase.local.error").format(error=exc)
+            ok = False
+        task = "Configurazione locale"
+        rid = self.bus.new_request(task)
         self.line.emit(("" if ok else "[Studio] ") + message)
-        self.bus.done_request(rid, "OK" if ok else "ERRORE", "Configurazione locale")
-        self.finished.emit("Configurazione locale", ok, 0 if ok else 1, rid)
+        self.bus.done_request(rid, "OK" if ok else "ERRORE", task)
+        self.finished.emit(task, ok, 0 if ok else 1, rid)
         if ok:
             self.data_changed.emit()
 

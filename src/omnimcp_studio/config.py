@@ -8,6 +8,8 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from . import i18n
+
 APP_NAME = "OmniMCP-Studio"
 
 
@@ -202,5 +204,5 @@ def validate_env_text(text: str) -> list[str]:
         if not line or line.startswith("#"):
             continue
         if "=" not in line:
-            errors.append(f"riga {number}: manca '=' → {line[:60]}")
+            errors.append(i18n.tr("cfg.error.line").format(line=number, value=line[:60]))
     return errors

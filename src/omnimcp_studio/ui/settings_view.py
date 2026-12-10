@@ -335,10 +335,11 @@ class SettingsView(QWidget):
 
         engine_current = self.local_engine.currentData() or self.paths.local_engine
         self.local_engine.clear()
-        for code, info in local_models.ENGINES.items():
-            self.local_engine.addItem(info["name"], code)
+        for code in local_models.ENGINES:
+            self.local_engine.addItem(local_models.engine_name(code), code)
             self.local_engine.setItemData(
-                self.local_engine.count() - 1, info["note"], Qt.ItemDataRole.ToolTipRole
+                self.local_engine.count() - 1, local_models.engine_note(code),
+                Qt.ItemDataRole.ToolTipRole,
             )
         index = self.local_engine.findData(engine_current)
         self.local_engine.setCurrentIndex(max(index, 0))
@@ -353,11 +354,12 @@ class SettingsView(QWidget):
         tier_current = self.local_tier.currentData() or self.paths.local_tier
         self.local_tier.clear()
         for tier, info in local_models.TIERS.items():
-            label = (f"{tier}. {i18n.tr(f'set.local.tier.{tier}')} "
+            label = (f"{tier}. {local_models.tier_name(tier)} "
                      f"— RAM {info['ram']}, VRAM {info['vram']}")
             self.local_tier.addItem(label, tier)
             self.local_tier.setItemData(
-                self.local_tier.count() - 1, info["note"], Qt.ItemDataRole.ToolTipRole
+                self.local_tier.count() - 1, local_models.tier_note(tier),
+                Qt.ItemDataRole.ToolTipRole,
             )
         index = self.local_tier.findData(tier_current)
         self.local_tier.setCurrentIndex(max(index, 0))

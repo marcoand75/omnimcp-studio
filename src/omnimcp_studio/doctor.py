@@ -6,35 +6,44 @@ import json
 import shutil
 from pathlib import Path
 
+from . import i18n
 from .config import AppPaths
 
 
 def run_doctor(paths: AppPaths) -> list[str]:
-    report: list[str] = ["=== Diagnostica OmniMCP-Studio ==="]
+    report: list[str] = [f"=== {i18n.tr('doctor.title')} ==="]
+    tr = i18n.tr
 
     def check(label: str, ok: bool, detail: str = "") -> None:
         report.append(f"[{'OK' if ok else '!!'}] {label}" + (f" — {detail}" if detail else ""))
 
     omnimcp_dir = Path(paths.omnimcp_dir)
-    check("Cartella OmniMCP", omnimcp_dir.is_dir(), str(omnimcp_dir))
-    check("Eseguibile OmniMCP", paths.omnimcp_exe.exists(), str(paths.omnimcp_exe))
+    check(tr("doctor.folder"), omnimcp_dir.is_dir(), str(omnimcp_dir))
+    check(tr("doctor.exe"), paths.omnimcp_exe.exists(), str(paths.omnimcp_exe))
 
     bin_dir = Path.home() / ".local" / "bin"
     uv_exe = bin_dir / "uv.exe"
-    check("uv", uv_exe.exists() or shutil.which("uv") is not None, str(uv_exe))
+    check(tr("doctor.uv"), uv_exe.exists() or shutil.which("uv") is not None, str(uv_exe))
 
     env_values = paths.read_env_file(paths.env_file)
     key = env_values.get("OPENAI_API_KEY", "")
     check(
-        "OPENAI_API_KEY",
+        tr("doctor.apikey"),
         bool(key) and not key.startswith("sk-proj-..."),
-        f"{len(key)} caratteri",
+        tr("doctor.apikey.chars").format(count=len(key)),
     )
-    check("Endpoint OpenAI", bool(env_values.get("OPENAI_BASE_URL")), env_values.get("OPENAI_BASE_URL", "OpenAI ufficiale"))
-    check("Modello descrittore", bool(env_values.get("DESCRIPTOR_MODEL_NAME")), env_values.get("DESCRIPTOR_MODEL_NAME", ""))
-    check("Modello embedding", bool(env_values.get("EMBEDDING_MODEL_NAME")), env_values.get("EMBEDDING_MODEL_NAME", ""))
-    check("Modalità Qdrant", True, paths.qdrant_mode())
-    check("TOOL_OFFLOADED_DATA_PATH", bool(env_values.get("TOOL_OFFLOADED_DATA_PATH")), str(paths.offloaded_path()))
+    check(
+        tr("doctor.endpoint"),
+        bool(env_values.get("OPENAI_BASE_URL")),
+        env_values.get("OPENAI_BASE_URL", tr("doctor.endpoint.default")),
+    )
+    check(tr("doctor.descriptor"), bool(env_values.get("DESCRIPTOR_MODEL_NAME")),
+          env_values.get("DESCRIPTOR_MODEL_NAME", ""))
+    check(tr("doctor.embedding"), bool(env_values.get("EMBEDDING_MODEL_NAME")),
+          env_values.get("EMBEDDING_MODEL_NAME", ""))
+    check(tr("doctor.qdrant"), True, paths.qdrant_mode())
+    check(tr("doctor.offload"), bool(env_values.get("TOOL_OFFLOADED_DATA_PATH")),
+          str(paths.offloaded_path()))
 
     mcp_env = paths.read_env_file(paths.mcp_env_file)
     missing = []
@@ -43,29 +52,34 @@ def run_doctor(paths: AppPaths) -> list[str]:
             name = token.split("}", 1)[0]
             if name and name not in mcp_env:
                 missing.append(name)
-    check("Chiavi {env:VAR} referenziate", not missing, "ok" if not missing else "mancanti: " + ", ".join(sorted(set(missing))))
+    check(
+        tr("doctor.envkeys"),
+        not missing,
+        tr("doctor.envkeys.ok") if not missing
+        else tr("doctor.envkeys.missing").format(keys=", ".join(sorted(set(missing)))),
+    )
 
     try:
         json.loads(paths.mcp_config.read_text(encoding="utf-8"))
-        check("mcp-servers.json valido", True, str(paths.mcp_config))
+        check(tr("doctor.json"), True, str(paths.mcp_config))
     except Exception as exc:
-        check("mcp-servers.json valido", False, str(exc))
+        check(tr("doctor.json"), False, str(exc))
 
     try:
         import qdrant_client  # noqa: F401
 
-        check("qdrant-client", True)
+        check(tr("doctor.qdrant_client"), True)
     except Exception as exc:
-        check("qdrant-client", False, str(exc))
+        check(tr("doctor.qdrant_client"), False, str(exc))
 
     try:
         import PySide6  # noqa: F401
 
-        check("PySide6 (interfaccia)", True)
+        check(tr("doctor.pyside"), True)
     except Exception as exc:
-        check("PySide6 (interfaccia)", False, str(exc))
+        check(tr("doctor.pyside"), False, str(exc))
 
-    report.append("=== Fine diagnostica ===")
+    report.append(f"=== {tr('doctor.end')} ===")
     return report
 
 

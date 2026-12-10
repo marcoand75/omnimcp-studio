@@ -190,6 +190,35 @@ STRINGS: dict[str, dict[str, str]] = {
         "set.local.tier.1": "Leggero (CPU)",
         "set.local.tier.2": "Medio (CPU/GPU)",
         "set.local.tier.3": "Pesante (GPU)",
+        "set.local.engine.llamacpp": "llama.cpp (precompilato)",
+        "set.local.engine.ollama": "Ollama",
+        "set.local.engine.vllm": "vLLM",
+        "local.tier.1.note": (
+            "Embedding 350M multilingua (11 lingue, italiano incluso) + descrittore "
+            "LFM3-1.7B 4-bit. Tutto in RAM, nessuna VRAM: va bene su qualsiasi PC. "
+            "Qualita' descrittive buone (IFStruct 93.7)."
+        ),
+        "local.tier.2.note": (
+            "Stessi modelli con quantizzazione 6-bit: descrizioni piu' precise, "
+            "~1,4 GB in piu'. Con GPU lo scarico via --n-gpu-layers libera RAM."
+        ),
+        "local.tier.3.note": (
+            "Descrittore Qwen2.5-7B-Instruct 4-bit: massima qualita', ma GPU "
+            "fortemente consigliata (su CPU e' molto lento)."
+        ),
+        "local.engine.llamacpp.note": (
+            "Scarica il binario ufficiale per Windows e i file GGUF, avvia due server "
+            "OpenAI-compatibili (embedding 8081, chat 8082). Nessuna installazione di "
+            "sistema, funziona anche solo CPU."
+        ),
+        "local.engine.ollama.note": (
+            "Installa Ollama (winget) e scarica i modelli dal suo catalogo. Piu' semplice "
+            "da aggiornare, ma l'installazione e' di sistema e usa la GPU se disponibile."
+        ),
+        "local.engine.vllm.note": (
+            "Massima velocita' con GPU NVIDIA (batch). Richiede pip install vllm + CUDA: "
+            "sconsigliato su CPU."
+        ),
         "set.local.status": "Stato",
         "set.local.ready": "Installato e avviato",
         "set.local.missing": "Non installato",
@@ -645,6 +674,36 @@ STRINGS: dict[str, dict[str, str]] = {
         "set.local.tier.1": "Light (CPU)",
         "set.local.tier.2": "Medium (CPU/GPU)",
         "set.local.tier.3": "Heavy (GPU)",
+        "set.local.engine.llamacpp": "llama.cpp (prebuilt)",
+        "set.local.engine.ollama": "Ollama",
+        "set.local.engine.vllm": "vLLM",
+        "local.tier.1.note": (
+            "350M multilingual embedding (11 languages, Italian included) + LFM3-1.7B "
+            "4-bit descriptor. All in RAM, no VRAM: it fits any PC. Good description "
+            "quality (IFStruct 93.7)."
+        ),
+        "local.tier.2.note": (
+            "Same models with 6-bit quantization: more precise descriptions, ~1.4 GB "
+            "more. On GPU the download via --n-gpu-layers frees RAM."
+        ),
+        "local.tier.3.note": (
+            "Qwen2.5-7B-Instruct 4-bit descriptor: top quality, but a GPU is strongly "
+            "recommended (on CPU it is very slow)."
+        ),
+        "local.engine.llamacpp.note": (
+            "Downloads the official Windows binary and the GGUF files, starts two "
+            "OpenAI-compatible servers (embedding 8081, chat 8082). No system install, "
+            "it also works on CPU only."
+        ),
+        "local.engine.ollama.note": (
+            "Installs Ollama (winget) and downloads the models from its catalogue. "
+            "Easier to update, but it is a system install and it uses the GPU when "
+            "available."
+        ),
+        "local.engine.vllm.note": (
+            "Maximum speed with an NVIDIA GPU (batching). Requires pip install vllm + "
+            "CUDA: not recommended on CPU."
+        ),
         "set.local.status": "Status",
         "set.local.ready": "Installed and started",
         "set.local.missing": "Not installed",

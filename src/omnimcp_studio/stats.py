@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import AppPaths
+from .i18n import tr
 
 
 def config_counts(paths: AppPaths) -> dict[str, int]:
@@ -73,9 +74,9 @@ def index_stats(paths: AppPaths) -> dict[str, Any]:
     qdrant_url = values.get("QDRANT_URL")
     qdrant_path = paths.qdrant_path()
     if not qdrant_url and qdrant_path is None:
-        return {"error": "Qdrant non in modalità file locale (nessuna statistica disponibile)."}
+        return {"error": tr("stats.error.local")}
     if qdrant_path is not None and not qdrant_path.exists():
-        return {"error": f"Indice non presente: {qdrant_path}"}
+        return {"error": tr("stats.error.index").format(path=qdrant_path)}
     try:
         from qdrant_client import models
 
@@ -135,13 +136,13 @@ def index_stats(paths: AppPaths) -> dict[str, Any]:
 def reset_index(paths: AppPaths) -> tuple[bool, str]:
     qdrant_path = paths.qdrant_path()
     if qdrant_path is None:
-        return False, "Qdrant non in modalità file locale: reset non applicabile."
+        return False, tr("stats.reset.unavailable")
     if not qdrant_path.exists():
-        return True, "Nessun indice da eliminare."
+        return True, tr("stats.reset.none")
     import shutil
 
     try:
         shutil.rmtree(qdrant_path, ignore_errors=True)
-        return True, f"Indice eliminato: {qdrant_path}"
+        return True, tr("stats.reset.done").format(path=qdrant_path)
     except Exception as exc:
-        return False, f"Errore eliminazione indice: {exc}"
+        return False, tr("stats.reset.error").format(error=exc)

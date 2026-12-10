@@ -104,6 +104,8 @@ def report(paths: AppPaths) -> tuple[int, list[str]]:
     missing = sum(1 for check in checks if not check.ok)
     critical = len(blocking_failures(checks))
     stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    mark = i18n.tr("prereq.critical.mark") if i18n.translator.language == "it" \
+        else i18n.tr("prereq.critical.mark.en")
     lines = [
         f"=== {i18n.tr('prereq.title')} ({stamp}) ===",
         f"{i18n.tr('app.name')} {__version__}",
@@ -112,7 +114,7 @@ def report(paths: AppPaths) -> tuple[int, list[str]]:
     for check in checks:
         status = i18n.tr("prereq.status.ok") if check.ok else i18n.tr("prereq.status.missing")
         detail = f" — {check.detail}" if check.detail else ""
-        flag = "" if check.ok else (" [critico]" if check.critical else "")
+        flag = "" if check.ok else (f" {mark}" if check.critical else "")
         lines.append(f"[{status}] {check.label}{detail}{flag}")
     lines.append(i18n.tr("prereq.summary").format(missing=missing, critical=critical))
     return critical, lines

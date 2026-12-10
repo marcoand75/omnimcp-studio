@@ -60,6 +60,7 @@ CHAT_PORT = 8082
 TIERS = {
     "1": {
         "name": "Leggero (CPU)",
+        "name_key": "set.local.tier.1",
         "ram": "~2 GB",
         "vram": "nessuna",
         "device": "cpu",
@@ -67,6 +68,7 @@ TIERS = {
     },
     "2": {
         "name": "Medio (CPU o GPU)",
+        "name_key": "set.local.tier.2",
         "ram": "~3 GB",
         "vram": "2 GB (GPU)",
         "device": "cpu",
@@ -74,6 +76,7 @@ TIERS = {
     },
     "3": {
         "name": "Pesante (GPU)",
+        "name_key": "set.local.tier.3",
         "ram": "~6-8 GB",
         "vram": "8 GB (GPU)",
         "device": "gpu",
@@ -84,20 +87,61 @@ TIERS = {
 ENGINES = {
     "llamacpp": {
         "name": "llama.cpp (precompilato)",
+        "name_key": "set.local.engine.llamacpp",
         "note": "Scarica il binario ufficiale per Windows e i file GGUF, avvia due server OpenAI-compatibili (embedding 8081, chat 8082). Nessuna installazione di sistema, funziona anche solo CPU.",
     },
     "ollama": {
         "name": "Ollama",
+        "name_key": "set.local.engine.ollama",
         "note": "Installa Ollama (winget) e scarica i modelli dal suo catalogo. Più semplice da aggiornare, ma l'installazione è di sistema e usa la GPU se disponibile.",
     },
     "vllm": {
         "name": "vLLM",
+        "name_key": "set.local.engine.vllm",
         "note": "Massima velocità con GPU NVIDIA (batch). Richiede pip install vllm + CUDA: sconsigliato su CPU.",
     },
 }
 
 LLAMA_CPP_API = "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"
 HF_RESOLVE = "https://huggingface.co/{repo}/resolve/main/{file}"
+
+
+# ------------------------------------------------------------ localizzazione
+def tier_name(tier: str) -> str:
+    """Nome localizzato del profilo di consumo."""
+    from .i18n import tr
+
+    info = TIERS.get(tier, TIERS["1"])
+    key = info.get("name_key")
+    return tr(key) if key else info["name"]
+
+
+def engine_name(engine: str) -> str:
+    """Nome localizzato del motore di inferenza."""
+    from .i18n import tr
+
+    info = ENGINES.get(engine, ENGINES["llamacpp"])
+    key = info.get("name_key")
+    return tr(key) if key else info["name"]
+
+
+def tier_note(tier: str) -> str:
+    """Nota localizzata del profilo di consumo."""
+    from .i18n import tr
+
+    key = f"local.tier.{tier}.note"
+    text = tr(key)
+    return TIERS.get(tier, TIERS["1"])["note"] if text == key else text
+
+
+def engine_note(engine: str) -> str:
+    """Nota localizzata del motore di inferenza."""
+    from .i18n import tr
+
+    key = f"local.engine.{engine}.note"
+    text = tr(key)
+    info = ENGINES.get(engine, ENGINES["llamacpp"])
+    return info["note"] if text == key else text
 
 
 # ------------------------------------------------------------------ percorsi
