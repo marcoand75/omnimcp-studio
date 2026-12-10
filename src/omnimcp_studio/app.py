@@ -14,11 +14,14 @@ from PySide6.QtWidgets import (
     QDialog,
     QLabel,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QProgressBar,
     QStatusBar,
     QSystemTrayIcon,
     QTabWidget,
+    QVBoxLayout,
+    QWidget,
 )
 
 from . import __version__, i18n, theme
@@ -34,6 +37,13 @@ from .ui.logs_view import LogsView
 from .ui.operations_view import OperationsView
 from .ui.servers_view import ServersView
 from .ui.settings_view import SettingsView
+from .ui.shell import ToastHost, TopBar
+
+#: Chiavi i18n delle voci di navigazione della top bar (max 5-6).
+NAV_KEYS = [
+    "shell.nav.dashboard", "shell.nav.servers", "shell.nav.config",
+    "shell.nav.operations", "shell.nav.logs", "shell.nav.settings",
+]
 
 
 class MainWindow(QMainWindow):
@@ -43,6 +53,7 @@ class MainWindow(QMainWindow):
         self.bus = LogBus()
         self.runner = Runner(paths, self.bus)
         self.tray = None
+        self._pending_ids: set[int] = set()
 
         self.setWindowTitle("OmniMCP-Studio")
         self.resize(1240, 820)
@@ -51,6 +62,8 @@ class MainWindow(QMainWindow):
 
         tabs = QTabWidget()
         tabs.setDocumentMode(True)
+        # la navigazione è affidata alla top bar: la tab bar nativa resta nascosta
+        tabs.tabBar().setVisible(False)
         self.tabs = tabs
 
         self.dashboard = DashboardView(paths, self.runner, self.bus)
@@ -75,7 +88,28 @@ class MainWindow(QMainWindow):
         ]
         self._views = [self.dashboard, self.servers, self.config_editor,
                        self.operations, self.logs, self.settings]
-        self.setCentralWidget(tabs)
+
+        # --- shell: top bar 48px + contenuto + notifiche in overlay ---
+        self.topbar = TopBar(NAV_KEYS, __version__)
+        self.topbar.nav_selected.connect(tabs.setCurrentIndex)
+        self.topbar.theme_toggled.connect(self._toggle_theme)
+        self.topbar.language_toggled.connect(self._toggle_language)
+        self.topbar.menu_requested.connect(self._popup_menu)
+        tabs.currentChanged.connect(self.topbar.set_active)
+
+        shell = QWidget()
+        shell_layout = QVBoxLayout(shell)
+        shell_layout.setContentsMargins(0, 0, 0, 0)
+        shell_layout.setSpacing(0)
+        shell_layout.addWidget(self.topbar)
+        shell_layout.addWidget(tabs, 1)
+        self.setCentralWidget(shell)
+
+        self.toast_host = ToastHost(shell)
+        self.topbar.set_active(tabs.currentIndex())
+        self.topbar.set_theme(self.paths.theme)
+        self.topbar.set_language(self.paths.language)
+        self._refresh_telemetry()
 
         self._build_statusbar()
         self._build_menu()
@@ -84,6 +118,8 @@ class MainWindow(QMainWindow):
         self.dashboard.quick_action.connect(self._quick_action)
         # LogsView si iscrive da solo al bus: nessuna connessione duplicata qui
         # (evitava di stampare ogni riga due volte).
+        self.bus.request_added.connect(self._on_request_added)
+        self.bus.request_updated.connect(self._on_request_updated)
         self.runner.phase.connect(self._set_phase)
         self.runner.started.connect(self._on_runner_started)
         self.runner.ready.connect(self._on_runner_ready)
@@ -93,7 +129,7 @@ class MainWindow(QMainWindow):
         self.operations.settings_changed.connect(self._on_settings_changed)
         self.settings.changed.connect(self._on_settings_changed)
         self.settings.language_changed.connect(self._on_language_changed)
-        self.settings.theme_changed.connect(lambda: theme.apply(QApplication.instance(), self.paths.theme))
+        self.settings.theme_changed.connect(self._apply_theme)
         self.settings.local_install.connect(self._on_local_install)
         self.settings.local_apply.connect(self._on_local_apply)
         self.settings.local_serve.connect(self._on_local_serve)
@@ -109,27 +145,38 @@ class MainWindow(QMainWindow):
         self.state_label.setText(i18n.tr("dash.state.stopped"))
         self.progress.setVisible(False)
         self.dashboard.set_state(running=False, working=False)
+        self._set_queue(0)
+        self._set_job_state("idle")
         self._set_phase(f"{i18n.tr('app.name')} {__version__}")
 
     # ------------------------------------------------------------- chrome
     def _build_statusbar(self) -> None:
+        """Footer 28px: build, stato servizio, coda e stato del job."""
         bar = QStatusBar()
-        bar.setFixedHeight(28)
+        bar.setFixedHeight(theme.metric("footer_h"))
         self.setStatusBar(bar)
 
         self.build_label = QLabel(build_stamp())
-        self.build_label.setObjectName("muted")
-        self.build_label.setFont(theme.mono_font(9))
+        self.build_label.setObjectName("monoMuted")
         bar.addWidget(self.build_label)
 
         self.state_label = QLabel(i18n.tr("dash.state.stopped"))
+        self.state_label.setObjectName("mono")
+        bar.addWidget(self.state_label)
+
+        self.queue_label = QLabel()
+        self.queue_label.setObjectName("monoMuted")
+        bar.addWidget(self.queue_label)
+
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
         self.progress.setMaximumWidth(200)
         self.progress.setVisible(False)
         self.phase_label = QLabel("")
         self.phase_label.setFont(theme.mono_font(9))
-        bar.addWidget(self.state_label)
+        self.job_label = QLabel("")
+        self.job_label.setObjectName("monoMuted")
+        bar.addPermanentWidget(self.job_label)
         bar.addPermanentWidget(self.progress)
         bar.addPermanentWidget(self.phase_label)
 
@@ -179,6 +226,9 @@ class MainWindow(QMainWindow):
             "language": (language_menu, "menu.language"),
             "help": (menu_help, "menu.help"),
         }
+        # la barra dei menu nativa occuperebbe una riga extra: il design system
+        # prevede una sola top bar 48px, che apre il menu su richiesta.
+        self.menuBar().setVisible(False)
 
     def _build_tray(self) -> None:
         if not QSystemTrayIcon.isSystemTrayAvailable():
@@ -233,12 +283,21 @@ class MainWindow(QMainWindow):
             return
         self.runner.run_serve()
 
+    def _popup_menu(self) -> None:
+        """Apre il menu dell'applicazione sotto il pulsante della top bar."""
+        button = self.topbar.menu_button
+        menu = QMenu(self)
+        for action in self.menuBar().actions():
+            menu.addAction(action)
+        self._menu_popup = menu
+        menu.popup(button.mapToGlobal(button.rect().bottomLeft()))
     def _select_theme(self, name: str) -> None:
         self.paths.theme = name
         self.paths.save_state()
         theme.apply(QApplication.instance(), name)
         for key, action in self._theme_actions.items():
             action.setChecked(key == name)
+        self.topbar.set_theme(name)
 
     def _select_language(self, code: str) -> None:
         self.paths.language = code
@@ -246,14 +305,52 @@ class MainWindow(QMainWindow):
         i18n.translator.set_language(code)
         for key, action in self._language_actions.items():
             action.setChecked(key == code)
+        self.topbar.set_language(code)
+
+    def _toggle_theme(self) -> None:
+        """Toggle rapido tema chiaro/scuro dalla top bar."""
+        self._select_theme("dark" if theme.current_theme() == "light" else "light")
+
+    def _toggle_language(self) -> None:
+        """Toggle rapido lingua IT/EN dalla top bar."""
+        self._select_language("en" if i18n.translator.language == "it" else "it")
 
     def _on_language_changed(self, code: str) -> None:
         for key, action in self._language_actions.items():
             action.setChecked(key == code)
+        self.topbar.set_language(code)
 
     def refresh_all(self) -> None:
         self.dashboard.refresh_data()
         self.servers.reload()
+        self._refresh_telemetry()
+
+    def _refresh_telemetry(self) -> None:
+        """Telemetria compatta nella top bar (endpoint attivo)."""
+        if self.paths.transport == "http":
+            target = f"{self.paths.host}:{self.paths.port}"
+        else:
+            target = "stdio"
+        self.topbar.set_telemetry(target)
+
+    def _apply_theme(self) -> None:
+        """Applica il tema scelto nelle impostazioni e allinea i toggle."""
+        theme.apply(QApplication.instance(), self.paths.theme)
+        for key, action in self._theme_actions.items():
+            action.setChecked(key == self.paths.theme)
+        self.topbar.set_theme(self.paths.theme)
+
+    def _set_job_state(self, state: str) -> None:
+        """Aggiorna lo stato sintetico del job nel footer."""
+        self.job_label.setText(f"{i18n.tr('shell.footer.job')}: {i18n.tr(f'shell.footer.{state}')}")
+
+    def _set_queue(self, count: int) -> None:
+        """Aggiorna il contatore della coda nel footer."""
+        self.queue_label.setText(f"{i18n.tr('shell.footer.queue')}: {count}")
+
+    def _notify(self, text: str, kind: str = "info") -> None:
+        """Mostra una notifica (toast) in basso a destra."""
+        self.toast_host.notify(text, kind)
 
     def _apply_refresh_interval(self) -> None:
         self._refresh_timer.stop()
@@ -272,6 +369,7 @@ class MainWindow(QMainWindow):
         self.progress.setVisible(True)
         self.state_label.setText(i18n.tr("dash.state.working"))
         self.dashboard.set_state(running=False, working=True)
+        self._set_job_state("busy")
 
     def _on_runner_ready(self, message: str) -> None:
         """Il processo è avviato e operativo: non è più una 'operazione in corso'."""
@@ -279,6 +377,7 @@ class MainWindow(QMainWindow):
         self.state_label.setText(i18n.tr("dash.state.running"))
         self.dashboard.set_state(running=True, working=False)
         self.operations.set_progress_finished()
+        self._set_job_state("ready")
 
     def _on_runner_finished(self, task: str, ok: bool, code: int, rid: int) -> None:
         self.progress.setVisible(False)
@@ -286,14 +385,29 @@ class MainWindow(QMainWindow):
         if self.runner.running:
             self.state_label.setText(i18n.tr("dash.state.working"))
             self.dashboard.set_state(running=False, working=True)
+            self._set_job_state("busy")
         else:
             self.state_label.setText(i18n.tr("dash.state.stopped"))
             self.dashboard.set_state(running=False, working=False)
+            self._set_job_state("idle")
         if not ok:
-            self._set_phase(i18n.tr("run.fail").format(code=code))
+            message = i18n.tr("run.fail").format(code=code)
+            self._set_phase(message)
+            self._notify(message, "danger")
+        else:
+            self._set_job_state("ready" if self.runner.running else "idle")
 
     def _on_config_changed(self) -> None:
         self.refresh_all()
+
+    def _on_request_added(self, rid: int) -> None:
+        """Contatore coda del footer: operazioni in attesa di completamento."""
+        self._pending_ids.add(rid)
+        self._set_queue(len(self._pending_ids))
+
+    def _on_request_updated(self, rid: int, state: str, detail: str) -> None:
+        self._pending_ids.discard(rid)
+        self._set_queue(len(self._pending_ids))
 
     def _on_settings_changed(self) -> None:
         self._apply_refresh_interval()
@@ -323,8 +437,13 @@ class MainWindow(QMainWindow):
             menu.setTitle(i18n.tr(key))
         for view in self._views:
             view.retranslate()
+        self.topbar.retranslate()
+        self.topbar.set_theme(self.paths.theme)
+        self.topbar.set_language(i18n.translator.language)
         self.state_label.setText(i18n.tr("dash.state.stopped") if not self.runner.running
                                  else i18n.tr("dash.state.working"))
+        self._set_queue(len(self._pending_ids))
+        self._set_job_state("busy" if self.runner.running else "idle")
         if self.tray is not None and self._tray_menu is not None:
             self._tray_menu.clear()
             self._tray_menu.addAction(i18n.tr("tray.show"), self.show_normal)

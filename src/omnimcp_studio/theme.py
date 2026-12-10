@@ -276,6 +276,25 @@ QFrame#gutter {
     background: $editor_gutter_bg;
     border-right: 1px solid $border_subtle;
 }
+QFrame#toast {
+    background: $glass;
+    border: 1px solid $border;
+    border-left: 3px solid $info;
+    border-radius: $radius_md;
+}
+QFrame#toast[toastKind="success"] { border-left-color: $success; }
+QFrame#toast[toastKind="warn"] { border-left-color: $warn; }
+QFrame#toast[toastKind="danger"] { border-left-color: $danger; }
+QLabel#toastText { color: $text; }
+QPushButton#toastClose {
+    background: transparent;
+    border: none;
+    color: $muted;
+    height: 22px;
+    padding: 0;
+    font-weight: 700;
+}
+QPushButton#toastClose:hover { color: $text; }
 
 QLabel { background: transparent; }
 QLabel#muted { color: $muted; font-size: 11px; }

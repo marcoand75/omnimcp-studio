@@ -232,6 +232,7 @@ STRINGS: dict[str, dict[str, str]] = {
         # ---- shell: top bar, navigazione, telemetria, footer ----
         "shell.brand": "OmniMCP-Studio",
         "shell.version": "v{version}",
+        "shell.menu": "Menu dell'applicazione",
         "shell.nav": "Navigazione principale",
         "shell.nav.dashboard": "Dashboard",
         "shell.nav.servers": "Server",
@@ -717,6 +718,7 @@ STRINGS: dict[str, dict[str, str]] = {
         # ---- shell: top bar, navigation, telemetry, footer ----
         "shell.brand": "OmniMCP-Studio",
         "shell.version": "v{version}",
+        "shell.menu": "Application menu",
         "shell.nav": "Main navigation",
         "shell.nav.dashboard": "Dashboard",
         "shell.nav.servers": "Servers",
