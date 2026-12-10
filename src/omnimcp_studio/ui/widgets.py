@@ -9,14 +9,16 @@ from __future__ import annotations
 
 from typing import Iterable
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QButtonGroup,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QPlainTextEdit,
     QPushButton,
     QSizePolicy,
     QStyle,
@@ -224,6 +226,171 @@ class SegmentedGroup(QWidget):
             if text:
                 button.setText(text)
                 button.setAccessibleName(text)
+
+
+# --------------------------------------------------------------- editor
+class CodeEditor(QWidget):
+    """Editor di codice: toolbar 40px, gutter con numeri di riga, contatori.
+
+    Il testo vive in `editor` (QPlainTextEdit): l'editor e' il componente
+    riusabile, la toolbar e il footer sono ornamenti del design system.
+    """
+
+    def __init__(self, title: str = "", parent=None) -> None:
+        super().__init__(parent)
+        self.setObjectName("editor")
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+
+        # --- toolbar 40px: nome file a sinistra, azioni a destra ---
+        self.toolbar = QFrame()
+        self.toolbar.setObjectName("editorToolbar")
+        self.toolbar.setFixedHeight(40)
+        bar = QHBoxLayout(self.toolbar)
+        bar.setContentsMargins(12, 0, 8, 0)
+        bar.setSpacing(6)
+        self.title_label = QLabel(title)
+        self.title_label.setObjectName("muted")
+        bar.addWidget(self.title_label)
+        bar.addStretch(1)
+
+        self.copy_button = QPushButton(i18n.tr("editor.copy"))
+        self.copy_button.setObjectName("editorAction")
+        self.copy_button.clicked.connect(self._on_copy)
+        self.validate_button = QPushButton(i18n.tr("editor.validate"))
+        self.validate_button.setObjectName("editorAction")
+        self.validate_button.clicked.connect(self._on_validate)
+        self.format_button = QPushButton(i18n.tr("editor.format"))
+        self.format_button.setObjectName("editorAction")
+        self.format_button.clicked.connect(self._on_format)
+        for button in (self.copy_button, self.validate_button, self.format_button):
+            bar.addWidget(button)
+        root.addWidget(self.toolbar)
+
+        # --- gutter + area di testo ---
+        body = QWidget()
+        body_layout = QHBoxLayout(body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.setSpacing(0)
+
+        self.editor = QPlainTextEdit()
+        self.editor.setFrameShape(QFrame.Shape.NoFrame)
+        self.editor.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.gutter = _LineNumberGutter(self.editor)
+        body_layout.addWidget(self.gutter)
+        body_layout.addWidget(self.editor, 1)
+        root.addWidget(body, 1)
+
+        # --- footer: badge di validazione + contatori ---
+        self.footer = QFrame()
+        self.footer.setObjectName("editorFooter")
+        foot = QHBoxLayout(self.footer)
+        foot.setContentsMargins(12, 0, 12, 0)
+        foot.setSpacing(12)
+        self.valid_badge = StatusPill("", "neutral")
+        foot.addWidget(self.valid_badge)
+        self.counters = QLabel()
+        self.counters.setObjectName("monoMuted")
+        foot.addWidget(self.counters, 1)
+        root.addWidget(self.footer)
+
+        self.editor.textChanged.connect(self._update_counters)
+        self._update_counters()
+
+    # ------------------------------------------------------------- segnali
+    copy_requested = Signal()
+    validate_requested = Signal()
+    format_requested = Signal()
+
+    # ------------------------------------------------------------- metodi
+    def set_title(self, title: str) -> None:
+        self.title_label.setText(title)
+
+    def set_valid(self, valid: bool | None, detail: str = "") -> None:
+        """Badge di validazione: `None` = non verificato, altrimenti esito."""
+        if valid is None:
+            self.valid_badge.set_text("")
+            self.valid_badge.set_kind("neutral")
+        elif valid:
+            self.valid_badge.set_text(detail or i18n.tr("editor.valid"))
+            self.valid_badge.set_kind("success")
+        else:
+            self.valid_badge.set_text(detail or i18n.tr("editor.invalid"))
+            self.valid_badge.set_kind("danger")
+
+    def _update_counters(self) -> None:
+        text = self.editor.toPlainText()
+        lines = text.count("\n") + 1 if text else 0
+        self.counters.setText(
+            f"{i18n.tr('editor.lines').format(count=lines)} · "
+            f"{i18n.tr('editor.chars').format(count=len(text))}"
+        )
+
+    def _on_copy(self) -> None:
+        QApplication.clipboard().setText(self.editor.toPlainText())
+        self.set_valid(None)
+        self.counters.setText(self.counters.text())  # nessuna variazione visiva
+        self.copy_requested.emit()
+
+    def _on_validate(self) -> None:
+        self.validate_requested.emit()
+
+    def _on_format(self) -> None:
+        self.format_requested.emit()
+
+
+class _LineNumberGutter(QWidget):
+    """Colonna dei numeri di riga, sincronizzata con l'editor."""
+
+    def __init__(self, editor: QPlainTextEdit, parent=None) -> None:
+        super().__init__(parent)
+        self.setObjectName("gutter")
+        self._editor = editor
+        self.setFixedWidth(46)
+        editor.blockCountChanged.connect(self._update_width)
+        editor.updateRequest.connect(self._update)
+        editor.cursorPositionChanged.connect(self._update)
+        self._update_width()
+
+    def _update_width(self) -> None:
+        digits = len(str(max(self._editor.blockCount(), 1)))
+        self.setFixedWidth(18 + 10 * digits)
+        self.update()
+
+    def _update(self, *args) -> None:  # noqa: ANN002
+        self.update()
+
+    def paintEvent(self, event) -> None:  # noqa: ANN001
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), QColor(theme.token("editor_gutter_bg")))
+        painter.setFont(theme.mono_font(9))
+        painter.setPen(QColor(theme.token("muted")))
+
+        editor = self._editor
+        block = editor.firstVisibleBlock()
+        block_number = block.blockNumber()
+        top = editor.blockBoundingGeometry(block).translated(editor.contentOffset()).top()
+        bottom = top + editor.blockBoundingRect(block).height()
+        current = editor.textCursor().blockNumber()
+
+        while block.isValid() and top <= event.rect().bottom():
+            if block.isVisible() and bottom >= event.rect().top():
+                if block_number == current:
+                    painter.setPen(QColor(theme.token("accent")))
+                    painter.setFont(theme.mono_font(9, bold=True))
+                else:
+                    painter.setPen(QColor(theme.token("muted")))
+                    painter.setFont(theme.mono_font(9))
+                painter.drawText(
+                    0, int(top), self.width() - 8, self.fontMetrics().height(),
+                    Qt.AlignmentFlag.AlignRight, str(block_number + 1),
+                )
+            block = block.next()
+            top = bottom
+            bottom = top + editor.blockBoundingRect(block).height()
+            block_number += 1
 
 
 # ---------------------------------------------------------------- widget

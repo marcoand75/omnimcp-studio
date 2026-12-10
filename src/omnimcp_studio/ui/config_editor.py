@@ -1,11 +1,17 @@
-"""Vista Configurazione: editor dei file di OmniMCP."""
+"""Vista Configurazione: editor dei file di OmniMCP.
+
+Ogni file e' un editor di codice completo: toolbar 40px (nome file a sinistra,
+azioni a destra), gutter con i numeri di riga, area di testo monospace e
+footer con contatori (righe/caratteri) e badge di validazione.
+"""
 
 from __future__ import annotations
 
 import json
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import (
+    QApplication,
     QHBoxLayout,
     QLabel,
     QMessageBox,
@@ -19,6 +25,7 @@ from PySide6.QtWidgets import (
 from .. import i18n
 from .. import theme
 from ..config import AppPaths, validate_env_text
+from .widgets import CodeEditor
 
 
 class ConfigEditorView(QWidget):
@@ -30,7 +37,9 @@ class ConfigEditorView(QWidget):
         super().__init__(parent)
         self.paths = paths
         self.editors: dict[str, QPlainTextEdit] = {}
-        self.status: dict[str, QLabel] = {}
+        self.status: dict[str, str] = {}
+        self.boxes: dict[str, CodeEditor] = {}
+        self._timers: dict[str, QTimer] = {}
 
         root = QVBoxLayout(self)
         root.setContentsMargins(10, 10, 10, 10)
@@ -41,43 +50,50 @@ class ConfigEditorView(QWidget):
             page = QWidget()
             layout = QVBoxLayout(page)
             layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(8)
 
-            editor = QPlainTextEdit()
-            editor.setLineWrapMode(QPlainTextEdit.NoWrap)
-            editor.setFont(theme.mono_font(10))
-            layout.addWidget(editor, 1)
-            self.editors[filename] = editor
-
-            bar = QHBoxLayout()
-            label = QLabel(i18n.tr("cfg.status"))
-            label.setObjectName("muted")
-            status = QLabel("-")
-            status.setObjectName("muted")
-            status.setFont(theme.mono_font(9))
-            self.status[filename] = status
-            bar.addWidget(label)
-            bar.addWidget(status, 1)
-
-            reload_button = QPushButton(i18n.tr("cfg.reload"))
-            reload_button.setObjectName("flat")
-            reload_button.clicked.connect(lambda _=False, f=filename: self.load(f))
-            save_button = QPushButton(i18n.tr("cfg.save"))
-            save_button.setObjectName("primary")
-            save_button.clicked.connect(lambda _=False, f=filename: self.save(f))
-            bar.addWidget(reload_button)
-            bar.addWidget(save_button)
-
-            if filename.endswith(".json"):
-                format_button = QPushButton(i18n.tr("cfg.format"))
-                format_button.clicked.connect(lambda _=False, f=filename: self.format_json(f))
-                bar.addWidget(format_button)
-            open_button = QPushButton(i18n.tr("cfg.open"))
-            open_button.clicked.connect(lambda _=False, f=filename: self.open_external(f))
-            bar.addWidget(open_button)
-
-            layout.addLayout(bar)
+            box = CodeEditor(filename)
+            box.editor.setLineWrapMode(QPlainTextEdit.NoWrap)
+            box.editor.setFont(theme.mono_font(10))
+            box.copy_requested.connect(lambda _=False, f=filename: self.copy(f))
+            box.validate_requested.connect(lambda _=False, f=filename: self.validate(f))
+            box.format_requested.connect(lambda _=False, f=filename: self.format_json(f))
+            if not filename.endswith(".json"):
+                box.format_button.setVisible(False)
+            # validazione live: il badge segue la digitazione senza bloccarla
+            box.editor.textChanged.connect(
+                lambda _=False, f=filename: self._schedule_validation(f)
+            )
+            layout.addWidget(box, 1)
+            self.boxes[filename] = box
+            self.editors[filename] = box.editor
+            self.status[filename] = "-"
             self.tabs.addTab(page, filename)
         root.addWidget(self.tabs)
+
+        # --- barra azioni condivisa: una sola CTA primaria per la vista ---
+        bar = QHBoxLayout()
+        bar.setSpacing(8)
+        self.status_label = QLabel("-")
+        self.status_label.setObjectName("muted")
+        self.status_label.setFont(theme.mono_font(9))
+        bar.addWidget(self.status_label, 1)
+
+        self.reload_button = QPushButton(i18n.tr("cfg.reload"))
+        self.reload_button.setObjectName("flat")
+        self.reload_button.clicked.connect(self._reload_current)
+        self.format_button = QPushButton(i18n.tr("cfg.format"))
+        self.format_button.setObjectName("flat")
+        self.format_button.clicked.connect(self._format_current)
+        self.open_button = QPushButton(i18n.tr("cfg.open"))
+        self.open_button.setObjectName("flat")
+        self.open_button.clicked.connect(self._open_current)
+        self.save_button = QPushButton(i18n.tr("cfg.save"))
+        self.save_button.setObjectName("primary")
+        self.save_button.clicked.connect(self._save_current)
+        for button in (self.reload_button, self.format_button, self.open_button, self.save_button):
+            bar.addWidget(button)
+        root.addLayout(bar)
 
         note = QLabel(i18n.tr("cfg.note"))
         note.setObjectName("muted")
@@ -85,8 +101,10 @@ class ConfigEditorView(QWidget):
         root.addWidget(note)
         self.note = note
 
+        self.tabs.currentChanged.connect(self._sync_actions)
         for filename in self.FILES:
             self.load(filename)
+        self._sync_actions(0)
 
     # ------------------------------------------------------------- helpers
     def path_for(self, filename: str):
@@ -96,15 +114,44 @@ class ConfigEditorView(QWidget):
             "mcp-servers.env": self.paths.mcp_env_file,
         }[filename]
 
+    def current_file(self) -> str:
+        """Nome del file attualmente mostrato nelle tab."""
+        index = max(self.tabs.currentIndex(), 0)
+        return self.FILES[index]
+
+    def _set_status(self, filename: str, text: str) -> None:
+        self.status[filename] = text
+        if filename == self.current_file():
+            self.status_label.setText(text)
+
+    def _sync_actions(self, index: int) -> None:
+        """Allinea stato e azioni condivise al file attivo."""
+        filename = self.current_file()
+        self.status_label.setText(self.status.get(filename, "-"))
+        self.format_button.setVisible(filename.endswith(".json"))
+
+    def _reload_current(self) -> None:
+        self.load(self.current_file())
+
+    def _format_current(self) -> None:
+        self.format_json(self.current_file())
+
+    def _open_current(self) -> None:
+        self.open_external(self.current_file())
+
+    def _save_current(self) -> None:
+        self.save(self.current_file())
+
     def load(self, filename: str) -> None:
         editor = self.editors[filename]
         path = self.path_for(filename)
         try:
             editor.setPlainText(path.read_text(encoding="utf-8", errors="replace"))
-            self.status[filename].setText(f"{i18n.tr('cfg.loaded')} · {path}")
+            self._set_status(filename, f"{i18n.tr('cfg.loaded')} · {path}")
         except Exception as exc:
             editor.setPlainText("")
-            self.status[filename].setText(f"{i18n.tr('cfg.invalid_json')}: {exc}")
+            self._set_status(filename, f"{i18n.tr('cfg.invalid_json')}: {exc}")
+        self._validate_badge(filename)
 
     def _validate(self, filename: str, text: str) -> str | None:
         if filename.endswith(".json"):
@@ -116,11 +163,50 @@ class ConfigEditorView(QWidget):
         errors = validate_env_text(text)
         return "; ".join(errors) if errors else None
 
+    def _schedule_validation(self, filename: str) -> None:
+        """Ricalcola il badge di validazione dopo una breve pausa di digitazione."""
+        timer = self._timers.get(filename)
+        if timer is None:
+            timer = QTimer(self)
+            timer.setSingleShot(True)
+            timer.setInterval(350)
+            timer.timeout.connect(lambda f=filename: self._validate_badge(f))
+            self._timers[filename] = timer
+        timer.start()
+
+    def _validate_badge(self, filename: str) -> bool:
+        """Aggiorna il badge di validazione; restituisce l'esito."""
+        text = self.editors[filename].toPlainText()
+        error = self._validate(filename, text)
+        box = self.boxes[filename]
+        if filename.endswith(".json"):
+            ok, bad = i18n.tr("editor.json.valid"), i18n.tr("editor.json.invalid")
+        else:
+            ok, bad = i18n.tr("editor.valid"), i18n.tr("editor.invalid")
+        if error:
+            box.set_valid(False, bad)
+        else:
+            box.set_valid(True, ok)
+        return error is None
+
+    def copy(self, filename: str) -> None:
+        """Copia il contenuto negli appunti e lo segnala."""
+        QApplication.clipboard().setText(self.editors[filename].toPlainText())
+        self._set_status(filename, i18n.tr("editor.copied"))
+
+    def validate(self, filename: str) -> None:
+        """Verifica la sintassi e mostra il risultato nel badge."""
+        if self._validate_badge(filename):
+            self._set_status(filename, i18n.tr("editor.valid"))
+        else:
+            self._set_status(filename, i18n.tr("editor.invalid"))
+
     def save(self, filename: str) -> None:
         text = self.editors[filename].toPlainText()
         error = self._validate(filename, text)
         if error:
             QMessageBox.warning(self, i18n.tr("cfg.invalid_json"), error)
+            self._validate_badge(filename)
             return
         path = self.path_for(filename)
         if path.exists():
@@ -128,7 +214,8 @@ class ConfigEditorView(QWidget):
                 path.read_text(encoding="utf-8", errors="replace"), encoding="utf-8"
             )
         path.write_text(text, encoding="utf-8")
-        self.status[filename].setText(f"{i18n.tr('cfg.saved')} · {i18n.tr('cfg.backup')}")
+        self._set_status(filename, f"{i18n.tr('cfg.saved')} · {i18n.tr('cfg.backup')}")
+        self._validate_badge(filename)
         self.config_changed.emit()
 
     def format_json(self, filename: str) -> None:
@@ -137,9 +224,11 @@ class ConfigEditorView(QWidget):
             data = json.loads(editor.toPlainText())
         except Exception as exc:
             QMessageBox.warning(self, i18n.tr("cfg.invalid_json"), str(exc))
+            self._validate_badge(filename)
             return
         editor.setPlainText(json.dumps(data, indent=2, ensure_ascii=False))
-        self.status[filename].setText(f"{i18n.tr('cfg.status')}: JSON")
+        self._set_status(filename, f"{i18n.tr('cfg.status')}: JSON")
+        self._validate_badge(filename)
 
     def open_external(self, filename: str) -> None:
         import os
@@ -150,5 +239,16 @@ class ConfigEditorView(QWidget):
         for index, filename in enumerate(self.FILES):
             self.tabs.setTabText(index, filename)
         self.note.setText(i18n.tr("cfg.note"))
+        self.reload_button.setText(i18n.tr("cfg.reload"))
+        self.format_button.setText(i18n.tr("cfg.format"))
+        self.open_button.setText(i18n.tr("cfg.open"))
+        self.save_button.setText(i18n.tr("cfg.save"))
+        for filename, box in self.boxes.items():
+            box.set_title(filename)
+            box.copy_button.setText(i18n.tr("editor.copy"))
+            box.validate_button.setText(i18n.tr("editor.validate"))
+            box.format_button.setText(i18n.tr("editor.format"))
+            self._validate_badge(filename)
         for filename in self.FILES:
             self.load(filename)
+        self._sync_actions(self.tabs.currentIndex())

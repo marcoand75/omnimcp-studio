@@ -225,11 +225,12 @@ def chart_palette(theme_name: str | None = None, default: str = "light") -> dict
     }
 
 
-def mono_font(size: int = 10) -> QFont:
+def mono_font(size: int = 10, bold: bool = False) -> QFont:
     """Font monospace con cifre tabulari (identificatori, telemetria, contatori)."""
     font = QFont()
     font.setFamilies(FONT_MONO)
     font.setPointSize(size)
+    font.setBold(bold)
     try:  # cifre tabulari: larghezza costante dei numeri
         font.setFeature(QFont.Tag("tnum"), 1)
     except Exception:  # noqa: BLE001 - il font di sistema puo' non supportarlo
@@ -276,6 +277,31 @@ QFrame#gutter {
     background: $editor_gutter_bg;
     border-right: 1px solid $border_subtle;
 }
+QFrame#editor {
+    background: $panel;
+    border: 1px solid $border;
+    border-radius: $radius_md;
+}
+QFrame#editorToolbar {
+    background: $field;
+    border-bottom: 1px solid $border_subtle;
+}
+QFrame#editorFooter {
+    background: $field;
+    border-top: 1px solid $border_subtle;
+}
+QPushButton#editorAction {
+    background: transparent;
+    color: $muted;
+    border: 1px solid $border_subtle;
+    border-radius: $radius_sm;
+    height: 28px;
+    padding: 0 10px;
+    font-size: 11px;
+    font-weight: 600;
+}
+QPushButton#editorAction:hover { background: $surface3; color: $text; border-color: $border; }
+QPushButton#editorAction:focus { border-color: $focus; }
 QFrame#toast {
     background: $glass;
     border: 1px solid $border;
