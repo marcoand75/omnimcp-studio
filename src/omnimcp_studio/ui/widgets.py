@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import theme
+from .. import i18n, theme
 
 # --------------------------------------------------------------- tabelle
 def configure_table(table: QTableWidget, *, mono_columns: tuple[int, ...] = ()) -> None:
@@ -316,7 +316,7 @@ class Tile(QFrame):
         self.hint_label.setWordWrap(True)
         layout.addWidget(self.hint_label)
 
-        self.spark = Sparkline(self._palette[0], parent=self)
+        self.spark = Sparkline(self._palette["series"][0], parent=self)
         layout.addWidget(self.spark)
         self.setMinimumHeight(112)
 
@@ -335,42 +335,71 @@ class Tile(QFrame):
 
     def refresh_theme(self) -> None:
         """Rilegge i token del tema attivo (chiamata al cambio tema)."""
-        self.spark.set_color(self._palette[0])
+        self.spark.set_color(self._palette["series"][0])
 
 
-def make_bar_chart(series: list[tuple[str, list[float]]], theme_name: str | None = None):
-    """Grafico a barre con la palette del tema (token `--chart-series-*`)."""
-    from PySide6.QtCharts import QBarSeries, QBarSet, QChart, QChartView
+def _apply_chart_style(chart, palette: dict) -> None:
+    """Stile comune ai grafici: assi, griglia, legend (token semantici)."""
+    chart.setBackgroundBrush(QBrush(QColor(palette["background"])))
+    chart.setTitleFont(QFont(theme.FONT_SANS[0], 10))
+    chart.legend().setFont(QFont(theme.FONT_SANS[0], 9))
+
+
+def make_bar_chart(data: dict[str, int], theme_name: str | None = None):
+    """Grafico a barre: conteggi per categoria (token `--chart-series-*`)."""
+    from PySide6.QtCharts import QBarCategoryAxis, QBarSeries, QBarSet, QChart, QValueAxis
 
     palette = theme.chart_palette(theme_name)
     chart = QChart()
-    for index, (name, values) in enumerate(series):
-        bar_set = QBarSet(name)
-        bar_set.setColor(QColor(palette[index % len(palette)]))
-        bar_set.append(values)
-        chart.append(bar_set)
-    chart.setTitleFont(QFont(theme.FONT_SANS[0], 10))
-    chart.legend().setFont(QFont(theme.FONT_SANS[0], 9))
-    view = QChartView(chart)
-    view.setRenderHint(QPainter.RenderHint.Antialiasing)
-    view.setStyleSheet("background: transparent;")
-    return view
+    _apply_chart_style(chart, palette)
+    chart.legend().setVisible(False)
+
+    names = list(data.keys())
+    values = list(data.values())
+    series = QBarSeries()
+    bar_set = QBarSet(i18n.tr("dash.col.tools"))
+    bar_set.append(values or [0])
+    bar_set.setColor(QColor(palette["accent"]))
+    series.append(bar_set)
+    chart.addSeries(series)
+
+    axis_x = QBarCategoryAxis()
+    axis_x.append(names or ["-"])
+    axis_x.setLabelsColor(QColor(palette["muted"]))
+    axis_x.setLabelsFont(QFont(theme.FONT_SANS[0], 9))
+    axis_x.setGridLineColor(QColor(palette["grid"]))
+    chart.addAxis(axis_x, Qt.AlignmentFlag.AlignBottom)
+    series.attachAxis(axis_x)
+
+    axis_y = QValueAxis()
+    axis_y.setLabelsColor(QColor(palette["muted"]))
+    axis_y.setLabelsFont(QFont(theme.FONT_SANS[0], 9))
+    axis_y.setGridLineColor(QColor(palette["grid"]))
+    chart.addAxis(axis_y, Qt.AlignmentFlag.AlignLeft)
+    series.attachAxis(axis_y)
+    return chart
 
 
-def make_pie_chart(series: list[tuple[str, float]], theme_name: str | None = None):
-    """Grafico a torta con la palette del tema (token `--chart-series-*`)."""
-    from PySide6.QtCharts import QChart, QChartView, QPieSeries
+def make_pie_chart(data: dict[str, float], theme_name: str | None = None):
+    """Grafico a torta: ripartizione per categoria (token `--chart-series-*`)."""
+    from PySide6.QtCharts import QChart, QPieSeries
 
     palette = theme.chart_palette(theme_name)
     chart = QChart()
-    pie = QPieSeries()
-    for index, (name, value) in enumerate(series):
-        pie.append(name, value)
-        pie.setColor(index % len(palette), QColor(palette[index % len(palette)]))
-    chart.addSeries(pie)
-    chart.legend().setFont(QFont(theme.FONT_SANS[0], 9))
-    chart.setTitleFont(QFont(theme.FONT_SANS[0], 10))
-    view = QChartView(chart)
-    view.setRenderHint(QPainter.RenderHint.Antialiasing)
-    view.setStyleSheet("background: transparent;")
-    return view
+    _apply_chart_style(chart, palette)
+    chart.setTitle(i18n.tr("dash.chart.share"))
+    chart.legend().setVisible(True)
+    chart.legend().setAlignment(Qt.AlignmentFlag.AlignBottom)
+
+    series = QPieSeries()
+    positive = [(name, value) for name, value in data.items() if value]
+    if not positive:
+        positive = [("-", 1)]
+    for name, value in positive:
+        series.append(name, value)
+    for index, slice_ in enumerate(series.slices()):
+        slice_.setColor(QColor(palette["series"][index % len(palette["series"])]))
+        slice_.setBorderColor(QColor(palette["background"]))
+        slice_.setLabelColor(QColor(palette["muted"]))
+    chart.addSeries(series)
+    return chart

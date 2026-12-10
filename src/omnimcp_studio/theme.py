@@ -198,17 +198,31 @@ def _notify() -> None:
             pass
 
 
-def chart_palette(theme_name: str | None = None, default: str = "light") -> list[str]:
-    """Serie colori dei grafici, dai token del tema richiesto."""
+def chart_palette(theme_name: str | None = None, default: str = "light") -> dict:
+    """Colori per i grafici QtCharts, coerenti con i token del tema."""
     palette = THEMES.get(theme_name or _current, THEMES[default])
-    return [
-        palette["chart1"],
-        palette["chart2"],
-        palette["chart3"],
-        palette["accent"],
-        palette["cyan"],
-        palette["magenta"],
-    ]
+    return {
+        "series": [
+            palette["chart1"],
+            palette["chart2"],
+            palette["chart3"],
+            palette["accent"],
+            palette["cyan"],
+            palette["magenta"],
+        ],
+        "axis": palette["muted"],
+        "grid": palette["chart_grid"],
+        "background": palette["panel"],
+        "text": palette["text"],
+        "muted": palette["muted"],
+        "accent": palette["accent"],
+        "teal": palette["cyan"],
+        "warn": palette["warn"],
+        "danger": palette["danger"],
+        "ok": palette["success"],
+        "area1": palette["chart_area1"],
+        "area2": palette["chart_area2"],
+    }
 
 
 def mono_font(size: int = 10) -> QFont:

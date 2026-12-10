@@ -165,7 +165,7 @@ def main() -> int:
     # timbro di build: rende evidente quale codice è in esecuzione
     window = _show_main_window(app, paths)
     stamp = window.build_label.text()
-    check("build stamp shows source mode", "sorgente" in stamp)
+    check("build stamp shows source mode", i18n.tr("build.source") in stamp)
     check("build stamp shows version", __version__ in stamp)
     check("build stamp shows a date", "20" in stamp)
     del window
