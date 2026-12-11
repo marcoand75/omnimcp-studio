@@ -51,7 +51,7 @@
         <a class="nav-link active" href="architecture.html" aria-current="page" data-i18n="nav.arch">Architettura</a>
         <a class="nav-link" href="setup.html" data-i18n="nav.setup">Setup &amp; Modelli</a>
         <a class="nav-link" href="releases.html" data-i18n="nav.releases">Release &amp; Test</a>
-        <a class="nav-link" href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer" data-i18n="nav.engine">OmniMCP Engine</a>
+        <a class="nav-link" href="https://marcoand75.github.io/omnimcp-engine/" target="_blank" rel="noopener noreferrer" data-i18n="nav.engine">OmniMCP Engine</a>
         <a class="nav-link" href="https://github.com/marcoand75/omnimcp-studio" target="_blank" rel="noopener noreferrer" data-i18n="nav.github">GitHub</a>
       </nav>
 
@@ -81,8 +81,8 @@
           <span class="en">Architecture &amp; runtime orchestration</span>
         </h1>
         <p class="lead">
-          <span class="it">Come OmniMCP-Studio orchestra il motore sottostante <a href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer">OmniMCP Engine</a> separando UI reattiva PySide6, esecuzione isolata dei sottoprocessi (<code>Runner</code> + <code>LogBus</code>), telemetria passiva senza lock Qdrant e doppio deployment <code>vendor/omnimcp</code> &amp; <code>omnimcp/</code>.</span>
-          <span class="en">How OmniMCP-Studio orchestrates the underlying <a href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer">OmniMCP Engine</a> by decoupling its PySide6 UI shell, isolated subprocess lifecycle (<code>Runner</code> + <code>LogBus</code>), Qdrant-free log telemetry and synchronized engine copies (<code>vendor/omnimcp</code> &amp; <code>omnimcp/</code>).</span>
+          <span class="it">Come OmniMCP-Studio orchestra il motore sottostante <a href="https://marcoand75.github.io/omnimcp-engine/" target="_blank" rel="noopener noreferrer">OmniMCP Engine</a> separando UI reattiva PySide6, esecuzione isolata dei sottoprocessi (<code>Runner</code> + <code>LogBus</code>), telemetria passiva senza lock Qdrant e doppio deployment <code>vendor/omnimcp</code> &amp; <code>omnimcp/</code>.</span>
+          <span class="en">How OmniMCP-Studio orchestrates the underlying <a href="https://marcoand75.github.io/omnimcp-engine/" target="_blank" rel="noopener noreferrer">OmniMCP Engine</a> by decoupling its PySide6 UI shell, isolated subprocess lifecycle (<code>Runner</code> + <code>LogBus</code>), Qdrant-free log telemetry and synchronized engine copies (<code>vendor/omnimcp</code> &amp; <code>omnimcp/</code>).</span>
         </p>
       </div>
     </section>
@@ -216,10 +216,10 @@
 
           <div class="tab-panel" role="tabpanel" data-tab="layer-engine" hidden>
             <div class="callout">
-              <h3><a href="https://marcoand75.github.io/omnimcp/architecture.html" target="_blank" rel="noopener noreferrer">OmniMCP Engine</a> · <code>vendor/omnimcp</code> vs <code>omnimcp/</code></h3>
+              <h3><a href="https://marcoand75.github.io/omnimcp-engine/architecture.html" target="_blank" rel="noopener noreferrer">OmniMCP Engine</a> · <code>vendor/omnimcp</code> vs <code>omnimcp/</code></h3>
               <p>
-                <span class="it">Studio funge da gestore per <a href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer"><strong>OmniMCP Engine</strong></a> (<a href="https://github.com/marcoand75/omnimcp" target="_blank" rel="noopener noreferrer">marcoand75/omnimcp</a>): il repository mantiene <code>vendor/omnimcp</code> come sorgente vendored e <code>omnimcp/</code> (gitignored) come deployment runtime attivo, con dipendenze bloccate su <code>mcp==1.22.0</code> e <code>fastmcp==2.13.1</code>. Approfondisci le 9 operazioni sul <a href="https://marcoand75.github.io/omnimcp/operations.html" target="_blank" rel="noopener noreferrer">sito Engine</a>.</span>
-                <span class="en">Studio acts as the desktop manager for <a href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer"><strong>OmniMCP Engine</strong></a> (<a href="https://github.com/marcoand75/omnimcp" target="_blank" rel="noopener noreferrer">marcoand75/omnimcp</a>): the repo keeps <code>vendor/omnimcp</code> as the vendored core and <code>omnimcp/</code> (gitignored) as runtime deployment, pinned to <code>mcp==1.22.0</code> and <code>fastmcp==2.13.1</code>. Explore its 9 operations on the <a href="https://marcoand75.github.io/omnimcp/operations.html" target="_blank" rel="noopener noreferrer">Engine site</a>.</span>
+                <span class="it">Studio funge da gestore per <a href="https://marcoand75.github.io/omnimcp-engine/" target="_blank" rel="noopener noreferrer"><strong>OmniMCP Engine</strong></a> (<a href="https://github.com/marcoand75/omnimcp-engine" target="_blank" rel="noopener noreferrer">marcoand75/omnimcp-engine</a>): il repository mantiene <code>vendor/omnimcp</code> come sorgente vendored e <code>omnimcp/</code> (gitignored) come deployment runtime attivo, con dipendenze bloccate su <code>mcp==1.22.0</code> e <code>fastmcp==2.13.1</code>. Approfondisci le 9 operazioni sul <a href="https://marcoand75.github.io/omnimcp-engine/operations.html" target="_blank" rel="noopener noreferrer">sito Engine</a>.</span>
+                <span class="en">Studio acts as the desktop manager for <a href="https://marcoand75.github.io/omnimcp-engine/" target="_blank" rel="noopener noreferrer"><strong>OmniMCP Engine</strong></a> (<a href="https://github.com/marcoand75/omnimcp-engine" target="_blank" rel="noopener noreferrer">marcoand75/omnimcp-engine</a>): the repo keeps <code>vendor/omnimcp</code> as the vendored core and <code>omnimcp/</code> (gitignored) as runtime deployment, pinned to <code>mcp==1.22.0</code> and <code>fastmcp==2.13.1</code>. Explore its 9 operations on the <a href="https://marcoand75.github.io/omnimcp-engine/operations.html" target="_blank" rel="noopener noreferrer">Engine site</a>.</span>
               </p>
             </div>
           </div>
@@ -331,7 +331,7 @@
         </div>
         <div class="chips" style="margin-top: 0;">
           <a class="pill" href="https://marcoand75.github.io/" data-i18n="footer.hub">← marcoand75.github.io</a>
-          <a class="pill" href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer" data-i18n="footer.engine">OmniMCP Engine</a>
+          <a class="pill" href="https://marcoand75.github.io/omnimcp-engine/" target="_blank" rel="noopener noreferrer" data-i18n="footer.engine">OmniMCP Engine</a>
           <a class="pill" href="https://github.com/marcoand75/omnimcp-studio" target="_blank" rel="noopener noreferrer" data-i18n="footer.source">Repository GitHub</a>
           <a class="pill" href="https://github.com/marcoand75/omnimcp-studio/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="footer.license">MIT</a>
         </div>

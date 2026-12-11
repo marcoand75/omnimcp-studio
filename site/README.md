@@ -8,7 +8,7 @@ Sito statico bilingue (`IT` / `EN`) per [OmniMCP-Studio](https://github.com/marc
 - `interface.html` — Galleria filtrabile Dark/Light (10 screenshot reali), token Design System e widget riutilizzabili
 - `architecture.html` — Diagramma vettoriale interattivo a 5 livelli, Runner `QProcess`, telemetria Qdrant-free e lock singolo HTTP
 - `setup.html` — 7 controlli prerequisiti, wizard 5 passi, 3 fasce modelli locali (`llama.cpp` / `Ollama` / `vLLM`), segreti `{env:VAR}` e PyInstaller
-- `releases.html` — Derivazione da `milkymap/omnimcp` e `marcoand75/omnimcp`, roadmap v1.0.0, smoke test offscreen e workflow SemVer
+- `releases.html` — Derivazione da `milkymap/omnimcp` e `marcoand75/omnimcp-engine`, roadmap v1.1.0, smoke test offscreen e workflow SemVer
 - `404.html` — Pagina errore personalizzata
 
 ## Anteprima locale & controlli
