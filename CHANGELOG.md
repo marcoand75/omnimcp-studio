@@ -122,12 +122,12 @@ translation).
   `tools/site_update.ps1`, `tools/check_site.py`): sito bilingue IT/EN a 6 pagine
   secondo `docs/SITE_STANDARD.md` v2.0 con tema Dark/Light, galleria UI filtrabile,
   diagramma architetturale interattivo, comparativa modelli locali e collegamenti
-  espliciti a OmniMCP Engine (`https://marcoand75.github.io/omnimcp/`).
+  espliciti a OmniMCP Engine (`https://marcoand75.github.io/omnimcp-engine/`).
   - *EN:* **Static project website (`site/`) & GitHub Pages** (`.github/workflows/pages.yml`,
     `tools/site_update.ps1`, `tools/check_site.py`): 6-page bilingual IT/EN site
     following `docs/SITE_STANDARD.md` v2.0 with Dark/Light themes, filterable UI
     gallery, interactive architecture diagram, local model tier comparison and
-    direct links to OmniMCP Engine (`https://marcoand75.github.io/omnimcp/`).
+    direct links to OmniMCP Engine (`https://marcoand75.github.io/omnimcp-engine/`).
 - Metadati di pubblicazione in `pyproject.toml`: autore, URL (home, repository,
   issues, changelog), parole chiave e classificatori.
   - *EN:* publishing metadata in `pyproject.toml`: author, URLs (home,

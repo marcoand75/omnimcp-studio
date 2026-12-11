@@ -31,8 +31,8 @@ omnimcp-studio = "omnimcp_studio.__main__:main"
 Homepage = "https://github.com/marcoand75/omnimcp-studio"
 Repository = "https://github.com/marcoand75/omnimcp-studio"
 Issues = "https://github.com/marcoand75/omnimcp-studio/issues"
-Changelog = "https://github.com/marcoand75/omnimcp-studio/blob/main/CHANGELOG.md"
-Documentation = "https://github.com/marcoand75/omnimcp-studio/tree/main/docs"
+Changelog = "https://github.com/marcoand75/omnimcp-studio/blob/master/CHANGELOG.md"
+Documentation = "https://github.com/marcoand75/omnimcp-studio/tree/master/docs"
 Author = "https://github.com/marcoand75"
 
 [tool.uv.sources]

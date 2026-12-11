@@ -11,15 +11,19 @@ diagnostics and live log.
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows-lightgrey.svg)](#)
-[![Release](https://img.shields.io/badge/Release-v1.0.0-green.svg)](https://github.com/marcoand75/omnimcp-studio/releases)
+[![Release](https://img.shields.io/badge/Release-v1.1.0-green.svg)](https://github.com/marcoand75/omnimcp-studio/releases)
+[![Website](https://img.shields.io/badge/Site-GitHub%20Pages-orange.svg)](https://marcoand75.github.io/omnimcp-studio/)
+[![Core Engine](https://img.shields.io/badge/Engine-omnimcp--engine-teal.svg)](https://github.com/marcoand75/omnimcp-engine)
 
-**[Italiano](#italiano)** · **[English](#english)**
+**[Italiano](#italiano)** · **[English](#english)** · **[Sito / Site](https://marcoand75.github.io/omnimcp-studio/)** · **[OmniMCP Engine](https://marcoand75.github.io/omnimcp-engine/)**
 
-> Derivato da **[OmniMCP](https://github.com/milkymap/omnimcp)** — Copyright (c) 2025
+> Costruito come interfaccia e gestore desktop per **[OmniMCP Engine](https://github.com/marcoand75/omnimcp-engine)**
+> ([sito e docs Engine](https://marcoand75.github.io/omnimcp-engine/)), derivato da **[OmniMCP](https://github.com/milkymap/omnimcp)** — Copyright (c) 2025
 > Ibrahima BA — licenza **MIT**. Dettagli e file inclusi dal progetto originale:
 > [`NOTICE.md`](NOTICE.md).
 >
-> Derived from **[OmniMCP](https://github.com/milkymap/omnimcp)** — Copyright (c) 2025
+> Built as the desktop UI and manager for **[OmniMCP Engine](https://github.com/marcoand75/omnimcp-engine)**
+> ([Engine site & docs](https://marcoand75.github.io/omnimcp-engine/)), derived from **[OmniMCP](https://github.com/milkymap/omnimcp)** — Copyright (c) 2025
 > Ibrahima BA — **MIT** license. Details and files bundled from the original
 > project: [`NOTICE.md`](NOTICE.md).
 
@@ -31,13 +35,14 @@ diagnostics and live log.
 
 ### Cos'è
 
-OmniMCP-Studio è l'interfaccia grafica completa per **OmniMCP**, il router che
+OmniMCP-Studio è l'interfaccia grafica completa e il gestore desktop per
+**[OmniMCP Engine](https://github.com/marcoand75/omnimcp-engine)** ([documentazione Engine](https://marcoand75.github.io/omnimcp-engine/)), il router che
 espone un unico tool `semantic_router` a qualsiasi client MCP (opencode, Claude
 Desktop, Cline…). Dall'interfaccia si controlla l'ambiente, si configurano i
 server MCP, si indicizzano i tool e si monitora il servizio.
 
 Autore: **Marco Andreacchio** ([marcoand75](https://github.com/marcoand75),
-marcoand75@gmail.com) — altri progetti su [marcoand75.github.io](https://marcoand75.github.io/).
+marcoand75@gmail.com) — sito progetto: [marcoand75.github.io/omnimcp-studio](https://marcoand75.github.io/omnimcp-studio/) · altri progetti su [marcoand75.github.io](https://marcoand75.github.io/).
 
 ### Funzionalità
 
@@ -191,13 +196,14 @@ licenza MIT (dettagli in [`NOTICE.md`](NOTICE.md)).
 
 ### What it is
 
-OmniMCP-Studio is the complete graphical interface for **OmniMCP**, the router
+OmniMCP-Studio is the complete graphical interface and desktop manager for
+**[OmniMCP Engine](https://github.com/marcoand75/omnimcp-engine)** ([Engine documentation](https://marcoand75.github.io/omnimcp-engine/)), the router
 that exposes a single `semantic_router` tool to any MCP client (opencode, Claude
 Desktop, Cline…). From the UI you manage the environment, configure MCP servers,
 index the tools and monitor the service.
 
 Author: **Marco Andreacchio** ([marcoand75](https://github.com/marcoand75),
-marcoand75@gmail.com) — more projects at [marcoand75.github.io](https://marcoand75.github.io/).
+marcoand75@gmail.com) — project website: [marcoand75.github.io/omnimcp-studio](https://marcoand75.github.io/omnimcp-studio/) · more projects at [marcoand75.github.io](https://marcoand75.github.io/).
 
 ### Features
 

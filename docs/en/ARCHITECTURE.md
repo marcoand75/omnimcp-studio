@@ -88,9 +88,12 @@ paths, language, theme, transport/host/port, refresh interval, minimize to tray,
 active tab, log font size, `setup_completed` (setup wizard completed: when
 absent/false the app shows the check page and/or the wizard).
 
-## 5. Dependency on the original project
+## 5. Dependency on OmniMCP Engine
 
-`vendor/omnimcp` is included in the repo as a **path dependency**:
+OmniMCP-Studio acts as the desktop UI and manager for
+**[OmniMCP Engine](https://github.com/marcoand75/omnimcp-engine)**
+([Engine documentation](https://marcoand75.github.io/omnimcp-engine/), Windows/HTTP
+fork of upstream `milkymap/omnimcp`). In the repository, `vendor/omnimcp` is included as a **path dependency**:
 
 ```toml
 [tool.uv.sources]

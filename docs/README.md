@@ -25,6 +25,8 @@ Bilingual documentation for **OmniMCP-Studio**: every document exists in Italian
 
 ## Altre risorse / Other resources
 
+- [Sito web del progetto / Project website](https://marcoand75.github.io/omnimcp-studio/)
+- [OmniMCP Engine (motore base / core engine)](https://github.com/marcoand75/omnimcp-engine) · [Documentazione Engine](https://marcoand75.github.io/omnimcp-engine/)
 - [README bilingue](../README.md) / bilingual README: avvio rapido, installazione,
   build, uso.
 - [AGENTS.md](../AGENTS.md): regole per agenti e sviluppatori.

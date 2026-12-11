@@ -7,7 +7,7 @@
   "defaultLanguage": "it",
   "mainSite": "https://marcoand75.github.io/",
   "license": "MIT",
-  "licenseUrl": "https://github.com/marcoand75/omnimcp-studio/blob/main/LICENSE",
+  "licenseUrl": "https://github.com/marcoand75/omnimcp-studio/blob/master/LICENSE",
   "repository": "https://github.com/marcoand75/omnimcp-studio",
   "standard": "site/SITE_STANDARD.md",
   "countersCommand": "pwsh -NoProfile -File tools/site_update.ps1",

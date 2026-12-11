@@ -88,9 +88,13 @@ percorsi, lingua, tema, trasporto/host/porta, intervallo di refresh, riduci-a-ic
 tab attiva, dimensione carattere del log, `setup_completed` (configurazione guidata
 completata: se assente/falso l'app mostra la pagina di controllo e/o il wizard).
 
-## 5. Dipendenza dal progetto originale
+## 5. Dipendenza da OmniMCP Engine
 
-`vendor/omnimcp` è incluso nel repo come **dipendenza di percorso**:
+OmniMCP-Studio funge da interfaccia desktop e gestore per
+**[OmniMCP Engine](https://github.com/marcoand75/omnimcp-engine)**
+([documentazione Engine](https://marcoand75.github.io/omnimcp-engine/), fork Windows/HTTP
+dell'originale `milkymap/omnimcp`). Nel repository `vendor/omnimcp` è incluso come
+**dipendenza di percorso**:
 
 ```toml
 [tool.uv.sources]
