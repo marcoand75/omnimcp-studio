@@ -13,7 +13,7 @@
   "countersCommand": "pwsh -NoProfile -File tools/site_update.ps1",
   "checkCommand": "python tools/check_site.py",
   "analytics": {
-    "gtm": "GTM-NPNQKX73",
+    "gtm": "GTM-MJQNQQQM",
     "ga4": "G-54SV2XXSHQ"
   },
   "deployment": {
