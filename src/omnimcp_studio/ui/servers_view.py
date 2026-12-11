@@ -1,4 +1,10 @@
-"""Vista Server: ricerca, attivazione, azioni per singolo server."""
+"""Vista Server: ricerca, attivazione, azioni per singolo server.
+
+Layout master-detail: a sinistra la tabella dei server (master), a destra il
+dettaglio del server selezionato con lo stato e le azioni (Attiva/Disattiva).
+Lo stato e' disegnato come status pill dentro la cella: resta un item
+ordinabile, quindi l'ordinamento delle colonne non disallinea i dati.
+"""
 
 from __future__ import annotations
 
@@ -6,14 +12,14 @@ import json
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QAbstractItemView,
-    QCheckBox,
+    QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QSplitter,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -25,6 +31,13 @@ from .. import stats
 from .. import theme
 from ..config import AppPaths, write_json
 from ..runner import Runner
+from .widgets import (
+    SortItem,
+    StatusPillDelegate,
+    configure_table,
+    mutate_table,
+    sync_splitter_orientation,
+)
 
 
 class ServersView(QWidget):
@@ -34,6 +47,8 @@ class ServersView(QWidget):
         super().__init__(parent)
         self.paths = paths
         self.runner = runner
+        self._selected_name: str | None = None
+        self._detail_captions: list[tuple[QLabel, str]] = []
 
         root = QVBoxLayout(self)
         root.setContentsMargins(10, 10, 10, 10)
@@ -45,13 +60,15 @@ class ServersView(QWidget):
         self.filter.setClearButtonEnabled(True)
         self.filter.textChanged.connect(self.reload)
         toolbar.addWidget(self.filter, 1)
-        for text, slot in (
-            (i18n.tr("srv.reload"), self.reload),
-            (i18n.tr("srv.index_one"), self.index_selected),
-            (i18n.tr("srv.rebuild_one"), self.rebuild_selected),
-        ):
-            button = QPushButton(text)
-            button.clicked.connect(slot)
+
+        self.reload_button = QPushButton(i18n.tr("srv.reload"))
+        self.reload_button.setObjectName("flat")
+        self.reload_button.clicked.connect(self.reload)
+        self.index_button = QPushButton(i18n.tr("srv.index_one"))
+        self.index_button.clicked.connect(self.index_selected)
+        self.rebuild_button = QPushButton(i18n.tr("srv.rebuild_one"))
+        self.rebuild_button.clicked.connect(self.rebuild_selected)
+        for button in (self.reload_button, self.index_button, self.rebuild_button):
             toolbar.addWidget(button)
         self.counter = QLabel()
         self.counter.setObjectName("muted")
@@ -59,18 +76,16 @@ class ServersView(QWidget):
         toolbar.addWidget(self.counter)
         root.addLayout(toolbar)
 
-        self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels([
-            i18n.tr("srv.col.active"), i18n.tr("srv.col.name"), i18n.tr("srv.col.type"),
-            i18n.tr("srv.col.target"), i18n.tr("srv.col.tools"),
-        ])
-        self.table.verticalHeader().setVisible(False)
-        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
-        self.table.setAlternatingRowColors(True)
-        root.addWidget(self.table, 1)
+        # workspace split 7fr/5fr: tabella a sinistra, dettaglio a destra
+        self._splitter = QSplitter(Qt.Orientation.Horizontal)
+        self._splitter.setChildrenCollapsible(False)
+        self._splitter.setHandleWidth(6)
+        self._splitter.addWidget(self._table_panel())
+        self._splitter.addWidget(self._detail_panel())
+        self._splitter.setStretchFactor(0, 7)
+        self._splitter.setStretchFactor(1, 5)
+        self._splitter.setSizes([760, 420])
+        root.addWidget(self._splitter, 1)
 
         self.hint = QLabel(i18n.tr("cfg.note"))
         self.hint.setObjectName("muted")
@@ -79,6 +94,99 @@ class ServersView(QWidget):
 
         runner.data_changed.connect(self.reload)
         self.reload()
+
+    # ------------------------------------------------------------- pannelli
+    def _table_panel(self) -> QWidget:
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(0, 0, 8, 0)
+        layout.setSpacing(8)
+
+        self.table = QTableWidget(0, 5)
+        self.table.setHorizontalHeaderLabels([
+            i18n.tr("srv.col.active"), i18n.tr("srv.col.name"), i18n.tr("srv.col.type"),
+            i18n.tr("srv.col.target"), i18n.tr("srv.col.tools"),
+        ])
+        configure_table(self.table, mono_columns=(4,))
+        header = self.table.horizontalHeader()
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Interactive)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)
+        self.table.setColumnWidth(0, 84)
+        self.table.setColumnWidth(1, 160)
+        self.table.setColumnWidth(2, 72)
+        self.table.setColumnWidth(4, 72)
+        self.table.setItemDelegateForColumn(0, StatusPillDelegate(self.table))
+        self.table.itemSelectionChanged.connect(self._on_selection)
+        layout.addWidget(self.table, 1)
+
+        self.empty_hint = QLabel(i18n.tr("srv.empty"))
+        self.empty_hint.setObjectName("faint")
+        self.empty_hint.setWordWrap(True)
+        layout.addWidget(self.empty_hint)
+        return panel
+
+    def _detail_panel(self) -> QWidget:
+        panel = QWidget()
+        outer = QVBoxLayout(panel)
+        outer.setContentsMargins(8, 0, 0, 0)
+        outer.setSpacing(0)
+
+        self.detail_group = QGroupBox(i18n.tr("dash.detail.title"))
+        layout = QVBoxLayout(self.detail_group)
+        layout.setSpacing(8)
+
+        self.detail_title = QLabel(i18n.tr("dash.detail.title"))
+        self.detail_title.setObjectName("h2")
+        self.detail_title.setWordWrap(True)
+        layout.addWidget(self.detail_title)
+
+        self.detail_hint = QLabel(i18n.tr("dash.detail.hint"))
+        self.detail_hint.setObjectName("muted")
+        self.detail_hint.setWordWrap(True)
+        layout.addWidget(self.detail_hint)
+
+        self.detail_type = self._row(layout, "dash.detail.type")
+        self.detail_target = self._row(layout, "dash.detail.target")
+        self.detail_tools = self._row(layout, "dash.detail.tools")
+        self.detail_state = self._row(layout, "dash.detail.state")
+
+        buttons = QHBoxLayout()
+        self.toggle_button = QPushButton(i18n.tr("dash.action.deactivate"))
+        self.toggle_button.clicked.connect(self.toggle_selected)
+        buttons.addWidget(self.toggle_button)
+        buttons.addStretch(1)
+        layout.addLayout(buttons)
+
+        # guardrail: le azioni che richiedono una riga selezionata
+        self.guard_hint = QLabel()
+        self.guard_hint.setObjectName("faint")
+        self.guard_hint.setWordWrap(True)
+        layout.addWidget(self.guard_hint)
+        layout.addStretch(1)
+
+        outer.addWidget(self.detail_group)
+        outer.addStretch(1)
+        return panel
+
+    def _row(self, layout: QVBoxLayout, key: str) -> QLabel:
+        row = QWidget()
+        row_layout = QHBoxLayout(row)
+        row_layout.setContentsMargins(0, 0, 0, 0)
+        caption = QLabel(i18n.tr(key))
+        caption.setObjectName("muted")
+        self._detail_captions.append((caption, key))
+        value = QLabel("-")
+        value.setObjectName("mono")
+        value.setWordWrap(True)
+        value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
+        row_layout.addWidget(caption)
+        row_layout.addWidget(value, 1)
+        layout.addWidget(row)
+        return value
 
     # ------------------------------------------------------------- helpers
     def _load(self) -> dict:
@@ -100,55 +208,126 @@ class ServersView(QWidget):
         if "error" not in index:
             per_server = index.get("per_server", {})
         needle = self.filter.text().strip().lower()
-        self.table.setRowCount(0)
-        for name, value in sorted(data.items(), key=lambda kv: (kv[1].get("ignore", False), kv[0].lower())):
-            kind = "http" if value.get("url") else "stdio"
-            if kind == "http":
-                target = value.get("url", "")
-            else:
-                target = (value.get("command", "") + " " + " ".join(value.get("args", []))).strip()
-            if needle and needle not in f"{name} {kind} {target}".lower():
-                continue
-            row = self.table.rowCount()
-            self.table.insertRow(row)
 
-            checkbox = QCheckBox()
-            checkbox.setChecked(not value.get("ignore"))
-            checkbox.toggled.connect(lambda checked, n=name: self.toggle(n, checked))
-            cell = QWidget()
-            layout = QHBoxLayout(cell)
-            layout.setContentsMargins(8, 0, 8, 0)
-            layout.addWidget(checkbox, alignment=Qt.AlignCenter)
-            self.table.setCellWidget(row, 0, cell)
+        rows = sorted(
+            data.items(), key=lambda kv: (kv[1].get("ignore", False), kv[0].lower())
+        )
+        visible = [
+            (name, value) for name, value in rows
+            if not needle or needle in f"{name} {_kind(value)} {_target(value)}".lower()
+        ]
 
-            self.table.setItem(row, 1, QTableWidgetItem(name))
-            self.table.setItem(row, 2, QTableWidgetItem(kind))
-            self.table.setItem(row, 3, QTableWidgetItem(target))
-            count = per_server.get(name)
-            item = QTableWidgetItem(str(count) if count else "—")
-            item.setTextAlignment(Qt.AlignCenter)
-            item.setFont(theme.mono_font(10))
-            self.table.setItem(row, 4, item)
+        selected = self._selected_name
 
-        self.counter.setText(f"{len(data)}")
-        if self.table.rowCount() == 0 and needle:
-            self.table.setRowCount(1)
-            self.table.setItem(0, 1, QTableWidgetItem(i18n.tr("srv.empty")))
+        def fill() -> None:
             self.table.setRowCount(0)
+            for name, value in visible:
+                row = self.table.rowCount()
+                self.table.insertRow(row)
+
+                # colonna "attivo": status pill (success/neutral)
+                active = QTableWidgetItem(
+                    i18n.tr("dash.value.yes") if not value.get("ignore") else i18n.tr("dash.value.no")
+                )
+                active.setData(
+                    Qt.ItemDataRole.UserRole,
+                    "success" if not value.get("ignore") else "neutral",
+                )
+                active.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.table.setItem(row, 0, active)
+
+                name_item = QTableWidgetItem(name)
+                name_item.setData(Qt.ItemDataRole.UserRole, name)
+                self.table.setItem(row, 1, name_item)
+
+                kind = QTableWidgetItem(_kind(value))
+                kind.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.table.setItem(row, 2, kind)
+
+                self.table.setItem(row, 3, QTableWidgetItem(_target(value)))
+
+                count = per_server.get(name)
+                tools = SortItem(str(count) if count else "—", sort_key=count or -1)
+                tools.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                tools.setFont(theme.mono_font(10))
+                self.table.setItem(row, 4, tools)
+
+        mutate_table(self.table, fill)
+
+        if selected:
+            for row in range(self.table.rowCount()):
+                item = self.table.item(row, 1)
+                if item is not None and item.data(Qt.ItemDataRole.UserRole) == selected:
+                    self.table.selectRow(row)
+                    break
+
+        self.counter.setText(f"{len(visible)} / {len(data)}")
+        self.empty_hint.setVisible(not visible)
+        self._update_detail()
+
+    # -------------------------------------------------------------- dettaglio
+    def _on_selection(self) -> None:
+        self._update_detail()
+
+    def _update_detail(self) -> None:
+        row = self.table.currentRow()
+        item = self.table.item(row, 1) if row >= 0 else None
+        name = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+        self._selected_name = str(name) if name else None
+
+        if not self._selected_name:
+            self.detail_title.setText(i18n.tr("dash.detail.title"))
+            self.detail_hint.setText(i18n.tr("dash.detail.empty"))
+            for value in (self.detail_type, self.detail_target, self.detail_tools, self.detail_state):
+                value.setText("-")
+            self.toggle_button.setText(i18n.tr("dash.action.deactivate"))
+            self.toggle_button.setEnabled(False)
+            self.guard_hint.setText(i18n.tr("guard.no.selection"))
+            self.guard_hint.setVisible(True)
+            return
+
+        servers = {row_data["name"]: row_data for row_data in stats.server_rows(self.paths)}
+        data = servers.get(self._selected_name)
+        if data is None:
+            return
+        self.detail_title.setText(self._selected_name)
+        self.detail_hint.setText(i18n.tr("dash.detail.hint"))
+        self.detail_type.setText(str(data["type"]))
+        self.detail_target.setText(str(data["target"]))
+        index = stats.index_stats(self.paths)
+        count = index.get("per_server", {}).get(self._selected_name) if "error" not in index else None
+        self.detail_tools.setText(str(count) if count else "—")
+        active = bool(data["active"])
+        self.detail_state.setText(i18n.tr("state.active") if active else i18n.tr("state.inactive"))
+        self.detail_state.setStyleSheet(
+            f"color: {theme.token('success') if active else theme.token('muted')};"
+        )
+        self.toggle_button.setText(
+            i18n.tr("dash.action.deactivate") if active else i18n.tr("dash.action.activate")
+        )
+        self.toggle_button.setEnabled(True)
+        self.guard_hint.setVisible(False)
 
     def _selected(self) -> str | None:
-        row = self.table.currentRow()
-        return self.table.item(row, 1).text() if row >= 0 else None
+        return self._selected_name
 
     def retranslate(self) -> None:
         self.filter.setPlaceholderText(i18n.tr("srv.search"))
+        self.reload_button.setText(i18n.tr("srv.reload"))
+        self.index_button.setText(i18n.tr("srv.index_one"))
+        self.rebuild_button.setText(i18n.tr("srv.rebuild_one"))
         self.table.setHorizontalHeaderLabels([
             i18n.tr("srv.col.active"), i18n.tr("srv.col.name"), i18n.tr("srv.col.type"),
             i18n.tr("srv.col.target"), i18n.tr("srv.col.tools"),
         ])
-        for index in range(self.table.columnCount()):
-            pass
         self.hint.setText(i18n.tr("cfg.note"))
+        self.empty_hint.setText(i18n.tr("srv.empty"))
+        self.detail_group.setTitle(i18n.tr("dash.detail.title"))
+        for caption, key in self._detail_captions:
+            caption.setText(i18n.tr(key))
+        self.detail_title.setText(i18n.tr("dash.detail.title"))
+        self.detail_hint.setText(i18n.tr("dash.detail.hint"))
+        self.guard_hint.setText(i18n.tr("guard.no.selection"))
         self.reload()
 
     # ------------------------------------------------------------- azioni
@@ -160,10 +339,22 @@ class ServersView(QWidget):
         servers[name]["ignore"] = not active
         self._save(data)
 
+    def toggle_selected(self) -> None:
+        """Attiva o disattiva il server selezionato."""
+        name = self._selected()
+        if not name:
+            QMessageBox.information(self, i18n.tr("app.name"), i18n.tr("guard.no.selection"))
+            return
+        rows = {row_data["name"]: row_data for row_data in stats.server_rows(self.paths)}
+        data = rows.get(name)
+        if data is None:
+            return
+        self.toggle(name, not data["active"])
+
     def index_selected(self) -> None:
         name = self._selected()
         if not name:
-            QMessageBox.information(self, i18n.tr("app.name"), i18n.tr("srv.select"))
+            QMessageBox.information(self, i18n.tr("app.name"), i18n.tr("guard.no.selection"))
             return
         data = self._load()
         data["mcpServers"][name]["ignore"] = False
@@ -174,7 +365,7 @@ class ServersView(QWidget):
     def rebuild_selected(self) -> None:
         name = self._selected()
         if not name:
-            QMessageBox.information(self, i18n.tr("app.name"), i18n.tr("srv.select"))
+            QMessageBox.information(self, i18n.tr("app.name"), i18n.tr("guard.no.selection"))
             return
         data = self._load()
         data["mcpServers"][name]["ignore"] = False
@@ -182,3 +373,21 @@ class ServersView(QWidget):
         write_json(self.paths.mcp_config, data)
         self.config_changed.emit()
         self.runner.run_index()
+
+    # --------------------------------------------------------- responsive
+    def resizeEvent(self, event) -> None:  # noqa: ANN001
+        """Sotto 1024px il workspace passa a colonna singola."""
+        super().resizeEvent(event)
+        sync_splitter_orientation(self._splitter, self.width())
+
+
+def _kind(value: dict) -> str:
+    return "http" if value.get("url") else "stdio"
+
+
+def _target(value: dict) -> str:
+    if value.get("url"):
+        return value["url"]
+    command = value.get("command", "")
+    args = " ".join(value.get("args", []))
+    return (command + (" " + args if args else "")).strip()

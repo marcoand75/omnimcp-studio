@@ -348,9 +348,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.apply_env:
         from .config import AppPaths
 
+        paths = AppPaths()
         if args.deployment:
-            AppPaths.omnimcp_dir = args.deployment
-        path = apply_env(AppPaths(), data)
+            paths.omnimcp_dir = args.deployment
+        path = apply_env(paths, data)
         print(f"[Local] .env aggiornato: {path}")
     if args.install:
         return 0 if install(data) else 1

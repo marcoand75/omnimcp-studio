@@ -10,7 +10,13 @@
 │  ├─ ConfigEditorView   editor mcp-servers.json / .env / mcp-servers.env           │
 │  ├─ OperationsView     ambiente, indice, server, strumenti                        │
 │  ├─ LogsView           console live (si iscrive a LogBus)                          │
-│  └─ SettingsView       lingua, tema, percorsi, server, comportamento               │
+│  ├─ SettingsView       lingua, tema, provider/modelli locali, percorsi, server     │
+│  └─ shell.py           TopBar 48px, ToastHost (notifiche in basso a destra)        │
+│                                                                                    │
+│ Aspetto & i18n:                                                                    │
+│  theme.py              token semantici dark/light, QSS, font monospace tabulare    │
+│  i18n.py               dizionari it/en, fmt_number/fmt_time/fmt_duration           │
+│  local_models.py       catalogo/download/esecuzione modelli locali (llama.cpp...)  │
 │                                                                                    │
 │ Primo avvio (app.main):                                                            │
 │  check_prerequisites() → PrereqPage (controllo/errore) → SetupWizard (guidata)     │

@@ -1,4 +1,4 @@
-﻿# Changelog
+# Changelog
 
 Tutte le modifiche rilevanti al progetto. Formato ispirato a
 [Keep a Changelog](https://keepachangelog.com/).
@@ -14,9 +14,24 @@ traduzione inglese annidata).
 Entries in the unreleased section are bilingual (Italian with a nested English
 translation).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-11
 
 ### Aggiunto / Added
+- **Shell Cyber-Editorial Precision (2026)** (`theme.py`, `ui/shell.py`, `ui/widgets.py`):
+  top bar `48px` con navigazione centrata, telemetria compatta e toggle rapidi
+  tema/lingua; footer `28px` con stato coda/job; notifiche toast (`ToastHost`)
+  in basso a destra; `CodeEditor` con toolbar `40px`, gutter numeri di riga,
+  contatori e badge di validazione live; `SegmentedGroup` (`36px`), `StatusPill`,
+  `StatusPillDelegate` e tabelle ordinabili con `SortItem` e cifre tabulari;
+  layout master-detail `7fr/5fr` con collasso automatico sotto `1024px`.
+  - *EN:* **Cyber-Editorial Precision (2026) shell** (`theme.py`, `ui/shell.py`,
+    `ui/widgets.py`): `48px` top bar with centered navigation, compact telemetry
+    and quick theme/language toggles; `28px` footer with queue/job state;
+    bottom-right toast notifications (`ToastHost`); `CodeEditor` with `40px`
+    toolbar, line-number gutter, counters and live validation badge;
+    `SegmentedGroup` (`36px`), `StatusPill`, `StatusPillDelegate` and sortable
+    tables with `SortItem` and tabular figures; `7fr/5fr` master-detail layout
+    collapsing below `1024px`.
 - **Modelli locali in app** (`src/omnimcp_studio/local_models.py`, Impostazioni →
   Provider modelli): scelta provider OpenAI/locale, motore di inferenza (llama.cpp
   precompilato / ollama / vLLM), dispositivo CPU/GPU e tre profili a consumo crescente
@@ -103,6 +118,16 @@ translation).
   - *EN:* bilingual documentation: `README.md` (IT/EN), English mirrors
     `docs/en/*` for every document, new `docs/RELEASE.md` (+ `docs/en/RELEASE.md`),
     bilingual index `docs/README.md`, bilingual `.env.example` template.
+- **Sito di progetto statico (`site/`) & GitHub Pages** (`.github/workflows/pages.yml`,
+  `tools/site_update.ps1`, `tools/check_site.py`): sito bilingue IT/EN a 6 pagine
+  secondo `docs/SITE_STANDARD.md` v2.0 con tema Dark/Light, galleria UI filtrabile,
+  diagramma architetturale interattivo, comparativa modelli locali e collegamenti
+  espliciti a OmniMCP Engine (`https://marcoand75.github.io/omnimcp/`).
+  - *EN:* **Static project website (`site/`) & GitHub Pages** (`.github/workflows/pages.yml`,
+    `tools/site_update.ps1`, `tools/check_site.py`): 6-page bilingual IT/EN site
+    following `docs/SITE_STANDARD.md` v2.0 with Dark/Light themes, filterable UI
+    gallery, interactive architecture diagram, local model tier comparison and
+    direct links to OmniMCP Engine (`https://marcoand75.github.io/omnimcp/`).
 - Metadati di pubblicazione in `pyproject.toml`: autore, URL (home, repository,
   issues, changelog), parole chiave e classificatori.
   - *EN:* publishing metadata in `pyproject.toml`: author, URLs (home,
@@ -290,6 +315,14 @@ translation).
     against the running server — 7 out of 7 checks OK (sequential, concurrent,
     overlapping sessions).
 
+## [Unreleased]
+
+### Aggiunto / Added
+
+### Modificato / Changed
+
+### Corretto / Fixed
+
 ## [1.0.0] — 2026-12-08
 
 ### Aggiunto
@@ -344,6 +377,7 @@ Rilascio originale di Ibrahima BA (`v0.1.1`), incluso in `vendor/omnimcp` e in `
 
 ## Collegamenti / Links
 
-- [Unreleased]: https://github.com/marcoand75/omnimcp-studio/compare/v1.0.0...master
+- [Unreleased]: https://github.com/marcoand75/omnimcp-studio/compare/v1.1.0...master
+- [1.1.0]: https://github.com/marcoand75/omnimcp-studio/releases/tag/v1.1.0
 - [1.0.0]: https://github.com/marcoand75/omnimcp-studio/releases/tag/v1.0.0
 - [0.1.1]: https://github.com/milkymap/omnimcp/releases/tag/v0.1.1

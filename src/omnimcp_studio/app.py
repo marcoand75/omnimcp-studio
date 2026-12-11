@@ -125,10 +125,10 @@ class MainWindow(QMainWindow):
         self.runner.started.connect(self._on_runner_started)
         self.runner.ready.connect(self._on_runner_ready)
         self.runner.finished.connect(self._on_runner_finished)
-        self.config_editor.config_changed.connect(self._on_config_changed)
+        self.config_editor.config_changed.connect(self._on_config_saved)
         self.servers.config_changed.connect(self._on_config_changed)
         self.operations.settings_changed.connect(self._on_settings_changed)
-        self.settings.changed.connect(self._on_settings_changed)
+        self.settings.changed.connect(self._on_settings_saved)
         self.settings.language_changed.connect(self._on_language_changed)
         self.settings.theme_changed.connect(self._apply_theme)
         self.settings.local_install.connect(self._on_local_install)
@@ -182,18 +182,25 @@ class MainWindow(QMainWindow):
         bar.addPermanentWidget(self.phase_label)
 
     def _build_menu(self) -> None:
+        self._menu_actions: list[tuple[QAction, str]] = []
+
+        def add(menu: QMenu, key: str, slot) -> QAction:
+            action = menu.addAction(i18n.tr(key), slot)
+            self._menu_actions.append((action, key))
+            return action
+
         menu_file = self.menuBar().addMenu(i18n.tr("menu.file"))
-        menu_file.addAction(i18n.tr("menu.save_settings"), self.paths.save_state)
+        add(menu_file, "menu.save_settings", self.paths.save_state)
         menu_file.addSeparator()
-        menu_file.addAction(i18n.tr("menu.quit"), self.close)
+        add(menu_file, "menu.quit", self.close)
 
         menu_tools = self.menuBar().addMenu(i18n.tr("menu.tools"))
-        menu_tools.addAction(i18n.tr("menu.index"), self.runner.run_index)
-        menu_tools.addAction(i18n.tr("menu.start"), self._start_server)
-        menu_tools.addAction(i18n.tr("menu.stop"), self.runner.stop)
+        add(menu_tools, "menu.index", self.runner.run_index)
+        add(menu_tools, "menu.start", self._start_server)
+        add(menu_tools, "menu.stop", self.runner.stop)
         menu_tools.addSeparator()
-        menu_tools.addAction(i18n.tr("menu.doctor"), self.runner.run_doctor)
-        menu_tools.addAction(i18n.tr("menu.refresh"), self.refresh_all)
+        add(menu_tools, "menu.doctor", self.runner.run_doctor)
+        add(menu_tools, "menu.refresh", self.refresh_all)
 
         menu_view = self.menuBar().addMenu(i18n.tr("menu.view"))
         self.theme_group = []
@@ -204,6 +211,10 @@ class MainWindow(QMainWindow):
         action_light.triggered.connect(lambda: self._select_theme("light"))
         action_dark.triggered.connect(lambda: self._select_theme("dark"))
         self._theme_actions = {"light": action_light, "dark": action_dark}
+        self._menu_actions.extend([
+            (action_light, "menu.theme.light"),
+            (action_dark, "menu.theme.dark"),
+        ])
         theme_menu = menu_view.addMenu(i18n.tr("menu.theme"))
         theme_menu.addActions([action_light, action_dark])
 
@@ -214,10 +225,11 @@ class MainWindow(QMainWindow):
             action.setChecked(i18n.translator.language == code)
             action.triggered.connect(lambda _=False, c=code: self._select_language(c))
             self._language_actions[code] = action
+            self._menu_actions.append((action, f"set.lang.{code}"))
             language_menu.addAction(action)
 
         menu_help = self.menuBar().addMenu(i18n.tr("menu.help"))
-        menu_help.addAction(i18n.tr("menu.about"), self._about)
+        add(menu_help, "menu.about", self._about)
 
         self._menus = {
             "file": (menu_file, "menu.file"),
@@ -295,11 +307,7 @@ class MainWindow(QMainWindow):
     def _select_theme(self, name: str) -> None:
         self.paths.theme = name
         self.paths.save_state()
-        theme.apply(QApplication.instance(), name)
-        for key, action in self._theme_actions.items():
-            action.setChecked(key == name)
-        self.topbar.set_theme(name)
-        self.dashboard.refresh_theme()
+        self._apply_theme()
 
     def _select_language(self, code: str) -> None:
         self.paths.language = code
@@ -329,19 +337,16 @@ class MainWindow(QMainWindow):
 
     def _refresh_telemetry(self) -> None:
         """Telemetria compatta nella top bar (endpoint attivo)."""
-        if self.paths.transport == "http":
-            target = f"{self.paths.host}:{self.paths.port}"
-        else:
-            target = "stdio"
-        self.topbar.set_telemetry(target)
+        self.topbar.set_telemetry(self.paths.endpoint_label(with_scheme=False))
 
     def _apply_theme(self) -> None:
-        """Applica il tema scelto nelle impostazioni e allinea i toggle."""
+        """Applica il tema scelto e allinea i toggle e i componenti."""
         theme.apply(QApplication.instance(), self.paths.theme)
         for key, action in self._theme_actions.items():
             action.setChecked(key == self.paths.theme)
         self.topbar.set_theme(self.paths.theme)
         self.dashboard.refresh_theme()
+        self.logs.rebuild()
 
     def _set_job_state(self, state: str) -> None:
         """Aggiorna lo stato sintetico del job nel footer."""
@@ -399,9 +404,17 @@ class MainWindow(QMainWindow):
             self._notify(message, "danger")
         else:
             self._set_job_state("ready" if self.runner.running else "idle")
+            self._notify(i18n.tr("run.ok"), "success")
+        self.settings._update_local_guards()
+        if not self.runner.running:
+            self.settings.set_local_status(i18n.tr("set.local.stopped"), "neutral", "set.local.stopped")
 
     def _on_config_changed(self) -> None:
         self.refresh_all()
+
+    def _on_config_saved(self) -> None:
+        self.refresh_all()
+        self._notify(i18n.tr("cfg.saved"), "success")
 
     def _on_request_added(self, rid: int) -> None:
         """Contatore coda del footer: operazioni in attesa di completamento."""
@@ -415,18 +428,23 @@ class MainWindow(QMainWindow):
     def _on_settings_changed(self) -> None:
         self._apply_refresh_interval()
         self.operations.refresh_settings()
+        self.dashboard.refresh_settings()
         self.refresh_all()
 
+    def _on_settings_saved(self) -> None:
+        self._on_settings_changed()
+        self._notify(i18n.tr("set.saved"), "success")
+
     def _on_local_install(self, tier: str, device: str, engine: str) -> None:
-        self.settings.set_local_status(i18n.tr("run.running"))
+        self.settings.set_local_status(i18n.tr("run.running"), "warn", "run.running")
         self.runner.run_local_install(tier, device, engine)
 
     def _on_local_serve(self, tier: str, device: str, engine: str) -> None:
-        self.settings.set_local_status(i18n.tr("run.running"))
+        self.settings.set_local_status(i18n.tr("set.local.running"), "success", "set.local.running")
         self.runner.run_local_serve(tier, device, engine)
 
     def _on_local_apply(self, tier: str, device: str, engine: str) -> None:
-        self.settings.set_local_status(i18n.tr("set.local.ready"))
+        self.settings.set_local_status(i18n.tr("set.local.ready"), "info", "set.local.ready")
         self.runner.run_local_apply_env(tier, device, engine)
 
     def _about(self) -> None:
@@ -438,15 +456,25 @@ class MainWindow(QMainWindow):
             self.tabs.setTabText(index, i18n.tr(key))
         for menu, key in self._menus.values():
             menu.setTitle(i18n.tr(key))
+        for action, key in self._menu_actions:
+            action.setText(i18n.tr(key))
         for view in self._views:
             view.retranslate()
         self.topbar.retranslate()
         self.topbar.set_theme(self.paths.theme)
         self.topbar.set_language(i18n.translator.language)
-        self.state_label.setText(i18n.tr("dash.state.stopped") if not self.runner.running
-                                 else i18n.tr("dash.state.working"))
+        self.toast_host.retranslate()
+        self.build_label.setText(build_stamp())
+        if not self.runner.running:
+            self.state_label.setText(i18n.tr("dash.state.stopped"))
+            self._set_job_state("idle")
+        elif self.runner.server_ready:
+            self.state_label.setText(i18n.tr("dash.state.running"))
+            self._set_job_state("ready")
+        else:
+            self.state_label.setText(i18n.tr("dash.state.working"))
+            self._set_job_state("busy")
         self._set_queue(len(self._pending_ids))
-        self._set_job_state("busy" if self.runner.running else "idle")
         if self.tray is not None and self._tray_menu is not None:
             self._tray_menu.clear()
             self._tray_menu.addAction(i18n.tr("tray.show"), self.show_normal)
@@ -496,6 +524,9 @@ class MainWindow(QMainWindow):
                 self.paths.save_state()
             self._shutdown_and_accept(event)
         elif tray_button is not None and clicked is tray_button:
+            if checkbox.isChecked():
+                self.paths.close_to_tray = True
+                self.paths.save_state()
             event.ignore()
             self.hide()
             if self.tray is not None:

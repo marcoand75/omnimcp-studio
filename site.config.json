@@ -1,0 +1,24 @@
+{
+  "standardVersion": "2.0",
+  "projectName": "OmniMCP-Studio",
+  "siteDir": "site",
+  "baseUrl": "https://marcoand75.github.io/omnimcp-studio/",
+  "languages": ["it", "en"],
+  "defaultLanguage": "it",
+  "mainSite": "https://marcoand75.github.io/",
+  "license": "MIT",
+  "licenseUrl": "https://github.com/marcoand75/omnimcp-studio/blob/main/LICENSE",
+  "repository": "https://github.com/marcoand75/omnimcp-studio",
+  "standard": "site/SITE_STANDARD.md",
+  "countersCommand": "pwsh -NoProfile -File tools/site_update.ps1",
+  "checkCommand": "python tools/check_site.py",
+  "analytics": {
+    "gtm": "GTM-NPNQKX73",
+    "ga4": "G-54SV2XXSHQ"
+  },
+  "deployment": {
+    "method": "github-actions",
+    "workflow": ".github/workflows/pages.yml",
+    "note": "Publishes the site/ directory on push to main when repository variable SITE_PUBLISH=\"true\"."
+  }
+}

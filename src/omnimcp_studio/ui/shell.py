@@ -131,6 +131,8 @@ class TopBar(QFrame):
     # ------------------------------------------------------------ lingua
     def retranslate(self) -> None:
         self.brand_label.setText(i18n.tr("shell.brand"))
+        self.menu_button.setToolTip(i18n.tr("shell.menu"))
+        self.menu_button.setAccessibleName(i18n.tr("shell.menu"))
         for button, key in zip(self._nav_buttons, self._tab_keys):
             text = i18n.tr(key)
             button.setText(text)
@@ -225,3 +227,6 @@ class ToastHost(QWidget):
 
     def _dismiss(self) -> None:
         self.toast.hide()
+
+    def retranslate(self) -> None:
+        self.toast.close_button.setAccessibleName(i18n.tr("shell.toast.dismiss"))

@@ -1,268 +1,229 @@
-# UI/UX Design System & Architectural Standard (2026) — Dual Theme & Multi-Language
-> **Target:** Desktop / Web Apps, Local AI Studios, Creative & Engineering Tools
-> **Estetica:** *Cyber-Editorial Precision* — Pulizia strutturale moderna ed elegante (stile Linear / Raycast / DaVinci Resolve) con accenti neon controllati, gerarchia visiva ad alto contrasto, supporto nativo **Doppio Tema (`dark` / `light`)** e **Doppia Lingua (`it` / `en`)**.
-> **Destinatario:** LLM / Coding Agent (istruzioni prescrittive per refactoring e generazione UI).
+# UI/UX Design System & Architectural Standard (2026) — Full Edition (Dark & Light · IT & EN)
+> **Target:** Desktop / Web Apps, Local AI Studios, Data/Telemetria, Editor & Engineering Tools
+> **Estetica:** *Cyber-Editorial Precision* — Struttura strumentale pulita, bordi nitidi `1px`, griglia `8pt`, supporto nativo **Doppio Tema (`dark` / `light`)** e **Doppia Lingua (`it` / `en`)**.
+> **Destinatario:** LLM / Coding Agent (specifica prescrittiva per implementazione e refactoring UI).
 
 ---
 
-## 1. Filosofia e Principi Non Negoziabili
-1. **Gerarchia prima della decorazione:** Il cyberpunk in ambito produttivo non è caos cromatico né font illeggibili; è **precisione strumentale** con superfici coerenti (`dark` per sessioni prolungate e ambienti scuri, `light` per ambienti luminosi e leggibilità editoriale), bordi nitidi da `1px`, dati telemetrici in monospace e accenti luminosi usati **esclusivamente** per stato attivo, focus e CTA primaria.
-2. **Parità funzionale e di contrasto tra temi:** Il cambio tema (`dark` ↔ `light`) non deve limitarsi a invertire bianco e nero: ogni superficie, bordo, ombra, grafico (`canvas`), badge e accento deve essere calibrato per mantenere un contrasto leggibile (`>= 4.5:1` per il testo normale) senza abbagliamenti né grigi spenti.
-3. **Densità adattiva (Progressive Disclosure):** Mostra subito solo ciò che serve al task corrente. Parametri avanzati, log di sistema e debug vivono in drawer collassabili, tab dedicate o modali contestuali.
-4. **Un solo fuoco primario per schermata:** Ogni vista deve avere **un'unica CTA primaria** ad alto contrasto. Tutte le altre azioni sono secondarie (`outline`/`surface`) o terziarie (`ghost`).
-5. **Feedback deterministico:** Nessuna azione deve sembrare "morta". Ogni click produce cambio di stato immediato (`hover` → `active` → `loading/progress` → `toast/badge`), con tempi stimati (ETA), stati discreti e messaggi d'errore azionabili.
-6. **Coerenza spaziale (8pt Grid System):** Ogni padding, margin, gap e dimensione componente deve essere un multiplo di `4px` o `8px` (`4, 8, 12, 16, 24, 32, 48`).
+## 1. Filosofia e Regole Fondamentali
+1. **Gerarchia strumentale:** Il cyberpunk produttivo privilegia leggibilità, contrasto e ordine spatiale rispetto a decorazioni superflue. Gli accenti neon/saturi identificano solo stato attivo, focus e CTA primaria.
+2. **Parità Dark / Light:** Entrambi i temi sono progettati con variabili semantiche dedicate e contrasto verificato (`>= 4.5:1` sul testo normale). Mai invertire ciecamente i colori o lasciare overlay scuri/chiari che perdono contrasto sull'altro tema.
+3. **Bilinguismo nativo (`it` / `en`):** Tutte le etichette, intestazioni, tooltip, stati vuoti, messaggi di errore, `aria-label` e formattazioni (`Intl`) dipendono dalla lingua attiva salvata in `localStorage`.
+4. **Progressive disclosure:** Mostra subito i controlli essenziali; sposta opzioni avanzate, log dettagliati e configurazioni in sezioni collassabili, tab dedicate o modali.
+5. **Un solo fuoco primario per schermata:** Una sola CTA primaria per vista; azioni secondarie, ghost e distruttive hanno gerarchia distinta.
+6. **Feedback deterministico:** Ogni azione mostra stato intermedio (`hover`, `active`, `loading/progress`, `toast/badge`), gestione esplicita degli errori e stati vuoti orientati all'azione.
 
 ---
 
-## 2. Design Tokens (Dark & Light Theme)
+## 2. Design Tokens (Dark & Light)
 
-Definisci sempre le variabili semantiche in `:root` (default `dark`) e sovrascrivile in `[data-theme="light"]`. **Vietato** usare colori hex hardcoded nei componenti o nei disegni su `<canvas>` (leggi sempre i token tramite `getComputedStyle`).
+Definisci sempre tutte le variabili in `:root` / `[data-theme="dark"]` e `[data-theme="light"]`. **Divieto assoluto** di hex hardcoded nei componenti o nei disegni `<canvas>` (leggere sempre tramite `getComputedStyle`).
 
 ```css
 :root,
 [data-theme="dark"] {
-  /* === SURFACES === */
+  color-scheme: dark;
+
+  /* Surfaces */
   --bg-canvas: #090b10;
   --bg-surface-1: #0f131c;
   --bg-surface-2: #161b28;
   --bg-surface-3: #1e2536;
-  --bg-glass: rgba(15, 19, 28, 0.82);
+  --bg-glass: rgba(15, 19, 28, 0.84);
+  --bg-media-badge: rgba(9, 11, 16, 0.80);
 
-  /* === BORDERS & DIVIDERS === */
+  /* Borders & Focus */
   --border-subtle: rgba(148, 163, 184, 0.12);
   --border-default: rgba(148, 163, 184, 0.22);
   --border-focus: #38bdf8;
-  --border-glow: rgba(56, 189, 248, 0.35);
+  --border-glow: rgba(56, 189, 248, 0.22);
 
-  /* === TYPOGRAPHY === */
+  /* Typography */
   --text-primary: #f1f5f9;
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
   --text-on-accent: #ffffff;
+  --text-on-media: #f8fafc;
 
-  /* === ACCENTS === */
+  /* Accents */
   --accent-primary: #6366f1;
   --accent-primary-hover: #818cf8;
   --accent-cyan: #06b6d4;
   --accent-magenta: #ec4899;
   --accent-grad: linear-gradient(135deg, #6366f1 0%, #06b6d4 100%);
 
-  /* === SEMANTIC STATUS === */
+  /* Semantic Status */
   --status-success: #10b981;
   --status-success-bg: rgba(16, 185, 129, 0.14);
   --status-warning: #f59e0b;
   --status-warning-bg: rgba(245, 158, 11, 0.14);
   --status-danger: #ef4444;
   --status-danger-bg: rgba(239, 68, 68, 0.14);
+  --status-info: #38bdf8;
+  --status-info-bg: rgba(56, 189, 248, 0.14);
 
-  /* === TELEMETRY & CHARTS === */
-  --chart-vram: #818cf8;
-  --chart-ram: #10b981;
-  --chart-grid: rgba(148, 163, 184, 0.14);
+  /* Charts & Editors */
+  --chart-series-1: #818cf8;
+  --chart-series-2: #10b981;
+  --chart-series-3: #06b6d4;
+  --chart-area-1: rgba(129, 140, 248, 0.16);
+  --chart-area-2: rgba(16, 185, 129, 0.12);
+  --chart-grid: rgba(148, 163, 184, 0.13);
+  --editor-gutter-bg: #0c1018;
+  --editor-line-active: rgba(99, 102, 241, 0.10);
 
-  /* === GEOMETRY & ELEVATION === */
+  /* Elevation & Spacing */
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
   --radius-pill: 9999px;
+  --control-h: 36px;
+  --cta-h: 46px;
   --shadow-card: 0 6px 22px -6px rgba(0, 0, 0, 0.55);
-  --shadow-glow: 0 0 20px -4px rgba(99, 102, 241, 0.45);
+  --shadow-glow: 0 0 22px -4px rgba(99, 102, 241, 0.45);
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
 }
 
 [data-theme="light"] {
-  /* === SURFACES === */
+  color-scheme: light;
+
+  /* Surfaces */
   --bg-canvas: #f4f6fa;
   --bg-surface-1: #ffffff;
   --bg-surface-2: #eef2f7;
   --bg-surface-3: #e2e8f0;
-  --bg-glass: rgba(255, 255, 255, 0.86);
+  --bg-glass: rgba(255, 255, 255, 0.88);
+  --bg-media-badge: rgba(15, 23, 42, 0.80);
 
-  /* === BORDERS & DIVIDERS === */
+  /* Borders & Focus */
   --border-subtle: rgba(15, 23, 42, 0.08);
   --border-default: rgba(15, 23, 42, 0.16);
   --border-focus: #0891b2;
-  --border-glow: rgba(79, 70, 229, 0.25);
+  --border-glow: rgba(8, 145, 178, 0.18);
 
-  /* === TYPOGRAPHY === */
+  /* Typography */
   --text-primary: #0f172a;
   --text-secondary: #475569;
   --text-muted: #64748b;
   --text-on-accent: #ffffff;
+  --text-on-media: #f8fafc;
 
-  /* === ACCENTS (leggermente più saturi per contrasto su sfondi chiari) === */
+  /* Accents */
   --accent-primary: #4f46e5;
   --accent-primary-hover: #4338ca;
   --accent-cyan: #0891b2;
   --accent-magenta: #db2777;
   --accent-grad: linear-gradient(135deg, #4f46e5 0%, #0891b2 100%);
 
-  /* === SEMANTIC STATUS === */
+  /* Semantic Status */
   --status-success: #059669;
   --status-success-bg: rgba(5, 150, 105, 0.11);
   --status-warning: #d97706;
   --status-warning-bg: rgba(217, 119, 6, 0.12);
   --status-danger: #dc2626;
   --status-danger-bg: rgba(220, 38, 38, 0.11);
+  --status-info: #0284c7;
+  --status-info-bg: rgba(2, 132, 199, 0.11);
 
-  /* === TELEMETRY & CHARTS === */
-  --chart-vram: #4f46e5;
-  --chart-ram: #059669;
+  /* Charts & Editors */
+  --chart-series-1: #4f46e5;
+  --chart-series-2: #059669;
+  --chart-series-3: #0891b2;
+  --chart-area-1: rgba(79, 70, 229, 0.12);
+  --chart-area-2: rgba(5, 150, 105, 0.10);
   --chart-grid: rgba(15, 23, 42, 0.09);
+  --editor-gutter-bg: #f8fafc;
+  --editor-line-active: rgba(79, 70, 229, 0.07);
 
-  /* === GEOMETRY & ELEVATION === */
+  /* Elevation */
   --shadow-card: 0 4px 16px -4px rgba(15, 23, 42, 0.08);
-  --shadow-glow: 0 8px 20px -6px rgba(79, 70, 229, 0.35);
+  --shadow-glow: 0 8px 20px -6px rgba(79, 70, 229, 0.32);
 }
 
 ```
 
 ---
 
-## 3. Standard Doppio Tema (`dark` / `light`) e Doppia Lingua (`it` / `en`)
+## 3. Standard Componenti Universali (Ogni Tipo di App)
 
-### 3.1 Gestione Doppio Tema
+### 3.1 Tabelle Dati (`Data Table`)
 
-* **Inizializzazione pre-paint:** applica `data-theme` su `<html>` in uno script sincrono nell `<head>` leggendo `localStorage` (con fallback su `window.matchMedia('(prefers-color-scheme: dark)')`) prima del primo render, così da evitare flash bianco/nero (*FOUC*).
-* **Persistenza e controllo:** salva la scelta in `localStorage` (`app-theme`) e aggiorna `document.documentElement.setAttribute('data-theme', theme)`. Il pulsante di switch deve mostrare sempre chiaramente l'azione o lo stato corrente con `aria-pressed` e `aria-label` tradotti.
-* **Overlay, badge e media:** evita overlay scuri fissi (`rgba(0,0,0,0.8)`) sulle card in tema chiaro; usa superfici legate ai token (`var(--bg-glass)` o badge semantici) e aggiungi `color-scheme: dark` / `color-scheme: light` sul root per allineare scrollbar, input nativi e `<select>`.
+* **Struttura:** wrapper con `overflow-x: auto`, bordo `1px solid var(--border-subtle)`, `border-radius: var(--radius-md)`, `background: var(--bg-surface-1)`.
+* **Header (`<thead>`):** sfondo `var(--bg-surface-2)`, testo `11px` uppercase `600` (`--text-secondary`), `height: 38px`. Colonne ordinabili con pulsante `<button>` accessibile (`aria-sort="ascending" | "descending" | "none"`) e indicatore direzionale.
+* **Righe (`<tbody> tr`):** `height: 44px`, bordo inferiore `1px solid var(--border-subtle)`. Hover su `var(--bg-surface-2)`. Evidenziazione selezione con bordo/sfondo `var(--status-info-bg)`.
+* **Allineamento & Tipografia:** ID, codici, date, numeri e durate in `--font-mono` con `font-variant-numeric: tabular-nums` e allineamento a destra per valori numerici.
+* **Status Pill:** `display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: var(--radius-pill); font-family: var(--font-mono); font-size: 11px; font-weight: 600;` con colori semantici (`success`, `warning`, `danger`, `info`).
+* **Azioni riga:** raggruppate a destra (`gap: 6px`), pulsanti compatti (`28px–32px`) con `aria-label` esplicito (es. *"Riesegui job #00421"* / *"Rerun job #00421"*).
 
-### 3.2 Gestione Doppia Lingua (`it` / `en`)
+### 3.2 Grafici e Telemetria (`Charts & Sparklines`)
 
-* **Fonte unica di traduzione:** centralizza tutte le stringhe visibili in un dizionario/JSON strutturato per chiave (`section.key`) con varianti `it` ed `en`. Evita stringhe UI cablate dentro la logica di rendering.
-* **Persistenza e attributo `lang`:** salva la lingua in `localStorage` (`app-lang`), imposta `document.documentElement.setAttribute('lang', lang)` e riapplica traduzioni, `placeholder`, `title`/`aria-label`, formattazione date/numeri (`Intl.DateTimeFormat` / `Intl.NumberFormat`) e componenti dinamici (`stepper`, tabelle, `about`, messaggi di stato).
-* **Lunghezza testo e layout:** le frasi in italiano sono mediamente il `15–25%` più lunghe di quelle in inglese. Progetta bottoni, tab e card con `min-width` / `gap` adeguati, `white-space: nowrap` solo dove sicuro e troncatura controllata (`text-overflow: ellipsis`) con attributo `title` completo dove necessario.
-* **Fallback sicuro:** se manca una chiave nella lingua attiva, ripiega sulla lingua secondaria o sulla chiave stessa senza mai mostrare `undefined` o `null`.
+* **Librerie o `<canvas>` custom:** scalare sempre per `window.devicePixelRatio` e ridimensionare con `ResizeObserver` per evitare sfocature o canvas schiacciati.
+* **Colori e aree:** leggere `--chart-series-1/2/3`, `--chart-area-1/2` e `--chart-grid` dal tema attivo. Usare linee da `2px` (`lineCap = "round"`, `lineJoin = "round"`) con area sfumata sottostante opzionale e punto finale evidenziato.
+* **Assi, legenda e tooltip:** griglia discreta, unità di misura esplicite (`MB`, `GB`, `s`, `%`), legenda leggibile con swatch colorati e tooltip/lettura corrente con `tabular-nums` (niente salti orizzontali durante l'aggiornamento).
 
----
+### 3.3 Editor di Testo, Codice e Prompt (`Code / Prompt Editor`)
 
-## 4. Tipografia e Gerarchia Testuale
+* **Contenitore:** `background: var(--bg-surface-1)`, `border: 1px solid var(--border-default)`, `border-radius: var(--radius-md)`, `overflow: hidden`.
+* **Toolbar superiore:** altezza `40px`, sfondo `var(--bg-surface-2)`, bordo inferiore `1px solid var(--border-subtle)`. Contiene nome file/schema a sinistra e azioni a destra (`Formatta`, `Copia`, `Valida`, `Espandi`) con altezza `28px–30px`.
+* **Gutter (numeri di riga) + Area testo:** opzionale per editor strutturati/codice (`--editor-gutter-bg`, `--text-muted`, `--font-mono`). Area editabile in `--font-mono`, `13px`, `line-height: 1.55`, `tab-size: 2`, `:focus-visible` su bordo/glow, contatore caratteri/token/righe in footer o toolbar.
+* **Validazione:** mostrare badge o barra di esito sintattico/strutturale (es. sezioni obbligatorie, delimitatori o JSON/YAML/prompt syntax) senza bloccare la digitazione libera.
 
-* **Font UI (`--font-sans`):** usato per titoli, label, pulsanti, descrizioni e istruzioni.
-* **Font Telemetria (`--font-mono`):** obbligatorio per numeri, VRAM/RAM, timer, ETA, percentuali, ID job, tag (`<Picture 1>`), percorsi file e console log. Usare sempre `font-variant-numeric: tabular-nums` per evitare salti visivi durante l'aggiornamento dei contatori.
-* **Scala dimensionale rigorosa (mai scendere sotto `11px` per testo leggibile):**
-* **Page / App Title:** `15px–16px`, weight `700`, tracking `-0.01em`.
-* **Section / Card Header:** `13px–14px`, weight `600`, colore `--text-primary`.
-* **Form Label:** `11px`, weight `600`, `text-transform: uppercase`, `letter-spacing: 0.05em`, colore `--text-secondary`.
-* **Body / Input Value:** `13px`, weight `400–500`, `line-height: 1.45`.
-* **Helper / Hint Text:** `11.5px`, colore `--text-muted`, max 1 riga sotto l'input.
-* **Micro-badge / Tag:** `11px` monospace, weight `600`.
+### 3.4 Radio Button, Segmented Radio Group e Checkbox
 
-
-
----
-
-## 5. Architettura del Layout e Navigazione
-
-### 5.1 Shell Applicativa (3 Zone Fisse)
-
-1. **Top Bar (`height: 48px`):**
-* **Sinistra:** Logo badge (`28x28px`) + Nome App + Version pill.
-* **Centro:** Navigazione principale (Tab bar orizzontale pulita). Max 5–6 voci.
-* **Destra:** Telemetria compatta live (stato motore + VRAM + RAM) + switch tema (`dark`/`light`) e lingua (`IT`/`EN`).
+* **Radio Button custom (`role="radio"` / `<input type="radio">`) + Segmented Group:**
+* Radio singolo: cerchio `16px–18px` con bordo `1.5px solid var(--border-default)`; quando selezionato (`checked`), bordo `--accent-primary` e pallino interno `8px` in `--accent-primary` (o `--accent-cyan`).
+* **Segmented Radio Group** (es. formati `9:16` / `16:9` / `1:1` o modalità): gruppo `display: inline-flex` con `role="radiogroup"`, opzioni con `role="radio"` e `aria-checked`, altezza `36px`, separatori `1px solid var(--border-default)`, stato attivo evidenziato con sfondo `--bg-surface-3` e bordo/testo `--accent-cyan` o `--accent-primary`.
 
 
-2. **Workspace Area (`flex: 1`, `max-width: 1440px`, `padding: 16px`):**
-* **Layout Master-Detail / Split 60/40 (`grid-template-columns: minmax(0, 7fr) minmax(0, 5fr)`):**
-* **Colonna Sinistra (Input & Controllo):** Wizard a step o form raggruppati per dominio logico.
-* **Colonna Destra (Monitoraggio & Output, `position: sticky; top: 16px`):** Risorse live, pipeline di esecuzione, coda job e player/anteprima risultato. Sempre visibile senza dover scrollare.
+* **Checkbox custom:** quadrato `16px–18px`, `border-radius: 4px`, spunta chiara su sfondo `--accent-primary` quando attivo.
+
+### 3.5 Select, Input, Pulsanti, Modali e Toast
+
+* **Input & Select:** altezza fissa `var(--control-h)` (`36px`), `padding: 0 12px`, `border-radius: var(--radius-sm)`, sfondo `var(--bg-surface-2)`, bordo `1px solid var(--border-default)`.
+* **Pulsanti:**
+* *Primary CTA:* `height: var(--cta-h)` (`46px`), `background: var(--accent-grad)`, `color: var(--text-on-accent)`, `font-weight: 700`, `box-shadow: var(--shadow-glow)`. Max 1 per vista.
+* *Secondary:* `height: var(--control-h)` (`36px`), `background: var(--bg-surface-2)`, `border: 1px solid var(--border-default)`, `color: var(--text-primary)`.
+* *Ghost:* `background: transparent`, `color: var(--text-secondary)`, hover `var(--bg-surface-2)`.
+* *Danger:* `background: var(--status-danger-bg)`, `border: 1px solid var(--status-danger)`, `color: var(--status-danger)`.
 
 
-* **Responsive:** Sotto `1024px` collassa in colonna singola (`1fr`).
-
-
-3. **Status Footer (`height: 28px`):**
-* Stato connessione backend/WebSocket, coda attiva e stato sintetico del job corrente.
-
-
-
-### 5.2 Regole per Menu e Tab
-
-* **Tab attive:** evidenziate con background `--bg-surface-3`, testo `--text-primary` e una linea inferiore o pill accentata (`2px solid var(--accent-cyan)`). Non usare gradienti pesanti su tutte le tab.
-* **Badge contatori:** se una tab ha elementi pendenti (es. `Coda (2)` o `Setup (!)`), mostrare un pill numerico compatto accanto al testo.
-* **Wizard / Stepper:**
-* Usare per flussi sequenziali con dipendenze (es. *Parametri → Media → Prompt → Verifica → Genera*).
-* Ogni step mostra chiaramente: **numero/check**, **titolo breve**, **stato** (`done`, `current`, `locked`).
-* Consentire navigazione libera tra gli step già sbloccati.
-
-
+* **Modali e Toast:** modali con overlay `rgba(0, 0, 0, 0.65)`, card `var(--bg-surface-1)` + `var(--shadow-card)`, chiusura con `Esc` e click su backdrop; toast in basso a destra con auto-dismiss `4s` per info/successo e chiusura manuale per errori.
 
 ---
 
-## 6. Standard dei Componenti UI
+## 4. Layout Master-Detail e Navigazione
 
-### 6.1 Pannelli e Card
-
-* Ogni card deve avere: `background: var(--bg-surface-1)`, `border: 1px solid var(--border-subtle)`, `border-radius: var(--radius-md)`, `padding: 16px`, `box-shadow: var(--shadow-card)`.
-* **Divisori interni:** preferire lo spazio (`gap: 12px` o `16px`) alle linee orizzontali (`<hr>`). Usare `border-top: 1px solid var(--border-subtle)` solo per separare l'header o il footer della card dal corpo.
-* **Raggruppamento campi:** mai più di 3–4 controlli per riga (`grid-template-columns: repeat(auto-fit, minmax(160px, 1fr))`).
-
-### 6.2 Input, Select e Controlli Form
-
-* **Altezza uniforme:** tutti gli `<input>`, `<select>` e pulsanti inline devono avere altezza fissa `36px` (`padding: 0 12px`) per allineamento orizzontale perfetto.
-* **Stati visivi obbligatori:**
-* `default`: `bg: var(--bg-surface-2)`, `border: 1px solid var(--border-default)`.
-* `hover`: `border-color: var(--text-muted)`.
-* `focus-visible`: `border-color: var(--border-focus)`, `box-shadow: 0 0 0 3px var(--border-glow)`, `outline: none`.
-* `disabled`: `opacity: 0.45`, `cursor: not-allowed`.
-
-
-* **Toggle / Chip selezionabili:** usare per opzioni booleane o scelte multiple rapide (es. *Anteprima Live*, *Conserva Volto*). Stato attivo: bordo `--accent-cyan`, sfondo `rgba(6, 182, 212, 0.12)` (o `rgba(8, 145, 178, 0.12)` in light), icona check visibile.
-
-### 6.3 Gerarchia dei Pulsanti
-
-1. **Primary CTA (1 per vista):** `background: var(--accent-grad)`, testo `var(--text-on-accent)`, `font-weight: 700`, `height: 44px` (o `48px` per azione finale), `box-shadow: var(--shadow-glow)`.
-2. **Secondary Action:** `background: var(--bg-surface-2)`, `border: 1px solid var(--border-default)`, testo `--text-primary`, `height: 36px`.
-3. **Ghost / Utility:** `background: transparent`, testo `--text-secondary`, hover `--bg-surface-2`.
-4. **Destructive (Stop / Elimina):** `background: var(--status-danger-bg)`, `border: 1px solid rgba(239, 68, 68, 0.4)`, testo `--status-danger`. Mai rosso pieno salvo conferma modale irreversibile.
-
-### 6.4 Media Card & Asset Grid (Upload / Reference)
-
-* Griglia responsive `repeat(auto-fill, minmax(150px, 1fr))`, `gap: 10px`.
-* Ogni card mostra:
-* **Top-left:** Badge indice/tag in monospace (`<Picture 1>`) su sfondo scuro semi-opaco (`rgba(9, 11, 16, 0.78)` con `color: #f8fafc` e `backdrop-filter: blur(4px)`), leggibile sia su foto chiare che scure.
-* **Top-right:** Pulsante rimozione (`22x22px`), visibile su hover/focus.
-* **Bottom:** Controllo ruolo (`<select>` compatto) + azione rapida (`+ tag`).
-
-
-* **Empty State:** box con bordo tratteggiato (`1px dashed var(--border-default)`), icona, istruzione chiara e area interamente cliccabile / drag-and-drop.
-
-### 6.5 Telemetria, Progress e Stato Pipeline
-
-* **Pipeline a fasi (Stepper orizzontale):** segmenti separati da `4px` che mostrano chiaramente fase completata (`--status-success`), in corso (`--accent-cyan` con animazione discreta) e in attesa (`--bg-surface-3`).
-* **Metriche critiche (VRAM / RAM / ETA):** usare card KPI compatte (`2x2` o `3x1`) con etichetta uppercase `11px` sopra e valore monospace `14px` bold (`tabular-nums`) sotto.
-* **Toast Notifications:** posizionati in basso a destra, auto-dismiss dopo `4s` per info/successo, persistenti (con pulsante chiusura) per errori critici.
+* **Top Bar (`48px`):** brand + versione a sinistra, tab navigazione al centro (max 5–6 voci), telemetria compatta + toggle tema (`dark`/`light`) + toggle lingua (`IT`/`EN`) a destra.
+* **Workspace Split 60/40 (`minmax(0, 7fr) minmax(0, 5fr)`):** colonna sinistra per configurazione/wizard/editor/tabelle; colonna destra (`position: sticky; top: 16px`) per risorse, avanzamento, coda e output. Collassa a `1fr` sotto `1024px`.
+* **Footer (`28px`):** stato connessione/motore, contatore coda e stato job sintetico.
 
 ---
 
-## 7. Regole UX, Doppio Tema, Doppia Lingua & Accessibilità (Checklist per l'AI)
+## 5. Checklist Obbligatoria Pre-Consegna (Per l'AI)
 
-Prima di finalizzare qualsiasi modifica o schermata, verifica questi requisiti:
-
-* [ ] **Doppio tema completo (`dark` / `light`):** entrambi i temi usano i token CSS, mantengono alto contrasto su testo, bordi, tabelle, modali e grafici `<canvas>`, e persistono in `localStorage` senza flash iniziale.
-* [ ] **Doppia lingua completa (`it` / `en`):** tutte le etichette, pulsanti, hint, messaggi di stato, errori, `aria-label` e componenti dinamici sono tradotti e aggiornati istantaneamente allo switch lingua, tenendo conto delle diverse lunghezze testuali.
-* [ ] **Zero gergo tecnico esposto inutilmente:** traduci nomi di nodi o parametri interni in etichette comprensibili all'utente, lasciando i dettagli tecnici nei tooltip o nei log.
-* [ ] **Prevenzione errori (Guardrails):** disabilita i pulsanti di avanzamento/generazione quando mancano prerequisiti, spiegando il motivo con un hint inline (es. *"Carica almeno 1 immagine per continuare"* / *"Upload at least 1 image to continue"*).
-* [ ] **Navigazione da tastiera:** ogni controllo interattivo deve essere raggiungibile via `Tab`, con `:focus-visible` ben visibile; `Esc` chiude sempre modali e drawer.
-* [ ] **Stati vuoti significativi:** nessuna tabella, lista o player deve apparire come un riquadro vuoto rotto; mostra sempre un messaggio orientato all'azione.
-* [ ] **Protezione dati in ingresso:** sanitizza sempre gli input utente prima di interpolarli in prompt, comandi o DOM (`escapeHtml`).
-* [ ] **Separazione responsabilità:** mantieni token CSS, dizionario i18n, logica di dominio/state e rendering DOM ben disaccoppiati e modulari.
+* [ ] **Doppio tema (`dark` / `light`):** entrambi i temi definiti con variabili semantiche, contrasto leggibile, `color-scheme` impostato, zero hex hardcoded nei componenti/canvas e persistenza senza flash iniziale.
+* [ ] **Doppia lingua (`it` / `en`):** tutte le stringhe UI, tabelle, grafici/legende, editor, modali, toast e attributi `aria-*` sono localizzati e si aggiornano subito al cambio lingua.
+* [ ] **Componenti completi:** tabelle ordinabili con status pill, grafici DPI-aware con legenda e valori `tabular-nums`, editor con toolbar/contatori, radio/segmented group e form allineati a `36px`.
+* [ ] **Accessibilità & Guardrails:** navigazione da tastiera (`Tab`, `Esc`, `:focus-visible`), pulsanti disabilitati con spiegazione chiara quando mancano prerequisiti, stati vuoti utili e input sanitizzati (`escapeHtml`).
+* [ ] **Nessuna regressione funzionale:** mantieni invariati flussi, API, eventi e logica di dominio esistenti.
 
 ---
 
-## 8. Prompt Operativo da Passare all'AI per Refactoring UI
-
-Copia e incolla questo blocco quando chiedi a un modello AI di aggiornare o creare un'interfaccia:
+## 6. Prompt Operativo da Passare all'AI
 
 ```text
-Applica rigorosamente lo standard definito nel documento "UI/UX Design System & Architectural Standard (2026) — Dual Theme & Multi-Language":
-1. Usa esclusivamente i Design Tokens CSS semantici per entrambi i temi (:root / [data-theme="dark"] e [data-theme="light"]), senza colori hex hardcoded nei componenti o nei canvas.
-2. Garantisci supporto completo a doppio tema (dark e light con persistenza e zero FOUC) e doppia lingua (IT ed EN su tutte le stringhe, attributi accessibili e formattazioni).
-3. Mantieni uno stile Cyber-Editorial moderno ed elegante: bordi nitidi da 1px, spaziatura su griglia 8pt, font sans-serif per la UI e font monospace (tabular-nums) per telemetria, ID, tag e contatori.
-4. Struttura il layout in Master-Detail (controlli a sinistra, monitoraggio/anteprima sticky a destra) con gerarchia visiva chiara e un'unica CTA primaria per vista.
-5. Garantisci altezze uniformi (36px) per input/select/pulsanti inline, stati :focus-visible evidenti, empty states informativi e feedback di avanzamento deterministico.
-6. Non rimuovere né alterare alcuna logica funzionale o endpoint API esistente; migliora solo struttura, usabilità, chiarezza visiva, bilinguismo, bitematismo e pulizia del codice.
+Applica rigorosamente lo standard "UI/UX Design System & Architectural Standard (2026) — Full Edition (Dark & Light · IT & EN)":
+1. Usa esclusivamente i Design Tokens CSS semantici per :root / [data-theme="dark"] e [data-theme="light"] (inclusi --chart-series-*, --editor-*, --status-*, --bg-media-badge), senza colori hex hardcoded nei componenti o nei canvas.
+2. Implementa o completa il supporto a doppio tema (dark e light con persistenza e zero FOUC) e doppia lingua (IT ed EN su tutte le etichette, tabelle, toolbar editor, grafici, modali, toast e attributi aria-*).
+3. Applica gli standard per tabelle dati (header ordinabili, status pill, tabular-nums), grafici/sparkline (DPI-aware, legenda, unità chiare), editor di testo/codice/prompt (toolbar, righe/contatori, validazione) e controlli radio/segmented/checkbox/input allineati (altezza 36px, griglia 8pt).
+4. Mantieni layout Master-Detail (controlli/contenuti a sinistra, monitoraggio/anteprima sticky a destra), un'unica CTA primaria per vista, :focus-visible evidente, chiusura modali con Esc, stati vuoti informativi e sanitizzazione input.
+5. Non alterare alcuna logica funzionale, payload o endpoint esistente; migliora solo struttura, usabilità, coerenza visiva, bilinguismo, bitematismo e pulizia del codice.
 
 ```
 
 ```
+
+### Verifica coerenza e casi limite
+* **Grafici e ridimensionamento dinamico:** se il contenitore di un `<canvas>` cambia larghezza durante il passaggio da layout split a colonna singola o al toggle tema, ridisegnare il grafico sull'evento `ResizeObserver` e sul cambio `data-theme` evita linee stirate o colori desincronizzati dal tema.
+* **Tabelle con molte colonne su schermi medi:** senza `overflow-x: auto` sul wrapper e `white-space: nowrap` sulle celle compatte (ID, stato, data, azioni), le colonne tendono a schiacciarsi e andare a capo in modo disordinato; limitare le colonne principali a 5–7 nelle viste compatte migliora la leggibilità.

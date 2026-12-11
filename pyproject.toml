@@ -1,6 +1,6 @@
 [project]
 name = "omnimcp-studio"
-version = "1.0.0"
+version = "1.1.0"
 description = "OmniMCP-Studio - GUI di gestione completa per OmniMCP (server, config, indice, statistiche)"
 readme = "README.md"
 requires-python = ">=3.12"

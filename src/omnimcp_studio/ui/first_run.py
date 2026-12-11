@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QFileDialog,
-    QFormLayout,
+    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -143,6 +143,11 @@ class PrereqPage(QDialog):
         self.tree.setColumnCount(3)
         self.tree.setRootIsDecorated(False)
         self.tree.setAlternatingRowColors(True)
+        self.tree.setHeaderLabels([
+            i18n.tr("prereq.col.check"),
+            i18n.tr("prereq.col.status"),
+            i18n.tr("prereq.col.detail"),
+        ])
         root.addWidget(self.tree, 1)
 
         buttons = QHBoxLayout()
@@ -233,6 +238,7 @@ class SetupWizard(QWizard):
 
         self.setWindowTitle(i18n.tr("wizard.title"))
         self.setMinimumSize(680, 520)
+        self.setWizardStyle(QWizard.WizardStyle.ClassicStyle)
         self.setOption(QWizard.WizardOption.NoBackButtonOnStartPage, True)
 
         self.welcome_page = WelcomePage(self)
@@ -315,13 +321,16 @@ class _WizardPage(QWizardPage):
         self._labels.append((label, key))
         return label
 
-    def _group(self, key: str) -> tuple[QGroupBox, QFormLayout]:
+    def _group(self, key: str) -> tuple[QGroupBox, QGridLayout]:
         group = QGroupBox(i18n.tr(key))
         self.root.addWidget(group)
         self._groups = getattr(self, "_groups", [])
         self._groups.append((group, key))
-        form = QFormLayout(group)
-        return group, form
+        grid = QGridLayout(group)
+        grid.setColumnStretch(1, 1)
+        grid.setHorizontalSpacing(14)
+        grid.setVerticalSpacing(8)
+        return group, grid
 
     def retranslate(self) -> None:
         self.setTitle(i18n.tr(self.title_key))
@@ -341,21 +350,36 @@ class WelcomePage(_WizardPage):
             self.language.addItem(i18n.tr(f"set.lang.{code}"), code)
         index = self.language.findData(i18n.translator.language)
         self.language.setCurrentIndex(max(index, 0))
-        self.language.currentTextChanged.connect(self._change_language)
+        self.language.currentIndexChanged.connect(self._change_language)
         # Nota: niente campi "obbligatori" di QWizard (l'asterisco lascia il
         # pulsante Avanti disabilitato con le combo): la disponibilità è data
         # da isComplete(), esplicito e traducibile.
         self.registerField("language", self.language)
-        _, form = self._group("set.general")
-        form.addRow(self._label("wizard.language"), self.language)
+        _, grid = self._group("set.general")
+        grid.addWidget(self._label("wizard.language"), 0, 0)
+        grid.addWidget(self.language, 0, 1)
         self.root.addStretch(1)
 
     def isComplete(self) -> bool:
         return bool(self.language.currentData() or self.language.currentText())
 
-    def _change_language(self, code: str) -> None:
-        i18n.translator.set_language(code)
+    def _change_language(self, _index: int) -> None:
+        code = self.language.currentData()
+        if code:
+            i18n.translator.set_language(code)
         self.completeChanged.emit()
+
+    def retranslate(self) -> None:
+        super().retranslate()
+        self.language.blockSignals(True)
+        for idx in range(self.language.count()):
+            code = self.language.itemData(idx)
+            if code:
+                self.language.setItemText(idx, i18n.tr(f"set.lang.{code}"))
+        target = self.language.findData(i18n.translator.language)
+        if target >= 0 and self.language.currentIndex() != target:
+            self.language.setCurrentIndex(target)
+        self.language.blockSignals(False)
 
 
 class EnvironmentPage(_WizardPage):
@@ -382,10 +406,14 @@ class EnvironmentPage(_WizardPage):
         self.install_button = QPushButton(i18n.tr("wizard.env.install"))
         self.install_button.setObjectName("primary")
         self.install_button.clicked.connect(self._install)
-        self.root.addWidget(self.install_button)
+        install_row = QHBoxLayout()
+        install_row.addWidget(self.install_button)
+        install_row.addStretch(1)
+        self.root.addLayout(install_row)
 
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
+        self.log.setFont(theme.mono_font(9))
         self.root.addWidget(self.log, 1)
 
         self._runner = wizard.runner
@@ -480,7 +508,10 @@ class ServersPage(_WizardPage):
 
         self.create_button = QPushButton(i18n.tr("wizard.servers.create"))
         self.create_button.clicked.connect(self._create)
-        self.root.addWidget(self.create_button)
+        create_row = QHBoxLayout()
+        create_row.addWidget(self.create_button)
+        create_row.addStretch(1)
+        self.root.addLayout(create_row)
         self.root.addStretch(1)
         self._refresh()
 
@@ -538,17 +569,18 @@ class ConfigPage(_WizardPage):
         self.qdrant_path.setPlaceholderText("qdrant_data")
         self.registerField("qdrantPath", self.qdrant_path)
 
-        _, form = self._group("wizard.config.title")
-        self._forms = [(form, [
+        _, grid = self._group("wizard.config.title")
+        rows = [
             ("wizard.config.key", self.api_key),
             ("wizard.config.baseurl", self.base_url),
             ("wizard.config.descriptor", self.descriptor),
             ("wizard.config.embedding", self.embedding),
             ("wizard.config.index", self.index_name),
             ("wizard.config.qdrant", self.qdrant_path),
-        ])]
-        for key, widget in self._forms[0][1]:
-            form.addRow(self._label(key), widget)
+        ]
+        for row_idx, (key, widget) in enumerate(rows):
+            grid.addWidget(self._label(key), row_idx, 0)
+            grid.addWidget(widget, row_idx, 1)
 
     def _existing_env(self) -> dict:
         directory = Path(self.wizard_view.environment_page.deployment.text().strip()
@@ -569,11 +601,7 @@ class ConfigPage(_WizardPage):
 
     def retranslate(self) -> None:
         super().retranslate()
-        for form, rows in getattr(self, "_forms", []):
-            for row, (key, _) in enumerate(rows):
-                item = form.itemAt(row, QFormLayout.LabelRole)
-                if item is not None and item.widget() is not None:
-                    item.widget().setText(i18n.tr(key))
+        self.api_key.setPlaceholderText(i18n.tr("wizard.config.key.placeholder"))
 
 
 class SummaryPage(_WizardPage):

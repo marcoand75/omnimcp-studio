@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="it" data-section="infra">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title data-i18n-title="arch.title">Architettura — OmniMCP-Studio</title>
+  <meta name="description" data-i18n-description="arch.meta" content="Architettura a 5 livelli di OmniMCP-Studio: shell PySide6, Runner QProcess e LogBus, statistiche Qdrant-free, concorrenza multi-client HTTP e copie sincronizzate del motore." />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="canonical" href="https://marcoand75.github.io/omnimcp-studio/architecture.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="OmniMCP-Studio" />
+  <meta property="og:locale" content="it_IT" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:title" content="Architettura — OmniMCP-Studio" />
+  <meta property="og:description" content="Architettura a 5 livelli di OmniMCP-Studio: shell PySide6, Runner QProcess e LogBus, statistiche Qdrant-free, concorrenza multi-client HTTP e copie sincronizzate del motore." />
+  <meta property="og:url" content="https://marcoand75.github.io/omnimcp-studio/architecture.html" />
+  <meta property="og:image" content="https://marcoand75.github.io/omnimcp-studio/assets/img/og-cover.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Architettura — OmniMCP-Studio" />
+  <meta name="twitter:description" content="Architettura a 5 livelli di OmniMCP-Studio: shell PySide6, Runner QProcess e LogBus, statistiche Qdrant-free, concorrenza multi-client HTTP e copie sincronizzate del motore." />
+  <meta name="twitter:image" content="https://marcoand75.github.io/omnimcp-studio/assets/img/og-cover.svg" />
+  <script src="assets/theme-init.js"></script>
+  <!-- Google Tag Manager (GTM-NPNQKX73) + Analytics 4 (G-54SV2XXSHQ) -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NPNQKX73"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+  </script>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content" data-i18n="nav.skip">Vai al contenuto</a>
+
+  <header class="top" id="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true"><span class="dot"></span></span>
+        <span class="brand-name">omni<span class="accent">mcp-studio</span></span>
+      </a>
+
+      <button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="navLinks" data-i18n-attr="aria-label:nav.openMenu;title:nav.openMenu" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        <span class="menu-label">Menu</span>
+      </button>
+
+      <nav class="nav-links" id="navLinks" data-i18n-attr="aria-label:nav.label" aria-label="Navigazione principale">
+        <a class="nav-link nav-hub" href="https://marcoand75.github.io/" data-i18n="nav.hub">← Sito principale</a>
+        <a class="nav-link" href="index.html" data-i18n="nav.home">Panoramica</a>
+        <a class="nav-link" href="interface.html" data-i18n="nav.ui">Interfaccia</a>
+        <a class="nav-link active" href="architecture.html" aria-current="page" data-i18n="nav.arch">Architettura</a>
+        <a class="nav-link" href="setup.html" data-i18n="nav.setup">Setup &amp; Modelli</a>
+        <a class="nav-link" href="releases.html" data-i18n="nav.releases">Release &amp; Test</a>
+        <a class="nav-link" href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer" data-i18n="nav.engine">OmniMCP Engine</a>
+        <a class="nav-link" href="https://github.com/marcoand75/omnimcp-studio" target="_blank" rel="noopener noreferrer" data-i18n="nav.github">GitHub</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="ctrl-btn lang-btn" id="langBtn" type="button" data-i18n-attr="aria-label:lang.switchToEn;title:lang.switchToEn" hidden>
+          <span data-lang-code="it" class="is-current">IT</span>
+          <span class="lang-divider" aria-hidden="true">/</span>
+          <span data-lang-code="en">EN</span>
+        </button>
+        <button class="ctrl-btn theme-btn" id="themeBtn" type="button" data-theme="dark" aria-pressed="false" data-i18n-attr="aria-label:theme.switchToLight;title:theme.switchToLight" hidden>
+          <span class="theme-icon" aria-hidden="true"></span>
+          <span class="theme-text" data-i18n="theme.dark">Scuro</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="page-head">
+      <div class="wrap">
+        <div class="eyebrow">
+          <span class="it">5 Livelli · QProcess · Qdrant-Free Telemetry</span>
+          <span class="en">5 Layers · QProcess · Qdrant-Free Telemetry</span>
+        </div>
+        <h1>
+          <span class="it">Architettura &amp; orchestrazione runtime</span>
+          <span class="en">Architecture &amp; runtime orchestration</span>
+        </h1>
+        <p class="lead">
+          <span class="it">Come OmniMCP-Studio orchestra il motore sottostante <a href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer">OmniMCP Engine</a> separando UI reattiva PySide6, esecuzione isolata dei sottoprocessi (<code>Runner</code> + <code>LogBus</code>), telemetria passiva senza lock Qdrant e doppio deployment <code>vendor/omnimcp</code> &amp; <code>omnimcp/</code>.</span>
+          <span class="en">How OmniMCP-Studio orchestrates the underlying <a href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer">OmniMCP Engine</a> by decoupling its PySide6 UI shell, isolated subprocess lifecycle (<code>Runner</code> + <code>LogBus</code>), Qdrant-free log telemetry and synchronized engine copies (<code>vendor/omnimcp</code> &amp; <code>omnimcp/</code>).</span>
+        </p>
+      </div>
+    </section>
+
+    <section id="topology">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>
+            <span class="it">Mappa interattiva a 5 livelli</span>
+            <span class="en">Interactive 5-layer topology</span>
+          </h2>
+          <p class="section-lead">
+            <span class="it">Clicca su un nodo del diagramma o sulle schede sottostanti per ispezionarne i moduli Python e i confini di sicurezza.</span>
+            <span class="en">Select any diagram node or layer tab below to inspect Python modules and isolation boundaries.</span>
+          </p>
+        </div>
+
+        <div class="diagram-box reveal">
+          <svg class="svg-diagram" viewBox="0 0 960 220" role="img" aria-labelledby="archDiagramTitle" style="width:100%;height:auto;display:block;margin-bottom:18px;">
+            <title id="archDiagramTitle">OmniMCP-Studio 5-Layer Architecture Diagram</title>
+            <g fill="none" stroke="var(--line-3)" stroke-width="2" stroke-dasharray="5 4">
+              <line x1="176" y1="110" x2="204" y2="110" />
+              <line x1="364" y1="110" x2="392" y2="110" />
+              <line x1="552" y1="110" x2="580" y2="110" />
+              <line x1="740" y1="110" x2="768" y2="110" />
+            </g>
+
+            <g class="diagram-node" role="button" tabindex="0" data-tab-target="layer-ui" style="cursor:pointer;">
+              <rect x="16" y="42" width="160" height="136" rx="12" fill="var(--bg-2)" stroke="var(--sec-a)" stroke-width="1.5" />
+              <text x="32" y="70" fill="var(--sec-a)" font-size="11" font-family="var(--mono)" font-weight="700">L1 · PYSIDE6 UI</text>
+              <text x="32" y="96" fill="var(--text)" font-size="14" font-weight="700">StudioWindow</text>
+              <text x="32" y="120" fill="var(--text-dim)" font-size="11.5">6 Views + SetupWizard</text>
+              <text x="32" y="140" fill="var(--text-dim)" font-size="11.5">ThemePalette &amp; i18n</text>
+            </g>
+
+            <g class="diagram-node" role="button" tabindex="0" data-tab-target="layer-runner" style="cursor:pointer;">
+              <rect x="204" y="42" width="160" height="136" rx="12" fill="var(--bg-2)" stroke="var(--line-3)" stroke-width="1.5" />
+              <text x="220" y="70" fill="var(--sec-a)" font-size="11" font-family="var(--mono)" font-weight="700">L2 · ORCHESTRATOR</text>
+              <text x="220" y="96" fill="var(--text)" font-size="14" font-weight="700">Runner &amp; LogBus</text>
+              <text x="220" y="120" fill="var(--text-dim)" font-size="11.5">QProcess UTF-8 Pipes</text>
+              <text x="220" y="140" fill="var(--text-dim)" font-size="11.5">Daemon + Batch Tasks</text>
+            </g>
+
+            <g class="diagram-node" role="button" tabindex="0" data-tab-target="layer-config" style="cursor:pointer;">
+              <rect x="392" y="42" width="160" height="136" rx="12" fill="var(--bg-2)" stroke="var(--line-3)" stroke-width="1.5" />
+              <text x="408" y="70" fill="var(--sec-a)" font-size="11" font-family="var(--mono)" font-weight="700">L3 · STATE &amp; LLM</text>
+              <text x="408" y="96" fill="var(--text)" font-size="14" font-weight="700">Config &amp; Models</text>
+              <text x="408" y="120" fill="var(--text-dim)" font-size="11.5">state.json + .env (.bak)</text>
+              <text x="408" y="140" fill="var(--text-dim)" font-size="11.5">llama.cpp / Ollama / vLLM</text>
+            </g>
+
+            <g class="diagram-node" role="button" tabindex="0" data-tab-target="layer-engine" style="cursor:pointer;">
+              <rect x="580" y="42" width="160" height="136" rx="12" fill="var(--bg-2)" stroke="var(--line-3)" stroke-width="1.5" />
+              <text x="596" y="70" fill="var(--sec-a)" font-size="11" font-family="var(--mono)" font-weight="700">L4 · ROUTER HTTP</text>
+              <text x="596" y="96" fill="var(--text)" font-size="14" font-weight="700">OmniMCP Engine</text>
+              <text x="596" y="120" fill="var(--text-dim)" font-size="11.5">127.0.0.1:18000/mcp</text>
+              <text x="596" y="140" fill="var(--text-dim)" font-size="11.5">Qdrant + mcp==1.22.0</text>
+            </g>
+
+            <g class="diagram-node" role="button" tabindex="0" data-tab-target="layer-clients" style="cursor:pointer;">
+              <rect x="768" y="42" width="176" height="136" rx="12" fill="var(--bg-2)" stroke="var(--line-3)" stroke-width="1.5" />
+              <text x="784" y="70" fill="var(--sec-a)" font-size="11" font-family="var(--mono)" font-weight="700">L5 · CLIENTS &amp; TOOLS</text>
+              <text x="784" y="96" fill="var(--text)" font-size="14" font-weight="700">IDE &amp; MCP Mesh</text>
+              <text x="784" y="120" fill="var(--text-dim)" font-size="11.5">opencode / VS Code / CLI</text>
+              <text x="784" y="140" fill="var(--text-dim)" font-size="11.5">mcp/ + stdio / HTTP</text>
+            </g>
+          </svg>
+
+          <div class="topo-grid">
+            <button class="topo-node is-active" type="button" data-tab-target="layer-ui" aria-pressed="true">
+              <span class="topo-layer">L1 · Presentation</span>
+              <span class="topo-name">StudioWindow Shell</span>
+            </button>
+            <button class="topo-node" type="button" data-tab-target="layer-runner" aria-pressed="false">
+              <span class="topo-layer">L2 · Process IPC</span>
+              <span class="topo-name">Runner &amp; LogBus</span>
+            </button>
+            <button class="topo-node" type="button" data-tab-target="layer-config" aria-pressed="false">
+              <span class="topo-layer">L3 · Persistence</span>
+              <span class="topo-name">Config &amp; Local LLM</span>
+            </button>
+            <button class="topo-node" type="button" data-tab-target="layer-engine" aria-pressed="false">
+              <span class="topo-layer">L4 · Semantic Core</span>
+              <span class="topo-name">Engine (:18000)</span>
+            </button>
+            <button class="topo-node" type="button" data-tab-target="layer-clients" aria-pressed="false">
+              <span class="topo-layer">L5 · Downstream</span>
+              <span class="topo-name">AI Clients &amp; MCP</span>
+            </button>
+          </div>
+        </div>
+
+        <div data-tabs style="margin-top: 24px;">
+          <div class="tab-bar" role="tablist" aria-label="Architecture layers">
+            <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="layer-ui">L1 · Shell UI</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="layer-runner">L2 · Runner &amp; LogBus</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="layer-config">L3 · Config &amp; Modelli</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="layer-engine">L4 · Engine Policy</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="layer-clients">L5 · Multi-Client HTTP</button>
+          </div>
+
+          <div class="tab-panel active" role="tabpanel" data-tab="layer-ui">
+            <div class="callout">
+              <h3><code>ui/shell.py</code>, <code>theme.py</code> &amp; <code>i18n.py</code></h3>
+              <p>
+                <span class="it">Finestra principale senza dipendenze bloccanti dal motore: all'avvio <code>app.py</code> valuta <code>check_prerequisites()</code>, mostra se necessario il wizard o la finestra di diagnostica, quindi monta lo stack delle 6 viste con cambio lingua/tema runtime (<code>retranslate()</code> + <code>apply_theme()</code>).</span>
+                <span class="en">Main shell strictly decoupled from engine blocking loops: <code>app.py</code> runs <code>check_prerequisites()</code> at boot, launches the prereq check or wizard when needed, then mounts the 6 views with live <code>retranslate()</code> and <code>apply_theme()</code> support.</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" data-tab="layer-runner" hidden>
+            <div class="callout">
+              <h3><code>runner.py</code> &amp; <code>logbus.py</code></h3>
+              <p>
+                <span class="it">Gestisce due canali asincroni distinti su <code>QProcess</code>: il processo daemon persistente (<code>serve</code> HTTP/stdio) e i task batch puntuali (indicizzazione Qdrant, <code>check-index</code>, debug query). Forza <code>PYTHONIOENCODING=utf-8</code> e <code>PYTHONUTF8=1</code> su Windows, emettendo ogni riga sul bus thread-safe <code>LogBus</code>.</span>
+                <span class="en">Manages two isolated <code>QProcess</code> channels: the persistent router daemon (<code>serve</code> HTTP/stdio) and one-shot batch commands (<code>index-tools</code>, <code>check-index</code>, query debug). Forces <code>PYTHONIOENCODING=utf-8</code> and <code>PYTHONUTF8=1</code> on Windows and streams lines to <code>LogBus</code>.</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" data-tab="layer-config" hidden>
+            <div class="callout">
+              <h3><code>config.py</code>, <code>storage.py</code> &amp; <code>local_models.py</code></h3>
+              <p>
+                <span class="it">Separa lo stato UI (<code>%LOCALAPPDATA%\OmniMCP-Studio\state.json</code>) dalla configurazione del motore in <code>omnimcp/</code>. Ogni salvataggio di <code>mcp-servers.json</code>, <code>.env</code> o <code>mcp-servers.env</code> crea un backup <code>.bak</code> e supporta il riferimento sicuro alle variabili con sintassi <code>{env:VAR}</code>.</span>
+                <span class="en">Separates UI preferences (<code>%LOCALAPPDATA%\OmniMCP-Studio\state.json</code>) from deployment files inside <code>omnimcp/</code>. Every write to <code>mcp-servers.json</code>, <code>.env</code> or <code>mcp-servers.env</code> creates a <code>.bak</code> copy and preserves <code>{env:VAR}</code> secret references.</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" data-tab="layer-engine" hidden>
+            <div class="callout">
+              <h3><a href="https://marcoand75.github.io/omnimcp/architecture.html" target="_blank" rel="noopener noreferrer">OmniMCP Engine</a> · <code>vendor/omnimcp</code> vs <code>omnimcp/</code></h3>
+              <p>
+                <span class="it">Studio funge da gestore per <a href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer"><strong>OmniMCP Engine</strong></a> (<a href="https://github.com/marcoand75/omnimcp" target="_blank" rel="noopener noreferrer">marcoand75/omnimcp</a>): il repository mantiene <code>vendor/omnimcp</code> come sorgente vendored e <code>omnimcp/</code> (gitignored) come deployment runtime attivo, con dipendenze bloccate su <code>mcp==1.22.0</code> e <code>fastmcp==2.13.1</code>. Approfondisci le 9 operazioni sul <a href="https://marcoand75.github.io/omnimcp/operations.html" target="_blank" rel="noopener noreferrer">sito Engine</a>.</span>
+                <span class="en">Studio acts as the desktop manager for <a href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer"><strong>OmniMCP Engine</strong></a> (<a href="https://github.com/marcoand75/omnimcp" target="_blank" rel="noopener noreferrer">marcoand75/omnimcp</a>): the repo keeps <code>vendor/omnimcp</code> as the vendored core and <code>omnimcp/</code> (gitignored) as runtime deployment, pinned to <code>mcp==1.22.0</code> and <code>fastmcp==2.13.1</code>. Explore its 9 operations on the <a href="https://marcoand75.github.io/omnimcp/operations.html" target="_blank" rel="noopener noreferrer">Engine site</a>.</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" data-tab="layer-clients" hidden>
+            <div class="callout">
+              <h3><span class="it">Single-daemon HTTP su porta 18000</span><span class="en">Single-daemon HTTP concurrency on port 18000</span></h3>
+              <p>
+                <span class="it">Qdrant Embedded su Windows applica un lock esclusivo sui file di <code>qdrant_data/</code>. Studio risolve il conflitto avviando un solo daemon HTTP su <code>http://127.0.0.1:18000/mcp</code>, condiviso simultaneamente da più sessioni <code>opencode</code>, VS Code o agenti MCP senza aprire un secondo processo motore.</span>
+                <span class="en">Embedded Qdrant enforces an exclusive Windows file lock on <code>qdrant_data/</code>. Studio eliminates multi-client lock errors by hosting one HTTP daemon on <code>http://127.0.0.1:18000/mcp</code> shared concurrently by multiple <code>opencode</code> and IDE sessions.</span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="telemetry">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>
+            <span class="it">Telemetria Dashboard Qdrant-Free</span>
+            <span class="en">Qdrant-Free Live Dashboard Telemetry</span>
+          </h2>
+          <p class="section-lead">
+            <span class="it">Per evitare conflitti di file lock con il daemon in esecuzione, Studio non apre mai <code>qdrant_data/</code> direttamente: estrae metriche reali dallo stream di output del processo.</span>
+            <span class="en">To never contend with the daemon's Qdrant file lock, Studio never opens <code>qdrant_data/</code> directly: it derives live metrics from structured engine log patterns.</span>
+          </p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th><span class="it">Pattern di log intercettato</span><span class="en">Captured log pattern</span></th>
+                <th><span class="it">Significato operativo</span><span class="en">Operational signal</span></th>
+                <th><span class="it">Widget / Stat aggiornata</span><span class="en">Updated Dashboard telemetry</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>"POST /mcp</code> (Starlette/Uvicorn access)</td>
+                <td>
+                  <span class="it">Richiesta HTTP ricevuta dal client MCP sull'endpoint Streamable HTTP.</span>
+                  <span class="en">Incoming Streamable HTTP JSON-RPC call from an attached client.</span>
+                </td>
+                <td><code>queries_total</code> + <span class="it">picco su grafico live</span><span class="en">live sparkline tick</span></td>
+              </tr>
+              <tr>
+                <td><code>[server_name] Found N tools</code></td>
+                <td>
+                  <span class="it">Numero reale di tool registrati per ciascun server MCP downstream all'avvio.</span>
+                  <span class="en">Actual discovered tool count reported per downstream MCP server.</span>
+                </td>
+                <td><code>tools_by_server[name]</code> &amp; <code>tools_total</code></td>
+              </tr>
+              <tr>
+                <td><code>Processing background tool task</code> / completion</td>
+                <td>
+                  <span class="it">Stato delle chiamate tool asincrone o pesanti in coda nel router.</span>
+                  <span class="en">Tracks active queued or long-running downstream tool executions.</span>
+                </td>
+                <td><code>active_tasks</code> KPI card</td>
+              </tr>
+              <tr>
+                <td><code>Server started / listening on</code></td>
+                <td>
+                  <span class="it">Transizione sicura dallo stato <code>STARTING</code> a <code>RUNNING</code> sulla porta configurata.</span>
+                  <span class="en">Verified daemon transition from <code>STARTING</code> to <code>RUNNING</code>.</span>
+                </td>
+                <td><code>AppTopBar</code> status LED &amp; Quick Controls</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="flow-pipeline" style="margin-top: 26px;">
+          <div class="flow-node">
+            <span class="flow-idx">01</span>
+            <strong>Runner.start_daemon()</strong>
+            <span><code>uv run omnimcp serve --transport http --host 127.0.0.1 --port 18000</code></span>
+          </div>
+          <div class="flow-node">
+            <span class="flow-idx">02</span>
+            <strong>QProcess stdout / stderr</strong>
+            <span><span class="it">Cattura byte UTF-8 senza blocco del thread Qt</span><span class="en">Non-blocking UTF-8 stream on Qt event loop</span></span>
+          </div>
+          <div class="flow-node">
+            <span class="flow-idx">03</span>
+            <strong>LogBus.append()</strong>
+            <span><span class="it">Classificazione severità + parsing regex telemetria</span><span class="en">Severity tagging + regex telemetry extraction</span></span>
+          </div>
+          <div class="flow-node">
+            <span class="flow-idx">04</span>
+            <strong>Dashboard &amp; LogsView</strong>
+            <span><span class="it">Aggiornamento incrementale KPI, grafico e filtri log</span><span class="en">Incremental update to KPI cards, chart and filtered logs</span></span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer role="contentinfo">
+    <div class="wrap">
+      <div class="row">
+        <div>
+          <span class="it"><b>OmniMCP-Studio</b> · v1.1.0 · <span data-i18n="footer.built">Sito statico bilingue. Analytics GA4/GTM con IP anonimizzato.</span></span>
+          <span class="en"><b>OmniMCP-Studio</b> · v1.1.0 · <span data-i18n="footer.built">Static bilingual site. GA4/GTM analytics with anonymized IP.</span></span>
+        </div>
+        <div class="chips" style="margin-top: 0;">
+          <a class="pill" href="https://marcoand75.github.io/" data-i18n="footer.hub">← marcoand75.github.io</a>
+          <a class="pill" href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer" data-i18n="footer.engine">OmniMCP Engine</a>
+          <a class="pill" href="https://github.com/marcoand75/omnimcp-studio" target="_blank" rel="noopener noreferrer" data-i18n="footer.source">Repository GitHub</a>
+          <a class="pill" href="https://github.com/marcoand75/omnimcp-studio/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="footer.license">MIT</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/stats.js"></script>
+  <script type="module" src="assets/site.js"></script>
+</body>
+</html>

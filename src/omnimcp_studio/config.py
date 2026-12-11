@@ -94,6 +94,12 @@ class AppPaths:
     def mcp_env_file(self) -> Path:
         return Path(self.omnimcp_dir) / "mcp-servers.env"
 
+    def endpoint_label(self, *, with_scheme: bool = True) -> str:
+        """Human-readable transport endpoint (`http://host:port` or `stdio`)."""
+        if self.transport == "http":
+            return f"http://{self.host}:{self.port}" if with_scheme else f"{self.host}:{self.port}"
+        return "stdio"
+
     # ---- lettura .env ------------------------------------------------------
     def read_env_file(self, file: Path, *, fallback: dict | None = None) -> dict:
         """Parsa un file dotenv. I valori esistenti in `fallback` vengono sovrascritti."""
@@ -196,6 +202,9 @@ def write_json(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+_ENV_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
 def validate_env_text(text: str) -> list[str]:
     """Restituisce gli errori di un testo KEY=VALUE."""
     errors: list[str] = []
@@ -205,4 +214,8 @@ def validate_env_text(text: str) -> list[str]:
             continue
         if "=" not in line:
             errors.append(i18n.tr("cfg.error.line").format(line=number, value=line[:60]))
+            continue
+        key, _ = line.split("=", 1)
+        if not _ENV_KEY.match(key.strip()):
+            errors.append(i18n.tr("cfg.error.env").format(line=number, value=key.strip()[:60]))
     return errors

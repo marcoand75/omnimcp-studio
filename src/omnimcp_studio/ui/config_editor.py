@@ -82,16 +82,13 @@ class ConfigEditorView(QWidget):
         self.reload_button = QPushButton(i18n.tr("cfg.reload"))
         self.reload_button.setObjectName("flat")
         self.reload_button.clicked.connect(self._reload_current)
-        self.format_button = QPushButton(i18n.tr("cfg.format"))
-        self.format_button.setObjectName("flat")
-        self.format_button.clicked.connect(self._format_current)
         self.open_button = QPushButton(i18n.tr("cfg.open"))
         self.open_button.setObjectName("flat")
         self.open_button.clicked.connect(self._open_current)
         self.save_button = QPushButton(i18n.tr("cfg.save"))
         self.save_button.setObjectName("primary")
         self.save_button.clicked.connect(self._save_current)
-        for button in (self.reload_button, self.format_button, self.open_button, self.save_button):
+        for button in (self.reload_button, self.open_button, self.save_button):
             bar.addWidget(button)
         root.addLayout(bar)
 
@@ -128,13 +125,9 @@ class ConfigEditorView(QWidget):
         """Allinea stato e azioni condivise al file attivo."""
         filename = self.current_file()
         self.status_label.setText(self.status.get(filename, "-"))
-        self.format_button.setVisible(filename.endswith(".json"))
 
     def _reload_current(self) -> None:
         self.load(self.current_file())
-
-    def _format_current(self) -> None:
-        self.format_json(self.current_file())
 
     def _open_current(self) -> None:
         self.open_external(self.current_file())
@@ -240,15 +233,9 @@ class ConfigEditorView(QWidget):
             self.tabs.setTabText(index, filename)
         self.note.setText(i18n.tr("cfg.note"))
         self.reload_button.setText(i18n.tr("cfg.reload"))
-        self.format_button.setText(i18n.tr("cfg.format"))
         self.open_button.setText(i18n.tr("cfg.open"))
         self.save_button.setText(i18n.tr("cfg.save"))
         for filename, box in self.boxes.items():
-            box.set_title(filename)
-            box.copy_button.setText(i18n.tr("editor.copy"))
-            box.validate_button.setText(i18n.tr("editor.validate"))
-            box.format_button.setText(i18n.tr("editor.format"))
+            box.retranslate(filename)
             self._validate_badge(filename)
-        for filename in self.FILES:
-            self.load(filename)
         self._sync_actions(self.tabs.currentIndex())

@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="it" data-section="ai">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title data-i18n-title="setup.title">Setup, Configurazione &amp; Modelli Locali — OmniMCP-Studio</title>
+  <meta name="description" data-i18n-description="setup.meta" content="Controllo prerequisiti, configurazione guidata in 5 passi, modelli locali in-app (llama.cpp, Ollama, vLLM), file .env, mcp-servers.json, opencode e build PyInstaller." />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="canonical" href="https://marcoand75.github.io/omnimcp-studio/setup.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="OmniMCP-Studio" />
+  <meta property="og:locale" content="it_IT" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:title" content="Setup, Configurazione & Modelli Locali — OmniMCP-Studio" />
+  <meta property="og:description" content="Controllo prerequisiti, configurazione guidata in 5 passi, modelli locali in-app (llama.cpp, Ollama, vLLM), file .env, mcp-servers.json, opencode e build PyInstaller." />
+  <meta property="og:url" content="https://marcoand75.github.io/omnimcp-studio/setup.html" />
+  <meta property="og:image" content="https://marcoand75.github.io/omnimcp-studio/assets/img/og-cover.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Setup, Configurazione & Modelli Locali — OmniMCP-Studio" />
+  <meta name="twitter:description" content="Controllo prerequisiti, configurazione guidata in 5 passi, modelli locali in-app (llama.cpp, Ollama, vLLM), file .env, mcp-servers.json, opencode e build PyInstaller." />
+  <meta name="twitter:image" content="https://marcoand75.github.io/omnimcp-studio/assets/img/og-cover.svg" />
+  <script src="assets/theme-init.js"></script>
+  <!-- Google Tag Manager (GTM-NPNQKX73) + Analytics 4 (G-54SV2XXSHQ) -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NPNQKX73"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+  </script>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content" data-i18n="nav.skip">Vai al contenuto</a>
+
+  <header class="top" id="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true"><span class="dot"></span></span>
+        <span class="brand-name">omni<span class="accent">mcp-studio</span></span>
+      </a>
+
+      <button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="navLinks" data-i18n-attr="aria-label:nav.openMenu;title:nav.openMenu" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        <span class="menu-label">Menu</span>
+      </button>
+
+      <nav class="nav-links" id="navLinks" data-i18n-attr="aria-label:nav.label" aria-label="Navigazione principale">
+        <a class="nav-link nav-hub" href="https://marcoand75.github.io/" data-i18n="nav.hub">← Sito principale</a>
+        <a class="nav-link" href="index.html" data-i18n="nav.home">Panoramica</a>
+        <a class="nav-link" href="interface.html" data-i18n="nav.ui">Interfaccia</a>
+        <a class="nav-link" href="architecture.html" data-i18n="nav.arch">Architettura</a>
+        <a class="nav-link active" href="setup.html" aria-current="page" data-i18n="nav.setup">Setup &amp; Modelli</a>
+        <a class="nav-link" href="releases.html" data-i18n="nav.releases">Release &amp; Test</a>
+        <a class="nav-link" href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer" data-i18n="nav.engine">OmniMCP Engine</a>
+        <a class="nav-link" href="https://github.com/marcoand75/omnimcp-studio" target="_blank" rel="noopener noreferrer" data-i18n="nav.github">GitHub</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="ctrl-btn lang-btn" id="langBtn" type="button" data-i18n-attr="aria-label:lang.switchToEn;title:lang.switchToEn" hidden>
+          <span data-lang-code="it" class="is-current">IT</span>
+          <span class="lang-divider" aria-hidden="true">/</span>
+          <span data-lang-code="en">EN</span>
+        </button>
+        <button class="ctrl-btn theme-btn" id="themeBtn" type="button" data-theme="dark" aria-pressed="false" data-i18n-attr="aria-label:theme.switchToLight;title:theme.switchToLight" hidden>
+          <span class="theme-icon" aria-hidden="true"></span>
+          <span class="theme-text" data-i18n="theme.dark">Scuro</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="page-head">
+      <div class="wrap">
+        <div class="eyebrow">
+          <span class="it">Onboarding · Modelli Locali GGUF · PyInstaller</span>
+          <span class="en">Onboarding · Local GGUF Models · PyInstaller</span>
+        </div>
+        <h1>
+          <span class="it">Setup guidato, sicurezza &amp; modelli locali</span>
+          <span class="en">Guided setup, secrets &amp; local LLM tiers</span>
+        </h1>
+        <p class="lead">
+          <span class="it">Dalla verifica automatica dei 7 prerequisiti al wizard in 5 passi, fino all'installazione in-app di embedding e chat locali con <code>llama.cpp</code>, <code>Ollama</code> o <code>vLLM</code> e pacchetto portabile via PyInstaller.</span>
+          <span class="en">From automated 7-point prerequisite checks and the 5-step onboarding wizard to in-app local embeddings/chat via <code>llama.cpp</code>, <code>Ollama</code> or <code>vLLM</code> and standalone PyInstaller packaging.</span>
+        </p>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="section-head">
+          <h2>
+            <span class="it">Flusso di onboarding in 5 passi</span>
+            <span class="en">5-step onboarding workflow</span>
+          </h2>
+          <p class="section-lead">
+            <span class="it">Rieseguibile in qualsiasi momento tramite <code>--setup</code> o diagnosticabile da terminale con <code>--check</code>.</span>
+            <span class="en">Re-runnable anytime with <code>--setup</code> or auditable from CLI via <code>--check</code>.</span>
+          </p>
+        </div>
+
+        <ol class="process">
+          <li>
+            <strong>
+              <span class="it">Controllo 7 Prerequisiti (<code>firstrun.py</code>)</span>
+              <span class="en">7 Prerequisite Checks (<code>firstrun.py</code>)</span>
+            </strong>
+            <span class="it">Verifica cartella deployment, eseguibile <code>uv</code>, <code>.venv</code>, import di <code>omnimcp</code>, configurazione <code>.env</code>, presenza di <code>mcp-servers.json</code> e disponibilità della porta <code>18000</code>.</span>
+            <span class="en">Checks deployment folder, <code>uv</code> CLI, <code>.venv</code>, <code>omnimcp</code> imports, <code>.env</code> config, <code>mcp-servers.json</code> and port <code>18000</code> availability.</span>
+          </li>
+          <li>
+            <strong>
+              <span class="it">Pagina 1–2 · Benvenuto &amp; Deployment Engine</span>
+              <span class="en">Page 1–2 · Welcome &amp; Engine Deployment</span>
+            </strong>
+            <span class="it">Collega la root di <a href="https://marcoand75.github.io/omnimcp/configuration.html" target="_blank" rel="noopener noreferrer">OmniMCP Engine</a> (<code>omnimcp/</code>) e la cartella dei server MCP locali (<code>mcp/</code>), creando automaticamente i file mancanti.</span>
+            <span class="en">Selects the <a href="https://marcoand75.github.io/omnimcp/configuration.html" target="_blank" rel="noopener noreferrer">OmniMCP Engine</a> deployment folder (<code>omnimcp/</code>) and local MCP servers folder (<code>mcp/</code>), scaffolding missing files safely.</span>
+          </li>
+          <li>
+            <strong>
+              <span class="it">Pagina 3 · Provider Cloud o Locale</span>
+              <span class="en">Page 3 · Cloud or Local Provider</span>
+            </strong>
+            <span class="it">Scegli tra OpenAI/endpoint compatibili oppure installa modelli locali in <code>%LOCALAPPDATA%\OmniMCP-Studio\local-llm</code> senza API key a pagamento.</span>
+            <span class="en">Pick OpenAI/compatible cloud endpoints or install zero-cost local GGUF models inside <code>%LOCALAPPDATA%\OmniMCP-Studio\local-llm</code>.</span>
+          </li>
+          <li>
+            <strong>
+              <span class="it">Pagina 4 · Integrazione client <code>opencode</code></span>
+              <span class="en">Page 4 · <code>opencode</code> Client Wiring</span>
+            </strong>
+            <span class="it">Registra automaticamente la voce remota <code>http://127.0.0.1:18000/mcp</code> nel file di configurazione dell'assistente IDE locale.</span>
+            <span class="en">Optionally writes the remote <code>http://127.0.0.1:18000/mcp</code> entry into your local <code>opencode</code> / IDE client config.</span>
+          </li>
+          <li>
+            <strong>
+              <span class="it">Pagina 5 · Conferma &amp; Indicizzazione iniziale</span>
+              <span class="en">Page 5 · Finish &amp; Initial Index</span>
+            </strong>
+            <span class="it">Imposta <code>setup_completed: true</code> in <code>state.json</code> e avvia l'interfaccia principale pronta per la prima indicizzazione Qdrant.</span>
+            <span class="en">Persists <code>setup_completed: true</code> in <code>state.json</code> and opens the workspace ready for initial semantic indexing.</span>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="local-models">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>
+            <span class="it">Modelli locali in-app (3 fasce hardware)</span>
+            <span class="en">In-app local models (3 hardware tiers)</span>
+          </h2>
+          <p class="section-lead">
+            <span class="it">Definiti in <code>src/omnimcp_studio/local_models.py</code> con rilevamento automatico GPU via <code>nvidia-smi</code> e CLI dedicata (<code>--local-plan</code>, <code>--local-install</code>, <code>--local-serve</code>).</span>
+            <span class="en">Defined in <code>src/omnimcp_studio/local_models.py</code> with automatic GPU detection via <code>nvidia-smi</code> and dedicated CLI flags (<code>--local-plan</code>, <code>--local-install</code>, <code>--local-serve</code>).</span>
+          </p>
+        </div>
+
+        <div class="scale-chart reveal">
+          <div class="scale-row">
+            <div class="scale-label">
+              <b>Tier 1 · Leggero CPU</b>
+              <small>LFM2.5-Embedding-350M-Q8_0 + LFM3-1.7B-Q4_K_M</small>
+            </div>
+            <div class="scale-track">
+              <div class="scale-fill" style="width: 28%;"></div>
+            </div>
+            <div class="scale-val">~1.4 GB / 0 VRAM</div>
+          </div>
+
+          <div class="scale-row">
+            <div class="scale-label">
+              <b>Tier 2 · Medio CPU/GPU</b>
+              <small>LFM2.5-Embedding-350M-Q8_0 + LFM3-1.7B-Q6_K</small>
+            </div>
+            <div class="scale-track">
+              <div class="scale-fill" style="width: 36%;"></div>
+            </div>
+            <div class="scale-val">~1.8 GB / 2 GB VRAM</div>
+          </div>
+
+          <div class="scale-row">
+            <div class="scale-label">
+              <b>Tier 3 · Pesante GPU</b>
+              <small>LFM2.5-Embedding-350M-Q8_0 + Qwen2.5-7B-Instruct-Q4_K_M</small>
+            </div>
+            <div class="scale-track">
+              <div class="scale-fill" style="width: 100%;"></div>
+            </div>
+            <div class="scale-val">~5.0 GB / 8 GB VRAM</div>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="margin-top: 22px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Runtime</th>
+                <th><span class="it">Porte predefinite</span><span class="en">Default ports</span></th>
+                <th><span class="it">Note operative Windows</span><span class="en">Windows runtime details</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>llamacpp</code></td>
+                <td><code>8081</code> (embed), <code>8082</code> (chat)</td>
+                <td>
+                  <span class="it">Consigliato: binari <code>llama-server</code> precompilati scaricati automaticamente (CPU, CUDA o Vulkan).</span>
+                  <span class="en">Recommended: prebuilt <code>llama-server</code> binaries downloaded automatically (CPU, CUDA or Vulkan).</span>
+                </td>
+              </tr>
+              <tr>
+                <td><code>ollama</code></td>
+                <td><code>11434</code> (OpenAI-compat <code>/v1</code>)</td>
+                <td>
+                  <span class="it">Importa modelli GGUF/Modelfile o esegue il pull diretto gestendo endpoint locale unico.</span>
+                  <span class="en">Loads GGUF/Modelfile bundles or pulls models directly behind a single local endpoint.</span>
+                </td>
+              </tr>
+              <tr>
+                <td><code>vllm</code></td>
+                <td><code>8000</code></td>
+                <td>
+                  <span class="it">Indicato per macchine GPU Linux/WSL2 dedicate o cluster locali compatibili OpenAI.</span>
+                  <span class="en">Targeted at dedicated Linux/WSL2 GPU setups or local OpenAI-compatible clusters.</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="section-head">
+          <h2>
+            <span class="it">Gestione sicura segreti &amp; Build PyInstaller</span>
+            <span class="en">Secrets hygiene &amp; PyInstaller distribution</span>
+          </h2>
+          <p class="section-lead">
+            <span class="it">Mai salvare token in chiaro dentro <code>mcp-servers.json</code>: usa sempre segnaposti <code>{env:VAR}</code> insieme a <code>mcp-servers.env</code>.</span>
+            <span class="en">Never commit plaintext tokens inside <code>mcp-servers.json</code>: always reference variables using <code>{env:VAR}</code> alongside <code>mcp-servers.env</code>.</span>
+          </p>
+        </div>
+
+        <div class="grid g2">
+          <div class="panel">
+            <div class="panel-h"><b>omnimcp/mcp-servers.json &amp; .env</b></div>
+            <div class="panel-b">
+              <div class="pre-wrap">
+                <pre data-copy>{
+  "mcpServers": {
+    "github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "{env:GITHUB_PAT}"
+      }
+    }
+  }
+}</pre>
+              </div>
+              <p class="small" style="margin-top: 12px;">
+                <span class="it">File esclusi da Git: <code>omnimcp/.env</code>, <code>omnimcp/mcp-servers.env</code>, <code>omnimcp/qdrant_data/</code>.</span>
+                <span class="en">Gitignored secret &amp; state files: <code>omnimcp/.env</code>, <code>omnimcp/mcp-servers.env</code>, <code>omnimcp/qdrant_data/</code>.</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-h"><b><span class="it">Comandi Build &amp; CLI Modelli</span><span class="en">PyInstaller Build &amp; Local CLI</span></b></div>
+            <div class="panel-b">
+              <div class="pre-wrap">
+                <pre data-copy># Pianifica e scarica i modelli locali da terminale:
+uv run python -m omnimcp_studio --local-plan --tier auto
+uv run python -m omnimcp_studio --local-install --engine llamacpp
+
+# Crea l'eseguibile standalone Windows (.exe + zip):
+scripts\build.bat
+# Output in: dist\OmniMCP-Studio\OmniMCP-Studio.exe</pre>
+              </div>
+              <p class="small" style="margin-top: 12px;">
+                <span class="it">Pacchettizzazione definita in <code>omnimcp-studio.spec</code> con asset SVG/ICO e runtime PySide6 completi.</span>
+                <span class="en">Packaged via <code>omnimcp-studio.spec</code> bundling SVG/ICO assets and full PySide6 Qt plugins.</span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer role="contentinfo">
+    <div class="wrap">
+      <div class="row">
+        <div>
+          <span class="it"><b>OmniMCP-Studio</b> · v1.1.0 · <span data-i18n="footer.built">Sito statico bilingue. Analytics GA4/GTM con IP anonimizzato.</span></span>
+          <span class="en"><b>OmniMCP-Studio</b> · v1.1.0 · <span data-i18n="footer.built">Static bilingual site. GA4/GTM analytics with anonymized IP.</span></span>
+        </div>
+        <div class="chips" style="margin-top: 0;">
+          <a class="pill" href="https://marcoand75.github.io/" data-i18n="footer.hub">← marcoand75.github.io</a>
+          <a class="pill" href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer" data-i18n="footer.engine">OmniMCP Engine</a>
+          <a class="pill" href="https://github.com/marcoand75/omnimcp-studio" target="_blank" rel="noopener noreferrer" data-i18n="footer.source">Repository GitHub</a>
+          <a class="pill" href="https://github.com/marcoand75/omnimcp-studio/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="footer.license">MIT</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/stats.js"></script>
+  <script type="module" src="assets/site.js"></script>
+</body>
+</html>

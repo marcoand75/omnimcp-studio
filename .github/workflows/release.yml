@@ -34,9 +34,10 @@ jobs:
         run: pwsh -NoProfile -File scripts\changelog-notes.ps1 -Version "${{ github.ref_name }}" -Output RELEASE_NOTES.md
 
       - name: Build executable (PyInstaller)
-        run: pwsh -NoProfile -File scripts\build.bat
+        shell: cmd
+        run: scripts\build.bat
         env:
-          CI: true
+          CI: "1"
 
       - name: Package release zip
         shell: pwsh
@@ -44,7 +45,7 @@ jobs:
           $name = "OmniMCP-Studio-${{ github.ref_name }}-win64"
           Compress-Archive -Path "dist\OmniMCP-Studio\*" -DestinationPath "$name.zip" -Force
           Get-FileHash "$name.zip" -Algorithm SHA256 | ForEach-Object {
-            "$($_.Hash)  $name.zip" | Out-File -FilePath "$name.zip.sha256" -Encodingascii
+            "$($_.Hash)  $name.zip" | Out-File -FilePath "$name.zip.sha256" -Encoding ascii
           }
           Write-Host "Archive: $name.zip"
 

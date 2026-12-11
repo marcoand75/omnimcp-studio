@@ -52,14 +52,14 @@ uv --project E:\OMNIMCP-Studio run python -m compileall src
 - Versionamento SemVer e pubblicazione: [`docs/RELEASE.md`](docs/RELEASE.md)
   (`scripts/release.ps1`, workflow `.github/workflows/release.yml`).
 
-## Repository GitHub (entrambi privati)
+## Repository GitHub
 
-| Repository | Contenuto | URL |
-|---|---|---|
-| omnimcp-studio | GUI + endor/omnimcp (copia vendored del motore), documentazione, script | https://github.com/marcoand75/omnimcp-studio |
-| omnimcp | il motore con le modifiche locali (working copy in E:\OMniMCP-Engine) | https://github.com/marcoand75/omnimcp |
+| Repository | Contenuto | Visibilità | URL |
+|---|---|---|---|
+| omnimcp-studio | GUI + vendor/omnimcp (copia vendored del motore), documentazione, script, site/ | pubblico | https://github.com/marcoand75/omnimcp-studio |
+| omnimcp-engine | il motore con le modifiche locali (working copy in E:\OMNIMCP-Engine) | pubblico | https://github.com/marcoand75/omnimcp-engine |
 
-- Il repo del motore **non** è un submodule: endor/omnimcp resta una copia
+- Il repo del motore **non** è un submodule: vendor/omnimcp resta una copia
   sincronizzata a mano (come da `docs/DEVELOPMENT.md` §6), così build e release non
   dipendono da token per repo privati.
 - omnimcp/ (deployment) e mcp/ restano **fuori** da git (dati e chiavi).

@@ -254,8 +254,16 @@ QWidget {
     font-size: 13px;
     color: $text;
 }
-QMainWindow, QDialog, QWizard {
+QMainWindow, QDialog, QWizard, QWizardPage {
     background: $bg;
+    color: $text;
+}
+QScrollArea {
+    background: transparent;
+    border: none;
+}
+QScrollArea > QWidget > QWidget {
+    background: transparent;
 }
 QToolTip {
     background: $panel;
@@ -336,6 +344,11 @@ QLabel#monoMuted {
 }
 QLabel#h1 { font-size: 20px; font-weight: 700; }
 QLabel#h2 { font-size: 15px; font-weight: 600; }
+QLabel#kicker {
+    color: $muted;
+    font-size: 11px;
+    font-weight: 700;
+}
 QLabel#pillSuccess, QLabel#pillWarn, QLabel#pillDanger,
 QLabel#pillInfo, QLabel#pillNeutral {
     font-family: $mono;
@@ -436,6 +449,11 @@ QPushButton#flat {
     border: 1px solid transparent;
 }
 QPushButton#flat:hover { background: $field; color: $text; border-color: $border_subtle; }
+QPushButton#flat:checked {
+    background: $surface3;
+    color: $accent;
+    border-color: $border;
+}
 QPushButton#danger {
     background: $danger_bg;
     color: $danger;
@@ -515,12 +533,18 @@ QCheckBox::indicator, QRadioButton::indicator {
     background: $field;
 }
 QCheckBox::indicator { border-radius: 4px; }
-QRadioButton::indicator { border-radius: 9px; }
-QCheckBox::indicator:checked, QRadioButton::indicator:checked {
+QRadioButton::indicator { border-radius: 8px; }
+QCheckBox::indicator:checked {
     background: $accent;
     border-color: $accent;
 }
-QRadioButton::indicator:checked { border: 4px solid $field; }
+QRadioButton::indicator:checked {
+    width: 8px;
+    height: 8px;
+    border-radius: 8px;
+    background: $accent;
+    border: 4px solid $field;
+}
 QCheckBox:focus, QRadioButton:focus { color: $focus; }
 
 QProgressBar {

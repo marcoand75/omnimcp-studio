@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="it" data-section="projects">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title data-i18n-title="ui.title">Interfaccia &amp; Design System — OmniMCP-Studio</title>
+  <meta name="description" data-i18n-description="ui.meta" content="Galleria delle 6 viste di OmniMCP-Studio in tema scuro e chiaro, design system Cyber-Editorial Precision 2026, widget riutilizzabili e bilinguismo IT/EN." />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="canonical" href="https://marcoand75.github.io/omnimcp-studio/interface.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="OmniMCP-Studio" />
+  <meta property="og:locale" content="it_IT" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:title" content="Interfaccia & Design System — OmniMCP-Studio" />
+  <meta property="og:description" content="Galleria delle 6 viste di OmniMCP-Studio in tema scuro e chiaro, design system Cyber-Editorial Precision 2026, widget riutilizzabili e bilinguismo IT/EN." />
+  <meta property="og:url" content="https://marcoand75.github.io/omnimcp-studio/interface.html" />
+  <meta property="og:image" content="https://marcoand75.github.io/omnimcp-studio/assets/img/og-cover.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Interfaccia & Design System — OmniMCP-Studio" />
+  <meta name="twitter:description" content="Galleria delle 6 viste di OmniMCP-Studio in tema scuro e chiaro, design system Cyber-Editorial Precision 2026, widget riutilizzabili e bilinguismo IT/EN." />
+  <meta name="twitter:image" content="https://marcoand75.github.io/omnimcp-studio/assets/img/og-cover.svg" />
+  <script src="assets/theme-init.js"></script>
+  <!-- Google Tag Manager (GTM-NPNQKX73) + Analytics 4 (G-54SV2XXSHQ) -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NPNQKX73"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+  </script>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content" data-i18n="nav.skip">Vai al contenuto</a>
+
+  <header class="top" id="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true"><span class="dot"></span></span>
+        <span class="brand-name">omni<span class="accent">mcp-studio</span></span>
+      </a>
+
+      <button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="navLinks" data-i18n-attr="aria-label:nav.openMenu;title:nav.openMenu" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        <span class="menu-label">Menu</span>
+      </button>
+
+      <nav class="nav-links" id="navLinks" data-i18n-attr="aria-label:nav.label" aria-label="Navigazione principale">
+        <a class="nav-link nav-hub" href="https://marcoand75.github.io/" data-i18n="nav.hub">← Sito principale</a>
+        <a class="nav-link" href="index.html" data-i18n="nav.home">Panoramica</a>
+        <a class="nav-link active" href="interface.html" aria-current="page" data-i18n="nav.ui">Interfaccia</a>
+        <a class="nav-link" href="architecture.html" data-i18n="nav.arch">Architettura</a>
+        <a class="nav-link" href="setup.html" data-i18n="nav.setup">Setup &amp; Modelli</a>
+        <a class="nav-link" href="releases.html" data-i18n="nav.releases">Release &amp; Test</a>
+        <a class="nav-link" href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer" data-i18n="nav.engine">OmniMCP Engine</a>
+        <a class="nav-link" href="https://github.com/marcoand75/omnimcp-studio" target="_blank" rel="noopener noreferrer" data-i18n="nav.github">GitHub</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="ctrl-btn lang-btn" id="langBtn" type="button" data-i18n-attr="aria-label:lang.switchToEn;title:lang.switchToEn" hidden>
+          <span data-lang-code="it" class="is-current">IT</span>
+          <span class="lang-divider" aria-hidden="true">/</span>
+          <span data-lang-code="en">EN</span>
+        </button>
+        <button class="ctrl-btn theme-btn" id="themeBtn" type="button" data-theme="dark" aria-pressed="false" data-i18n-attr="aria-label:theme.switchToLight;title:theme.switchToLight" hidden>
+          <span class="theme-icon" aria-hidden="true"></span>
+          <span class="theme-text" data-i18n="theme.dark">Scuro</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="page-head">
+      <div class="wrap">
+        <div class="eyebrow">
+          <span class="it">Cyber-Editorial Precision 2026 · PySide6</span>
+          <span class="en">Cyber-Editorial Precision 2026 · PySide6</span>
+        </div>
+        <h1>
+          <span class="it">Interfaccia, temi &amp; galleria schermate</span>
+          <span class="en">Interface, themes &amp; screenshot gallery</span>
+        </h1>
+        <p class="lead">
+          <span class="it">Schermate reali della GUI che controlla <a href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer"><strong>OmniMCP Engine</strong></a> su Windows: 6 viste operative complete, doppio tema Scuro/Chiaro con cambio istantaneo via QSS, finestre primo avvio e componente Preview live.</span>
+          <span class="en">Real screenshots of the desktop UI managing <a href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer"><strong>OmniMCP Engine</strong></a> on Windows: all 6 operational views, instant Dark/Light QSS themes, first-run dialogs and live Settings Preview.</span>
+        </p>
+      </div>
+    </section>
+
+    <section id="views">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>
+            <span class="it">Galleria filtrabile delle viste</span>
+            <span class="en">Filterable UI showcase</span>
+          </h2>
+          <p class="section-lead">
+            <span class="it">Clicca su qualsiasi immagine per aprirla nel lightbox ad alta risoluzione con navigazione da tastiera.</span>
+            <span class="en">Click any screenshot to inspect it in full detail using the accessible lightbox viewer.</span>
+          </p>
+        </div>
+
+        <div class="filter-wrap" data-filter-group data-filter-target="#ui-gallery">
+          <button class="filter-btn active" type="button" data-filter="all" aria-pressed="true">
+            <span class="it">Tutte (10)</span>
+            <span class="en">All (10)</span>
+          </button>
+          <button class="filter-btn" type="button" data-filter="dark" aria-pressed="false">
+            <span class="it">Tema Scuro</span>
+            <span class="en">Dark Theme</span>
+          </button>
+          <button class="filter-btn" type="button" data-filter="light" aria-pressed="false">
+            <span class="it">Tema Chiaro</span>
+            <span class="en">Light Theme</span>
+          </button>
+          <button class="filter-btn" type="button" data-filter="workspace" aria-pressed="false">
+            <span class="it">6 Viste Shell</span>
+            <span class="en">6 Shell Views</span>
+          </button>
+          <button class="filter-btn" type="button" data-filter="onboarding" aria-pressed="false">
+            <span class="it">Primo Avvio</span>
+            <span class="en">First Run</span>
+          </button>
+          <span class="filter-count" aria-live="polite">
+            <span data-i18n="filter.showing">Visibili:</span> <span data-filter-count>10 / 10</span>
+          </span>
+        </div>
+
+        <div class="gallery g2" id="ui-gallery">
+          <figure class="shot" data-tags="dark,workspace">
+            <img src="assets/img/ui-dashboard-dark.jpg" width="960" height="630" class="dark-screen" alt="Vista Dashboard di OmniMCP-Studio in tema scuro con KPI card e grafico serie temporale" />
+            <figcaption>
+              <b>01 · Dashboard (Dark)</b> —
+              <span class="it">Stato daemon HTTP/stdio, pulsanti di avvio/stop, 4 metriche live e grafico attività dal vivo (<code>QPainter</code>).</span>
+              <span class="en">HTTP/stdio daemon status, start/stop controls, 4 live metrics and real-time <code>QPainter</code> activity sparkline.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot" data-tags="light,workspace">
+            <img src="assets/img/ui-dashboard-light.jpg" width="960" height="630" alt="Vista Dashboard di OmniMCP-Studio in tema chiaro con palette avorio caldo e testo alto contrasto" />
+            <figcaption>
+              <b>01 · Dashboard (Light)</b> —
+              <span class="it">Palette chiara ad alto contrasto (WCAG AA) generata da <code>ThemePalette</code> senza riavviare l'applicazione.</span>
+              <span class="en">High-contrast light palette (WCAG AA) generated from <code>ThemePalette</code> tokens without restarting the app.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot" data-tags="dark,workspace">
+            <img src="assets/img/ui-servers-dark.jpg" width="900" height="591" class="dark-screen" alt="Vista Server MCP master-detail con lista server configurati e pannello ispezione tool" />
+            <figcaption>
+              <b>02 · Server MCP</b> —
+              <span class="it">Layout master-detail <code>7fr/5fr</code> (<code>BREAKPOINT_W = 1024</code>) con comando, args, env dichiarate e tool scoperti.</span>
+              <span class="en">Master-detail <code>7fr/5fr</code> layout (<code>BREAKPOINT_W = 1024</code>) showing command, args, env vars and discovered tools.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot" data-tags="dark,workspace">
+            <img src="assets/img/ui-config-dark.jpg" width="900" height="591" class="dark-screen" alt="Editor Configurazione per mcp-servers.json, .env, mcp-servers.env con validazione" />
+            <figcaption>
+              <b>03 · Configurazione</b> —
+              <span class="it">Modifica sicura per <code>mcp-servers.json</code>, <code>.env</code>, <code>mcp-servers.env</code> e JSON grezzo con backup <code>.bak</code> prima di scrivere.</span>
+              <span class="en">Validated forms for <code>mcp-servers.json</code>, <code>.env</code>, <code>mcp-servers.env</code> and raw JSON with automatic <code>.bak</code> snapshots.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot" data-tags="dark,workspace">
+            <img src="assets/img/ui-operations-dark.jpg" width="900" height="591" class="dark-screen" alt="Vista Operazioni con comandi index-tools, check-index e console streaming" />
+            <figcaption>
+              <b>04 · Operazioni</b> —
+              <span class="it">Azioni CLI asincrone per indicizzazione Qdrant, controllo indice e debug query con avanzamento non bloccante.</span>
+              <span class="en">Async CLI runner for Qdrant tool indexing, <code>check-index</code> diagnostics and query debug with streaming log tail.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot" data-tags="dark,workspace">
+            <img src="assets/img/ui-logs-dark.jpg" width="900" height="591" class="dark-screen" alt="Vista Log strutturata con filtri SegmentedGroup per severita e barra ricerca" />
+            <figcaption>
+              <b>05 · Log &amp; Diagnostica</b> —
+              <span class="it">Ring buffer alimentato da <code>LogBus</code>, filtro severità (<code>SegmentedGroup</code>) e ricerca testuale istantanea.</span>
+              <span class="en">Thread-safe ring buffer fed by <code>LogBus</code>, <code>SegmentedGroup</code> severity filter and instant full-text search.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot" data-tags="dark,workspace">
+            <img src="assets/img/ui-settings-dark.jpg" width="900" height="591" class="dark-screen" alt="Vista Impostazioni con card percorsi, Preview stile live e gestione Modelli Locali" />
+            <figcaption>
+              <b>06 · Impostazioni &amp; Modelli (Dark)</b> —
+              <span class="it">Percorsi deployment/server, selettore tema/lingua con Preview live in tempo reale e pannello Modelli Locali.</span>
+              <span class="en">Deployment and local server paths, instant theme/language selector with live Preview card and Local Models panel.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot" data-tags="light,workspace">
+            <img src="assets/img/ui-settings-light.jpg" width="900" height="591" alt="Vista Impostazioni in tema chiaro con tutti i controlli leggibili e allineati" />
+            <figcaption>
+              <b>06 · Impostazioni &amp; Modelli (Light)</b> —
+              <span class="it">Coerenza visiva completa in tema chiaro: badge stato, bottoni pillola e controlli uniformi su righe a griglia.</span>
+              <span class="en">Complete visual parity in light mode: semantic status badges, pill buttons and grid-aligned form rows.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot" data-tags="dark,onboarding">
+            <img src="assets/img/ui-prereq-dark.jpg" width="680" height="440" class="dark-screen" alt="Finestra Controllo Prerequisiti all'avvio con stato 7 controlli e azioni rapide" />
+            <figcaption>
+              <b>Controllo Prerequisiti (<code>firstrun.py</code>)</b> —
+              <span class="it">Avvia automaticamente il controllo in 7 punti se il deployment o l'ambiente mancano, con azione correttiva contestuale.</span>
+              <span class="en">Shown automatically at boot when any of the 7 environment checks fail, offering direct guided remediation actions.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot" data-tags="dark,onboarding">
+            <img src="assets/img/ui-wizard-dark.jpg" width="680" height="520" class="dark-screen" alt="SetupWizard in 5 passaggi per configurazione guidata al primo avvio" />
+            <figcaption>
+              <b>SetupWizard (5 passaggi)</b> —
+              <span class="it">Wizard guidato al primo avvio: benvenuto, cartelle, provider/API o modelli locali, client opencode e riepilogo finale.</span>
+              <span class="en">5-step guided onboarding wizard: welcome, folder paths, cloud/local provider setup, opencode integration and summary.</span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="section-head">
+          <h2>
+            <span class="it">Design System &amp; Widget riutilizzabili</span>
+            <span class="en">Design System &amp; Reusable Widgets</span>
+          </h2>
+          <p class="section-lead">
+            <span class="it">Definiti in <code>src/omnimcp_studio/theme.py</code> e <code>src/omnimcp_studio/ui/widgets.py</code>.</span>
+            <span class="en">Defined in <code>src/omnimcp_studio/theme.py</code> and <code>src/omnimcp_studio/ui/widgets.py</code>.</span>
+          </p>
+        </div>
+
+        <div class="grid g2">
+          <div class="panel">
+            <div class="panel-h">
+              <b>
+                <span class="it">Metriche &amp; Token tipografici</span>
+                <span class="en">Spatial metrics &amp; tokens</span>
+              </b>
+            </div>
+            <div class="panel-b">
+              <div class="rows">
+                <div class="row">
+                  <span class="r-label"><span class="it">Altezza TopBar navigazione</span><span class="en">TopBar height</span></span>
+                  <span class="r-value mono">48 px</span>
+                </div>
+                <div class="row">
+                  <span class="r-label"><span class="it">Altezza Footer stato</span><span class="en">Footer bar height</span></span>
+                  <span class="r-value mono">28 px</span>
+                </div>
+                <div class="row">
+                  <span class="r-label"><span class="it">Altezza controlli &amp; CTA primarie</span><span class="en">Control &amp; CTA heights</span></span>
+                  <span class="r-value mono">36 px / 46 px</span>
+                </div>
+                <div class="row">
+                  <span class="r-label"><span class="it">Raggi card &amp; bottoni</span><span class="en">Card &amp; control radii</span></span>
+                  <span class="r-value mono">12 px / 8 px</span>
+                </div>
+                <div class="row">
+                  <span class="r-label"><span class="it">Breakpoint Master-Detail responsive</span><span class="en">Master-Detail breakpoint</span></span>
+                  <span class="r-value mono">1024 px (7fr / 5fr)</span>
+                </div>
+                <div class="row">
+                  <span class="r-label"><span class="it">Dimensione finestra predefinita</span><span class="en">Default window geometry</span></span>
+                  <span class="r-value mono">1200 x 760 (min 960 x 620)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-h">
+              <b>
+                <span class="it">Bilinguismo &amp; Cambio tema istantaneo</span>
+                <span class="en">IT/EN i18n &amp; Instant theme switching</span>
+              </b>
+            </div>
+            <div class="panel-b">
+              <p class="small">
+                <span class="it">Ogni vista espone il metodo <code>retranslate()</code> ed applica i dizionari <code>it</code> / <code>en</code> da <code>i18n.py</code> su tutti i widget esistenti senza perdere lo stato della sessione. Al cambio tema, <code>apply_theme()</code> rigenera il foglio QSS completo dai token <code>ThemePalette</code>, aggiorna <code>QPainter</code> sul grafico live e ridisegna icone e badge.</span>
+                <span class="en">Every view implements <code>retranslate()</code> pulling strictly paired keys from <code>i18n.py</code> (<code>it</code> / <code>en</code>) across active widgets without losing session state. Switching theme runs <code>apply_theme()</code> to regenerate full QSS from <code>ThemePalette</code> tokens and repaint custom <code>QPainter</code> charts.</span>
+              </p>
+              <div class="chips">
+                <span class="chip is-accent">retranslate() on 6 views</span>
+                <span class="chip is-teal">state.json persistence</span>
+                <span class="chip is-violet">Zero hardcoded QSS colors</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="margin-top: 22px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Widget / Classe</th>
+                <th><span class="it">Modulo</span><span class="en">Module</span></th>
+                <th><span class="it">Ruolo nell'interfaccia</span><span class="en">UI Responsibility</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>ThemePalette</code> / <code>build_qss()</code></td>
+                <td><code>theme.py</code></td>
+                <td>
+                  <span class="it">Generatore unificato QSS Dark/Light con contrasto semantico, scrollbar, splitter e focus ring accessibili.</span>
+                  <span class="en">Unified Dark/Light QSS builder with semantic contrast tokens, scrollbars, splitters and focus outlines.</span>
+                </td>
+              </tr>
+              <tr>
+                <td><code>AppTopBar</code> &amp; <code>AppFooter</code></td>
+                <td><code>ui/widgets.py</code></td>
+                <td>
+                  <span class="it">Barra superiore fissa 48px con tab navigazione e LED stato daemon; footer 28px con percorso deploy e porta attiva.</span>
+                  <span class="en">48px top navigation bar with live daemon indicator; 28px footer showing active deployment path and port.</span>
+                </td>
+              </tr>
+              <tr>
+                <td><code>StatusChip</code> &amp; <code>StatCard</code></td>
+                <td><code>ui/widgets.py</code></td>
+                <td>
+                  <span class="it">Badge stato arrotondati e card KPI ad alto contrasto aggiornate senza flickering ad ogni evento del parser.</span>
+                  <span class="en">Rounded semantic status pills and flicker-free KPI cards refreshed on each telemetry parser event.</span>
+                </td>
+              </tr>
+              <tr>
+                <td><code>SegmentedGroup</code></td>
+                <td><code>ui/widgets.py</code></td>
+                <td>
+                  <span class="it">Controllo segmentato esclusivo usato nei filtri log (Tutti / Info / Warn / Error) e selettori modalita.</span>
+                  <span class="en">Mutually exclusive pill selector used in Log severity filters (All / Info / Warn / Error) and mode switchers.</span>
+                </td>
+              </tr>
+              <tr>
+                <td><code>TrafficChart</code></td>
+                <td><code>ui/dashboard.py</code></td>
+                <td>
+                  <span class="it">Grafico serie temporale <code>QPainter</code> per monitorare richieste HTTP <code>/mcp</code> ed esecuzioni tool negli ultimi minuti.</span>
+                  <span class="en">Custom <code>QPainter</code> time-series chart tracking live HTTP <code>/mcp</code> requests and tool executions.</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer role="contentinfo">
+    <div class="wrap">
+      <div class="row">
+        <div>
+          <span class="it"><b>OmniMCP-Studio</b> · v1.1.0 · <span data-i18n="footer.built">Sito statico bilingue. Analytics GA4/GTM con IP anonimizzato.</span></span>
+          <span class="en"><b>OmniMCP-Studio</b> · v1.1.0 · <span data-i18n="footer.built">Static bilingual site. GA4/GTM analytics with anonymized IP.</span></span>
+        </div>
+        <div class="chips" style="margin-top: 0;">
+          <a class="pill" href="https://marcoand75.github.io/" data-i18n="footer.hub">← marcoand75.github.io</a>
+          <a class="pill" href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer" data-i18n="footer.engine">OmniMCP Engine</a>
+          <a class="pill" href="https://github.com/marcoand75/omnimcp-studio" target="_blank" rel="noopener noreferrer" data-i18n="footer.source">Repository GitHub</a>
+          <a class="pill" href="https://github.com/marcoand75/omnimcp-studio/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="footer.license">MIT</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/stats.js"></script>
+  <script type="module" src="assets/site.js"></script>
+</body>
+</html>

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Iterable
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QMargins, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QSizePolicy,
+    QSplitter,
     QStyle,
     QStyledItemDelegate,
     QTableWidget,
@@ -30,6 +31,29 @@ from PySide6.QtWidgets import (
 )
 
 from .. import i18n, theme
+
+#: Larghezza massima (px) sotto la quale i workspace master-detail passano a colonna singola.
+BREAKPOINT_W = 1024
+
+
+def sync_splitter_orientation(splitter: QSplitter, width: int) -> None:
+    """Passa il splitter a verticale sotto `BREAKPOINT_W`, orizzontale sopra."""
+    wanted = Qt.Orientation.Vertical if width < BREAKPOINT_W else Qt.Orientation.Horizontal
+    if splitter.orientation() != wanted:
+        splitter.setOrientation(wanted)
+
+
+def mutate_table(table: QTableWidget, action) -> None:  # noqa: ANN001
+    """Esegue `action` sulla tabella con l'ordinamento temporaneamente spento."""
+    sorting = table.isSortingEnabled()
+    if sorting:
+        table.setSortingEnabled(False)
+    try:
+        action()
+    finally:
+        if sorting:
+            table.setSortingEnabled(True)
+
 
 # --------------------------------------------------------------- tabelle
 def configure_table(table: QTableWidget, *, mono_columns: tuple[int, ...] = ()) -> None:
@@ -175,6 +199,8 @@ def status_led(text: str, running: bool = False, busy: bool = False) -> QLabel:
 class SegmentedGroup(QWidget):
     """Gruppo radio segmentato (`role=radiogroup`): un solo bottone attivo."""
 
+    valueChanged = Signal(str)
+
     def __init__(self, options: list[tuple[str, str]], parent=None) -> None:
         """`options` e' una lista di (etichetta, valore)."""
         super().__init__(parent)
@@ -202,6 +228,7 @@ class SegmentedGroup(QWidget):
             item.setProperty("segmentActive", active)
             item.style().unpolish(item)
             item.style().polish(item)
+        self.valueChanged.emit(value)
 
     def set_value(self, value: str) -> None:
         button = self._buttons.get(value)
@@ -286,10 +313,12 @@ class CodeEditor(QWidget):
         # --- footer: badge di validazione + contatori ---
         self.footer = QFrame()
         self.footer.setObjectName("editorFooter")
+        self.footer.setMinimumHeight(34)
         foot = QHBoxLayout(self.footer)
-        foot.setContentsMargins(12, 0, 12, 0)
+        foot.setContentsMargins(12, 6, 12, 6)
         foot.setSpacing(12)
         self.valid_badge = StatusPill("", "neutral")
+        self.valid_badge.setVisible(False)
         foot.addWidget(self.valid_badge)
         self.counters = QLabel()
         self.counters.setObjectName("monoMuted")
@@ -313,12 +342,15 @@ class CodeEditor(QWidget):
         if valid is None:
             self.valid_badge.set_text("")
             self.valid_badge.set_kind("neutral")
+            self.valid_badge.setVisible(bool(detail))
         elif valid:
             self.valid_badge.set_text(detail or i18n.tr("editor.valid"))
             self.valid_badge.set_kind("success")
+            self.valid_badge.setVisible(True)
         else:
             self.valid_badge.set_text(detail or i18n.tr("editor.invalid"))
             self.valid_badge.set_kind("danger")
+            self.valid_badge.setVisible(True)
 
     def _update_counters(self) -> None:
         text = self.editor.toPlainText()
@@ -330,9 +362,16 @@ class CodeEditor(QWidget):
 
     def _on_copy(self) -> None:
         QApplication.clipboard().setText(self.editor.toPlainText())
-        self.set_valid(None)
-        self.counters.setText(self.counters.text())  # nessuna variazione visiva
         self.copy_requested.emit()
+
+    def retranslate(self, title: str | None = None) -> None:
+        """Aggiorna le etichette localizzate dell'editor."""
+        if title is not None:
+            self.set_title(title)
+        self.copy_button.setText(i18n.tr("editor.copy"))
+        self.validate_button.setText(i18n.tr("editor.validate"))
+        self.format_button.setText(i18n.tr("editor.format"))
+        self._update_counters()
 
     def _on_validate(self) -> None:
         self.validate_requested.emit()
@@ -516,10 +555,10 @@ class Card(QFrame):
 
 
 class Tile(QFrame):
-    """Tile del monitor: etichetta, valore, unita', didascalia e sparkline."""
+    """Tile del monitor: etichetta, valore, unita', didascalia e sparkline opzionale."""
 
     def __init__(self, title: str, unit: str = "", hint: str = "",
-                 theme_name: str = "light", parent=None) -> None:
+                 theme_name: str = "light", sparkline: bool = True, parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("card")
         self._theme_name = theme_name
@@ -549,9 +588,17 @@ class Tile(QFrame):
         self.hint_label.setWordWrap(True)
         layout.addWidget(self.hint_label)
 
-        self.spark = Sparkline(self._palette["series"][0], parent=self)
-        layout.addWidget(self.spark)
-        self.setMinimumHeight(112)
+        self.spark: Sparkline | None = None
+        if sparkline:
+            self.spark = Sparkline(self._palette["series"][0], parent=self)
+            layout.addWidget(self.spark)
+            self.setMinimumHeight(112)
+        else:
+            layout.addStretch(1)
+            self.setMinimumHeight(88)
+
+    def set_title(self, title: str) -> None:
+        self.title_label.setText(title)
 
     def set_value(self, value, hint: str | None = None, color: str | None = None) -> None:
         """Imposta valore/didascalia; ``color`` colora anche sparkline ed etichetta."""
@@ -559,26 +606,39 @@ class Tile(QFrame):
         if hint is not None:
             self.hint_label.setText(hint)
         if color:
-            self.value_label.setStyleSheet(f"color: {color};")
+            self.value_label.setStyleSheet(f"font-size: 22px; font-weight: 700; color: {color};")
             self.title_label.setStyleSheet(f"color: {color};")
-            self.spark.set_color(color)
+            if self.spark is not None:
+                self.spark.set_color(color)
+        else:
+            self.value_label.setStyleSheet("font-size: 22px; font-weight: 700;")
+            self.title_label.setStyleSheet("")
+            if self.spark is not None:
+                self.spark.set_color(self._palette["series"][0])
 
     def set_history(self, values: Iterable[float]) -> None:
-        self.spark.set_values(values)
+        if self.spark is not None:
+            self.spark.set_values(values)
 
     def refresh_theme(self, theme_name: str | None = None) -> None:
         """Rilegge i token del tema attivo (chiamata al cambio tema)."""
         if theme_name:
             self._theme_name = theme_name
         self._palette = theme.chart_palette(self._theme_name)
-        self.spark.set_color(self._palette["series"][0])
+        if self.spark is not None:
+            self.spark.set_color(self._palette["series"][0])
 
 
 def _apply_chart_style(chart, palette: dict) -> None:
     """Stile comune ai grafici: assi, griglia, legend (token semantici)."""
     chart.setBackgroundBrush(QBrush(QColor(palette["background"])))
-    chart.setTitleFont(QFont(theme.FONT_SANS[0], 10))
-    chart.legend().setFont(QFont(theme.FONT_SANS[0], 9))
+    chart.setMargins(QMargins(4, 4, 4, 4))
+    if chart.layout() is not None:
+        chart.layout().setContentsMargins(2, 2, 2, 2)
+    chart.setTitleBrush(QBrush(QColor(palette["muted"])))
+    chart.setTitleFont(theme.sans_font(10, bold=True))
+    chart.legend().setLabelColor(QColor(palette["muted"]))
+    chart.legend().setFont(theme.sans_font(9))
 
 
 def make_bar_chart(data: dict[str, int], theme_name: str | None = None):
@@ -602,14 +662,14 @@ def make_bar_chart(data: dict[str, int], theme_name: str | None = None):
     axis_x = QBarCategoryAxis()
     axis_x.append(names or ["-"])
     axis_x.setLabelsColor(QColor(palette["muted"]))
-    axis_x.setLabelsFont(QFont(theme.FONT_SANS[0], 9))
+    axis_x.setLabelsFont(theme.sans_font(9))
     axis_x.setGridLineColor(QColor(palette["grid"]))
     chart.addAxis(axis_x, Qt.AlignmentFlag.AlignBottom)
     series.attachAxis(axis_x)
 
     axis_y = QValueAxis()
     axis_y.setLabelsColor(QColor(palette["muted"]))
-    axis_y.setLabelsFont(QFont(theme.FONT_SANS[0], 9))
+    axis_y.setLabelsFont(theme.sans_font(9))
     axis_y.setGridLineColor(QColor(palette["grid"]))
     chart.addAxis(axis_y, Qt.AlignmentFlag.AlignLeft)
     series.attachAxis(axis_y)
@@ -628,6 +688,7 @@ def make_pie_chart(data: dict[str, float], theme_name: str | None = None):
     chart.legend().setAlignment(Qt.AlignmentFlag.AlignBottom)
 
     series = QPieSeries()
+    series.setHoleSize(0.45)
     positive = [(name, value) for name, value in data.items() if value]
     if not positive:
         positive = [("-", 1)]
@@ -636,6 +697,7 @@ def make_pie_chart(data: dict[str, float], theme_name: str | None = None):
     for index, slice_ in enumerate(series.slices()):
         slice_.setColor(QColor(palette["series"][index % len(palette["series"])]))
         slice_.setBorderColor(QColor(palette["background"]))
-        slice_.setLabelColor(QColor(palette["muted"]))
+        slice_.setBorderWidth(2)
+        slice_.setLabelVisible(False)
     chart.addSeries(series)
     return chart

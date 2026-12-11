@@ -1,122 +1,102 @@
 ﻿# User interface
 
-## 1. Panels
+The UI follows the **Cyber-Editorial Precision (2026)** standard: crisp `1px`
+structural layout, `8pt` grid, uniform `36px` control height (`46px` for the
+primary CTA), `7fr/5fr` master-detail split (collapsing to a single column below
+`1024px`), and native **dual theme (`light` / `dark`)** + **dual language (`it` / `en`)**
+support.
 
-| Panel | Shortcuts / notes |
+## 1. Shell and navigation (`ui/shell.py`)
+
+- **Top bar (`48px`)**: menu button (`≡`), brand + version on the left, center
+  navigation tabs (6 views), compact endpoint telemetry and quick theme/language
+  toggles on the right.
+- **Footer (`28px`)**: build stamp (`version · source/executable · date`), service
+  status (`stopped` / `running` / `operation in progress`), queue counter,
+  progress bar and synthetic job state.
+- **Notifications (toast)**: `ToastHost` anchored at the bottom-right with `4s`
+  auto-dismiss for info/success and manual close for errors.
+
+## 2. Panels
+
+| Panel | Structure / notes |
 |---|---|
-| Dashboard | status bar with status pill and quick actions, 6 **tiles** with sparklines, **percentage bars** active/ignored, pie chart, **most used tools** (from the log), per-server statistics table, operations table |
-| MCP servers | filter with `QLineEdit.setClearButtonEnabled`, "Active" column (checkbox), tool count from index |
-| Configuration | three tabs (json/env/env), validation on save, `.bak` backup, JSON formatting |
-| Operations | 4 sections: Environment, Index, Server, Tools + progress bar |
-| Log | text/level filters, automatic scrolling, saving, monospace font |
-| Settings | 5 sections, each with an explanatory hint: General (language, theme), Model provider (OpenAI/local, engine, device, profile), Paths (deployment), Server (transport/host/port), Behaviour (automatic/manual start, refresh, tray) |
+| **Dashboard** | Master-detail: left column with controls (single primary CTA *Start server*), 6 **tiles** (3 static + 3 temporal with sparklines), sortable **Server statistics** and **Recent activity** tables with status pills; right column with **Service monitoring**, **Server detail**, and **Usage** (percentage bars, donut chart, **Most used tools**). |
+| **MCP servers** | Master-detail: search box with `QLineEdit.setClearButtonEnabled`, sortable table with *Active* status pill, single-server actions (*Index*, *Rebuild*), right-hand **Server detail** panel with selection guardrails. |
+| **Configuration** | Three tabs (`mcp-servers.json`, `.env`, `mcp-servers.env`) powered by `CodeEditor`: `40px` toolbar (*Copy*, *Validate*, *Format*), line-number gutter, line/character counters, live validation badge (`.json` and `KEY=VALUE`), `.bak` backups on save. |
+| **Operations** | Master-detail: scrollable left action groups (Environment, Index, Server, Tools) with progress bar and guardrails; right sticky **Process output** console with error highlighting. |
+| **Log** | Text filter, `SegmentedGroup` level selector (*All* / *Info* / *Warning* / *Errors*), *Auto-scroll* toggle, *Clear*, *Save log…*, informative empty state. |
+| **Settings** | Master-detail: scrollable left form panels (General, Model provider, Paths, Server, Behaviour) on an explicit grid; right live **Preview** and **Local models** panel with guardrails. |
 
-## 2. Theme
+## 3. Theme (`theme.py`)
 
-- **Light** (default): cool neutral background, green accent.
-- **Dark**: near-black background, panels `#111823`, green/teal accents.
-- Theme change from **Visualizza → Tema** or Settings → Appearance: applied at
-  runtime (stylesheet only, without recreating the Fusion style or closing the app).
-- CSS in `src/omnimcp_studio/theme.py`; every control has a hover/pressed/focus/disabled state
-  and the tables define `alternate-background-color` to stay readable.
+Every color comes strictly from the semantic tokens in `theme.py` (no hardcoded
+hex values in widgets or charts):
 
-## 3. Internationalization
+- **Light** (`light`, default): canvas `#f4f6fa`, surfaces `#ffffff` / `#eef2f7`,
+  text `#0f172a`, **Indigo** (`#4f46e5`) and **Cyan** (`#0891b2`) accents.
+- **Dark** (`dark`): canvas `#090b10`, surfaces `#0f131c` / `#161b28`,
+  text `#f1f5f9`, **Indigo** (`#6366f1`) and **Cyan** (`#06b6d4`) accents.
+- Switch themes from the **Top bar** toggle, **View → Theme**, or **Settings →
+  General**: applied at runtime by swapping the QSS and notifying observers
+  (`theme.on_change`, refreshing charts and log colors).
 
-- Strings in `src/omnimcp_studio/i18n.py`, `it` / `en` dictionary.
-- `tr("key")` to use a string; the active language is `i18n.translator.language`.
-- Each view implements `retranslate()`; `MainWindow` calls it on all of them on language change.
-- To add a string: insert it in the `it` table **and** in `en`, then call `retranslate()`
-  in the view that uses it (or `refresh_data()` if the value is calculated).
+## 4. Internationalization (`i18n.py`)
 
-## 4. Icon
+- Full `it` / `en` dictionaries with verified key parity and locale-aware
+  formatting for numbers (`fmt_number`), times (`fmt_time`), dates
+  (`fmt_datetime`) and durations (`fmt_duration`).
+- Every view, menu, top bar, toast, prerequisite page and wizard implements
+  `retranslate()`, called by `MainWindow` on language change without discarding
+  unsaved edits in configuration editors.
 
-Generated via code (`src/omnimcp_studio/icon.py`): 6 nodes connected to a hub, amber gradient.
-- used for window, tray and build (`resources/icon.ico`);
-- `save_resources()` rewrites `resources/icon.png` and `resources/icon.ico`.
+## 5. Icon (`icon.py`)
 
-## 5. System tray (tray)
+Generated procedurally: 6 nodes linked to a hub with an amber gradient.
+- Used for the window, tray and executable (`resources/icon.ico`);
+- `save_resources()` writes `resources/icon.png` and `resources/icon.ico`.
 
-- available only if `QSystemTrayIcon.isSystemTrayAvailable()` (in headless sessions it is absent:
-  in that case closing asks for confirmation, without the "minimize to tray" option);
-- context menu: show / hide / exit;
-- *"Riduci a icona alla chiusura"* option in Settings → Comportamento.
+## 6. System tray and closing
 
-## 6. Closing
+- Tray available only when `QSystemTrayIcon.isSystemTrayAvailable()`.
+- Context menu: Show / Hide / Quit.
+- Closing with tray enabled → hides to tray with notification; disabled →
+  dialog with **Exit app / Minimize to tray / Cancel** and a *"Do not ask again
+  (minimize to tray)"* checkbox.
 
-- Tray option enabled → the app hides (notification).
-- Tray option disabled → dialog with **Esci dall'app / Riduci a icona / Annulla**
-  (two choices if the tray is not available) and a "do not ask again" checkbox.
+## 7. First run: prerequisite check and setup wizard
 
-## 7. Status and progress
+On startup (`app.main`) `check_prerequisites()` (`firstrun.py`) checks 7 components:
+bundled engine, deployment folder, `omnimcp.exe`, `uv`, `mcp-servers.json`,
+`OPENAI_API_KEY`, writable data folder.
 
-- Status bar: **build stamp** (`version · source/executable · date`), service status
-  (stopped / running / operation in progress), progress bar and latest message. The
-  stamp shows which code is running: editing the source does not change an already
-  running process.
+- **Check page** (`ui/first_run.py` → `PrereqPage`): shown if any check fails;
+  lists `OK` / `MISSING` with details and offers *Re-check*, *Setup wizard…*,
+  *Continue anyway* and *Quit*.
+- **Setup wizard** (`SetupWizard`, 5 pages): language, environment (`uv sync`
+  with live log), `mcp-servers.json`, essential `.env` configuration, summary.
+- Writes `setup_completed: true` to `%LOCALAPPDATA%\OmniMCP-Studio\state.json`.
+- `python -m omnimcp_studio --check` prints the check without opening the GUI
+  (`exit 1` only on critical failures); `--setup` forces the wizard.
 
-- Status bar: service status (stopped / running / operation in progress),
-  progress bar, last message.
-- The bar is hidden with the server started: `Runner.ready` is emitted when the log
-  confirms that the service is listening.
+## 8. Dashboard data (Qdrant-free)
 
-## 8. First run: prerequisite check and setup wizard
+The dashboard reads `mcp-servers.json` and the live OmniMCP process log, so it
+remains available even while the server holds the `qdrant_data` lock:
+- **Tiles**: active, ignored, configured servers; **requests served** (`POST /mcp`),
+  **tools executed** and **session errors** with temporal sparklines.
+- **Usage**: percentage bars, donut chart and **Most used tools** table.
+- **Server statistics** and **Recent activity**: sortable tables using numeric/time
+  `SortItem` and `StatusPillDelegate`.
 
-On startup (`app.main`) the app runs `check_prerequisites()` (`firstrun.py`) over
-seven components: bundled engine, deployment folder, `omnimcp.exe`, `uv`,
-`mcp-servers.json`, `OPENAI_API_KEY`, writable data folder.
+## 9. Reusable widgets (`ui/widgets.py`)
 
-- **Check page** (`ui/first_run.py` → `PrereqPage`): shown when a check fails. It
-  lists OK/MISSING entries with details and offers *Re-check*, *Setup wizard…*,
-  *Continue anyway* (disabled when a critical prerequisite is missing) and *Quit*.
-- **Setup wizard** (`SetupWizard`, 5 pages):
-  1. welcome + language choice (IT/EN);
-  2. environment: deployment folder, creation from `vendor/omnimcp` when missing
-     and `uv sync` (with a live log of the process);
-  3. servers: creation of `mcp-servers.json` (from the engine template or empty);
-  4. essential configuration: API key, endpoint, models, index name, Qdrant folder
-     → written to `.env`;
-  5. summary.
-- At the end the wizard saves `setup_completed: true` in the state file
-  (`%LOCALAPPDATA%\OmniMCP-Studio\state.json`): later launches open the main
-  window directly.
-- `python -m omnimcp_studio --check` prints the check without opening the UI
-  (exit 1 only for critical prerequisites); `--setup` forces the wizard.
-
-## 9. Dashboard data (Qdrant-free)
-
-The dashboard no longer reads the Qdrant index: statistics come from the
-configuration file (`mcp-servers.json`) and from the live log of the OmniMCP
-process, so they stay available even while the server is running.
-
-**Tiles**: active, ignored and configured servers (configuration file),
-**requests served** (`POST /mcp`, counted in the uvicorn log), **tools executed**
-(background tasks started by the router) and session errors, with sparklines on the
-temporal metrics.
-
-**Usage**: percentage bars for active/ignored, a pie chart and the **Most used tools**
-table (tool, server, calls, last used), fed by the
-Processing background tool task ... for tool 'X' on server 'Y' log lines.
-
-**Per-server statistics**: one row for every configured server with state, type,
-tools seen this session (`[server] Found N tools`) and target.
-
-## 10. Visual style and widgets
-
-The theme (`src/omnimcp_studio/theme.py`) is generated from tokens shared by the
-light and dark variants, in a *monitoring dashboard* style: cool neutral
-background, panels with thin borders and rounded corners, green accent, large
-values with inline units.
-Reusable components (`src/omnimcp_studio/ui/widgets.py`):
 | Component | Use |
 |---|---|
-| `Tile` | monitor tile: uppercase label, big value, unit, hint, sparkline |
-| `Sparkline` | compact line/area chart for time series (QPainter, no dependency) |
-| `RingGauge` | progress ring with the percentage in the middle |
-| `Card` | compact title/value/hint card |
-| `make_bar_chart` / `make_pie_chart` | QtCharts charts using the theme palette |
-Consistency rules: sparklines only for genuinely temporal metrics (served requests,
-executed tools, errors); tiles without history keep no sparkline; numeric table values
-are center-aligned.
-
-`make_bar_chart` remains available for ad-hoc charts; the dashboard only uses
-`make_pie_chart` (active/ignored split) and the sparkline tiles.
+| `Tile` / `Sparkline` | KPI tile with optional QPainter mini-chart |
+| `StatusPill` / `StatusPillDelegate` | semantic badge in cards and table cells |
+| `SegmentedGroup` | segmented radio group (`36px`) |
+| `CodeEditor` | monospace editor with `40px` toolbar, gutter, counters and validation badge |
+| `configure_table` / `SortItem` / `mutate_table` | sortable `44px/38px` tables with tabular monospace columns |
+| `sync_splitter_orientation` | automatic single-column collapse below `1024px` |
+| `make_pie_chart` / `make_bar_chart` | QtCharts themed from active design tokens |

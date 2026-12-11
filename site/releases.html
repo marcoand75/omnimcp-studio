@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="it" data-section="contrib">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title data-i18n-title="rel.title">Release, Fork &amp; Verifica — OmniMCP-Studio</title>
+  <meta name="description" data-i18n-description="rel.meta" content="Derivazione da OmniMCP (milkymap/omnimcp), evoluzione tra v0.1.1 e v1.1.0, smoke test headless offscreen, verifica multi-connessione HTTP e workflow SemVer su GitHub Actions." />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="canonical" href="https://marcoand75.github.io/omnimcp-studio/releases.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="OmniMCP-Studio" />
+  <meta property="og:locale" content="it_IT" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:title" content="Release, Fork & Verifica — OmniMCP-Studio" />
+  <meta property="og:description" content="Derivazione da OmniMCP (milkymap/omnimcp), evoluzione tra v0.1.1 e v1.1.0, smoke test headless offscreen, verifica multi-connessione HTTP e workflow SemVer su GitHub Actions." />
+  <meta property="og:url" content="https://marcoand75.github.io/omnimcp-studio/releases.html" />
+  <meta property="og:image" content="https://marcoand75.github.io/omnimcp-studio/assets/img/og-cover.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Release, Fork & Verifica — OmniMCP-Studio" />
+  <meta name="twitter:description" content="Derivazione da OmniMCP (milkymap/omnimcp), evoluzione tra v0.1.1 e v1.1.0, smoke test headless offscreen, verifica multi-connessione HTTP e workflow SemVer su GitHub Actions." />
+  <meta name="twitter:image" content="https://marcoand75.github.io/omnimcp-studio/assets/img/og-cover.svg" />
+  <script src="assets/theme-init.js"></script>
+  <!-- Google Tag Manager (GTM-NPNQKX73) + Analytics 4 (G-54SV2XXSHQ) -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NPNQKX73"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+  </script>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content" data-i18n="nav.skip">Vai al contenuto</a>
+
+  <header class="top" id="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true"><span class="dot"></span></span>
+        <span class="brand-name">omni<span class="accent">mcp-studio</span></span>
+      </a>
+
+      <button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="navLinks" data-i18n-attr="aria-label:nav.openMenu;title:nav.openMenu" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        <span class="menu-label">Menu</span>
+      </button>
+
+      <nav class="nav-links" id="navLinks" data-i18n-attr="aria-label:nav.label" aria-label="Navigazione principale">
+        <a class="nav-link nav-hub" href="https://marcoand75.github.io/" data-i18n="nav.hub">← Sito principale</a>
+        <a class="nav-link" href="index.html" data-i18n="nav.home">Panoramica</a>
+        <a class="nav-link" href="interface.html" data-i18n="nav.ui">Interfaccia</a>
+        <a class="nav-link" href="architecture.html" data-i18n="nav.arch">Architettura</a>
+        <a class="nav-link" href="setup.html" data-i18n="nav.setup">Setup &amp; Modelli</a>
+        <a class="nav-link active" href="releases.html" aria-current="page" data-i18n="nav.releases">Release &amp; Test</a>
+        <a class="nav-link" href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer" data-i18n="nav.engine">OmniMCP Engine</a>
+        <a class="nav-link" href="https://github.com/marcoand75/omnimcp-studio" target="_blank" rel="noopener noreferrer" data-i18n="nav.github">GitHub</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="ctrl-btn lang-btn" id="langBtn" type="button" data-i18n-attr="aria-label:lang.switchToEn;title:lang.switchToEn" hidden>
+          <span data-lang-code="it" class="is-current">IT</span>
+          <span class="lang-divider" aria-hidden="true">/</span>
+          <span data-lang-code="en">EN</span>
+        </button>
+        <button class="ctrl-btn theme-btn" id="themeBtn" type="button" data-theme="dark" aria-pressed="false" data-i18n-attr="aria-label:theme.switchToLight;title:theme.switchToLight" hidden>
+          <span class="theme-icon" aria-hidden="true"></span>
+          <span class="theme-text" data-i18n="theme.dark">Scuro</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="page-head">
+      <div class="wrap">
+        <div class="eyebrow">
+          <span class="it">Licenza MIT · Lineage · CI/CD &amp; QA</span>
+          <span class="en">MIT License · Lineage · CI/CD &amp; QA</span>
+        </div>
+        <h1>
+          <span class="it">Derivazione, roadmap &amp; verifica qualità</span>
+          <span class="en">Lineage, roadmap &amp; quality verification</span>
+        </h1>
+        <p class="lead">
+          <span class="it">Tracciabilità completa tra il router originale <code>milkymap/omnimcp</code> (© Ibrahima BA), il programma base gestito dallo Studio (<a href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer"><strong>OmniMCP Engine</strong></a>) e la UI desktop <code>omnimcp-studio v1.1.0</code>, con suite headless offscreen e release SemVer.</span>
+          <span class="en">Full provenance from upstream <code>milkymap/omnimcp</code> (© Ibrahima BA) through the underlying router engine managed by Studio (<a href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer"><strong>OmniMCP Engine</strong></a>) to desktop <code>omnimcp-studio v1.1.0</code>, backed by offscreen smoke tests and SemVer releases.</span>
+        </p>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="section-head">
+          <h2>
+            <span class="it">Lignaggio open source &amp; attribuzione MIT</span>
+            <span class="en">Open-source lineage &amp; MIT attribution</span>
+          </h2>
+          <p class="section-lead">
+            <span class="it">Documentato in <code>LICENSE</code>, <code>NOTICE.md</code> e sincronizzato in <code>vendor/omnimcp/</code>.</span>
+            <span class="en">Documented inside <code>LICENSE</code>, <code>NOTICE.md</code> and tracked via synchronized <code>vendor/omnimcp/</code>.</span>
+          </p>
+        </div>
+
+        <div class="grid g2">
+          <article class="fork-card">
+            <div class="fork-lineage">
+              <div class="fork-up">Upstream: milkymap/omnimcp · v0.1.1 (MIT © Ibrahima BA)</div>
+              <div class="fork-down">↳ Fork Engine: marcoand75/omnimcp · Windows HTTP &amp; Stability</div>
+            </div>
+            <h2>OmniMCP Engine (<code>vendor/omnimcp</code>)</h2>
+            <p>
+              <span class="it">Mantiene il core semantico FastMCP + Qdrant fissato su <code>mcp==1.22.0</code> e <code>fastmcp==2.13.1</code>, risolvendo la codifica UTF-8 Windows, il timeout SSE/HTTP multi-client e l'indicizzazione sicura.</span>
+              <span class="en">Preserves the semantic FastMCP + Qdrant core pinned at <code>mcp==1.22.0</code> and <code>fastmcp==2.13.1</code> while fixing Windows UTF-8 streams, multi-client HTTP concurrency and safe indexing.</span>
+            </p>
+            <div class="chips">
+              <a class="pill" href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer">Docs Engine →</a>
+              <a class="pill" href="https://github.com/marcoand75/omnimcp" target="_blank" rel="noopener noreferrer">Repo Engine →</a>
+            </div>
+          </article>
+
+          <article class="fork-card">
+            <div class="fork-lineage">
+              <div class="fork-up">Engine: vendor/omnimcp (sincronizzato manualmente)</div>
+              <div class="fork-down">↳ Desktop Studio: marcoand75/omnimcp-studio · v1.1.0</div>
+            </div>
+            <h2>OmniMCP-Studio Desktop (<code>v1.1.0</code>)</h2>
+            <p>
+              <span class="it">Costruisce l'intera shell PySide6 attorno al router: 6 viste, onboarding automatico, provisioning modelli locali GGUF, Preview stile in tempo reale, packaging PyInstaller e zero submodule privati nei CI workflow.</span>
+              <span class="en">Wraps the router in a complete PySide6 control center: 6 operational views, guided onboarding, GGUF local model provisioning, live theme preview, PyInstaller bundles and submodule-free CI builds.</span>
+            </p>
+            <div class="chips">
+              <a class="pill" href="https://github.com/marcoand75/omnimcp-studio" target="_blank" rel="noopener noreferrer">Repo Studio →</a>
+              <a class="pill" href="https://github.com/marcoand75/omnimcp-studio/blob/main/NOTICE.md" target="_blank" rel="noopener noreferrer">NOTICE.md →</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="section-head">
+          <h2>
+            <span class="it">Evoluzione &amp; roadmap v1.1.0</span>
+            <span class="en">Release evolution &amp; milestones</span>
+          </h2>
+          <p class="section-lead">
+            <span class="it">Quattro fasi chiave documentate in <code>CHANGELOG.md</code> e <code>docs/RELEASE.md</code>.</span>
+            <span class="en">Four core delivery phases recorded in <code>CHANGELOG.md</code> and <code>docs/RELEASE.md</code>.</span>
+          </p>
+        </div>
+
+        <div class="roadmap">
+          <div class="roadmap-card reveal">
+            <div class="roadmap-head">
+              <span class="roadmap-phase">Phase 01</span>
+              <span class="roadmap-status is-done">Released</span>
+            </div>
+            <h3>
+              <span class="it">Core Shell &amp; Runner QProcess</span>
+              <span class="en">Core Shell &amp; QProcess Runner</span>
+            </h3>
+            <p>
+              <span class="it">Architettura a 6 viste, gestione sicura config <code>.env</code>/<code>.json</code> con backup <code>.bak</code> e streaming <code>LogBus</code> UTF-8.</span>
+              <span class="en">6-view workspace, validated config editor with <code>.bak</code> snapshots and UTF-8 <code>LogBus</code> process streaming.</span>
+            </p>
+          </div>
+
+          <div class="roadmap-card reveal">
+            <div class="roadmap-head">
+              <span class="roadmap-phase">Phase 02</span>
+              <span class="roadmap-status is-done">Released</span>
+            </div>
+            <h3>
+              <span class="it">Design System 2026 &amp; i18n</span>
+              <span class="en">2026 Design System &amp; i18n</span>
+            </h3>
+            <p>
+              <span class="it">Palette unificata Dark/Light, widget <code>SegmentedGroup</code>, layout responsive e traduzione live <code>retranslate()</code> IT/EN.</span>
+              <span class="en">Unified Dark/Light token QSS, <code>SegmentedGroup</code> widgets, responsive master-detail and live IT/EN <code>retranslate()</code>.</span>
+            </p>
+          </div>
+
+          <div class="roadmap-card reveal">
+            <div class="roadmap-head">
+              <span class="roadmap-phase">Phase 03</span>
+              <span class="roadmap-status is-done">Released</span>
+            </div>
+            <h3>
+              <span class="it">Onboarding &amp; Modelli Locali</span>
+              <span class="en">Wizard &amp; Local LLM Suite</span>
+            </h3>
+            <p>
+              <span class="it">7 controlli prerequisiti, wizard in 5 passi, installer GGUF/<code>llama.cpp</code>/Ollama/vLLM e CLI <code>--local-*</code>.</span>
+              <span class="en">7-check boot guard, 5-step setup wizard, automated GGUF/<code>llama.cpp</code>/Ollama/vLLM installer and <code>--local-*</code> CLI flags.</span>
+            </p>
+          </div>
+
+          <div class="roadmap-card reveal">
+            <div class="roadmap-head">
+              <span class="roadmap-phase">Phase 04</span>
+              <span class="roadmap-status is-active">v1.1.0</span>
+            </div>
+            <h3>
+              <span class="it">QA Offscreen &amp; SemVer CI</span>
+              <span class="en">Offscreen QA &amp; SemVer CI</span>
+            </h3>
+            <p>
+              <span class="it">Smoke suite headless (<code>QT_QPA_PLATFORM=offscreen</code>), test 5 sessioni HTTP parallele, pacchetto PyInstaller e GitHub Pages.</span>
+              <span class="en">Headless offscreen smoke suite, 5-client HTTP stress verification, PyInstaller bundle workflow and GitHub Pages docs.</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="section-head">
+          <h2>
+            <span class="it">Verifiche automatizzate pre-commit</span>
+            <span class="en">Automated pre-commit verification</span>
+          </h2>
+          <p class="section-lead">
+            <span class="it">Ogni modifica passa compilazione bytecode, suite Qt headless offscreen ed esecuzione reale prima del rilascio taggato SemVer.</span>
+            <span class="en">Every commit validates bytecode compilation, headless Qt UI instantiation, localization parity and distribution scripts.</span>
+          </p>
+        </div>
+
+        <div class="callout">
+          <h3>
+            <span class="it">Suite di controllo locale &amp; release SemVer</span>
+            <span class="en">Local verification &amp; SemVer release flow</span>
+          </h3>
+          <div class="pre-wrap">
+            <pre data-copy># 1. Verifica compilazione sorgenti Python
+uv --project E:\OMNIMCP-Studio run python -m compileall src
+
+# 2. Smoke test Qt headless (compileall + prerequisiti + wizard + finestra IT/EN Dark/Light)
+pwsh -NoProfile -File scripts\smoke-headless.ps1 -NoPause
+
+# 3. Audit statico sito GitHub Pages
+python tools/check_site.py
+
+# 4. Tag e pubblicazione automatica (GitHub Actions release.yml)
+pwsh -NoProfile -File scripts\release.ps1 -Version 1.0.1</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer role="contentinfo">
+    <div class="wrap">
+      <div class="row">
+        <div>
+          <span class="it"><b>OmniMCP-Studio</b> · v1.1.0 · <span data-i18n="footer.built">Sito statico bilingue. Analytics GA4/GTM con IP anonimizzato.</span></span>
+          <span class="en"><b>OmniMCP-Studio</b> · v1.1.0 · <span data-i18n="footer.built">Static bilingual site. GA4/GTM analytics with anonymized IP.</span></span>
+        </div>
+        <div class="chips" style="margin-top: 0;">
+          <a class="pill" href="https://marcoand75.github.io/" data-i18n="footer.hub">← marcoand75.github.io</a>
+          <a class="pill" href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer" data-i18n="footer.engine">OmniMCP Engine</a>
+          <a class="pill" href="https://github.com/marcoand75/omnimcp-studio" target="_blank" rel="noopener noreferrer" data-i18n="footer.source">Repository GitHub</a>
+          <a class="pill" href="https://github.com/marcoand75/omnimcp-studio/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="footer.license">MIT</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/stats.js"></script>
+  <script type="module" src="assets/site.js"></script>
+</body>
+</html>

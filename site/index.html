@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="it" data-section="hub">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title data-i18n-title="home.title">OmniMCP-Studio — UI e Gestore Desktop per OmniMCP Engine</title>
+  <meta name="description" data-i18n-description="home.meta" content="Interfaccia desktop Windows (PySide6) e gestore ufficiale per OmniMCP Engine: dashboard live Qdrant-free, server MCP, editor configurazione validato, modelli locali (llama.cpp/Ollama/vLLM) e wizard guidato." />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="canonical" href="https://marcoand75.github.io/omnimcp-studio/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="OmniMCP-Studio" />
+  <meta property="og:locale" content="it_IT" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:title" content="OmniMCP-Studio — Interfaccia PySide6 per il router semantico OmniMCP" />
+  <meta property="og:description" content="Applicazione desktop Windows (PySide6) per gestire OmniMCP: dashboard live Qdrant-free, server MCP, editor configurazione validato, modelli locali (llama.cpp/Ollama/vLLM) e wizard guidato." />
+  <meta property="og:url" content="https://marcoand75.github.io/omnimcp-studio/" />
+  <meta property="og:image" content="https://marcoand75.github.io/omnimcp-studio/assets/img/og-cover.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="OmniMCP-Studio — Interfaccia PySide6 per il router semantico OmniMCP" />
+  <meta name="twitter:description" content="Applicazione desktop Windows (PySide6) per gestire OmniMCP: dashboard live Qdrant-free, server MCP, editor configurazione validato, modelli locali (llama.cpp/Ollama/vLLM) e wizard guidato." />
+  <meta name="twitter:image" content="https://marcoand75.github.io/omnimcp-studio/assets/img/og-cover.svg" />
+  <script src="assets/theme-init.js"></script>
+  <!-- Google Tag Manager (GTM-NPNQKX73) + Analytics 4 (G-54SV2XXSHQ) -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NPNQKX73"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+  </script>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "OmniMCP-Studio",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Windows 10, Windows 11",
+    "softwareVersion": "1.1.0",
+    "license": "https://opensource.org/licenses/MIT",
+    "url": "https://marcoand75.github.io/omnimcp-studio/",
+    "isBasedOn": "https://marcoand75.github.io/omnimcp/",
+    "codeRepository": "https://github.com/marcoand75/omnimcp-studio",
+    "sameAs": [
+      "https://github.com/marcoand75/omnimcp-studio",
+      "https://marcoand75.github.io/omnimcp/",
+      "https://marcoand75.github.io/"
+    ],
+    "author": {
+      "@type": "Person",
+      "name": "Marco Andreacchio",
+      "url": "https://marcoand75.github.io/"
+    },
+    "description": "PySide6 desktop control center for the OmniMCP semantic MCP router."
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content" data-i18n="nav.skip">Vai al contenuto</a>
+
+  <header class="top" id="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true"><span class="dot"></span></span>
+        <span class="brand-name">omni<span class="accent">mcp-studio</span></span>
+      </a>
+
+      <button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="navLinks" data-i18n-attr="aria-label:nav.openMenu;title:nav.openMenu" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        <span class="menu-label">Menu</span>
+      </button>
+
+      <nav class="nav-links" id="navLinks" data-i18n-attr="aria-label:nav.label" aria-label="Navigazione principale">
+        <a class="nav-link nav-hub" href="https://marcoand75.github.io/" data-i18n="nav.hub">← Sito principale</a>
+        <a class="nav-link active" href="index.html" aria-current="page" data-i18n="nav.home">Panoramica</a>
+        <a class="nav-link" href="interface.html" data-i18n="nav.ui">Interfaccia</a>
+        <a class="nav-link" href="architecture.html" data-i18n="nav.arch">Architettura</a>
+        <a class="nav-link" href="setup.html" data-i18n="nav.setup">Setup &amp; Modelli</a>
+        <a class="nav-link" href="releases.html" data-i18n="nav.releases">Release &amp; Test</a>
+        <a class="nav-link" href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer" data-i18n="nav.engine">OmniMCP Engine</a>
+        <a class="nav-link" href="https://github.com/marcoand75/omnimcp-studio" target="_blank" rel="noopener noreferrer" data-i18n="nav.github">GitHub</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="ctrl-btn lang-btn" id="langBtn" type="button" data-i18n-attr="aria-label:lang.switchToEn;title:lang.switchToEn" hidden>
+          <span data-lang-code="it" class="is-current">IT</span>
+          <span class="lang-divider" aria-hidden="true">/</span>
+          <span data-lang-code="en">EN</span>
+        </button>
+        <button class="ctrl-btn theme-btn" id="themeBtn" type="button" data-theme="dark" aria-pressed="false" data-i18n-attr="aria-label:theme.switchToLight;title:theme.switchToLight" hidden>
+          <span class="theme-icon" aria-hidden="true"></span>
+          <span class="theme-text" data-i18n="theme.dark">Scuro</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section>
+      <div class="wrap">
+        <div class="hero reveal">
+          <div>
+            <span class="hero-kicker">
+              <span class="it">PySide6 · v1.1.0 · UI &amp; Gestore di OmniMCP Engine</span>
+              <span class="en">PySide6 · v1.1.0 · UI &amp; Manager for OmniMCP Engine</span>
+            </span>
+            <h1>
+              <span class="it">UI desktop e gestore di <span class="accent">OmniMCP Engine</span></span>
+              <span class="en">Desktop UI &amp; manager for <span class="accent">OmniMCP Engine</span></span>
+            </h1>
+            <p class="lead">
+              <span class="it">Applicazione Windows in PySide6 costruita attorno al router semantico base <a href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer"><strong>OmniMCP Engine</strong></a>: avvia il daemon HTTP su porta <code>18000</code>, monitora query Qdrant-free dal vivo, valida configurazioni <code>.env</code>/<code>mcp-servers.json</code> e gestisce modelli locali <code>llama.cpp</code>, <code>Ollama</code> e <code>vLLM</code>.</span>
+              <span class="en">Native Windows PySide6 control center built around the underlying <a href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer"><strong>OmniMCP Engine</strong></a> semantic router: launches the HTTP daemon on port <code>18000</code>, tracks live Qdrant-free telemetry, validates <code>.env</code>/<code>mcp-servers.json</code> and provisions local <code>llama.cpp</code>, <code>Ollama</code>, and <code>vLLM</code> runtimes.</span>
+            </p>
+            <div class="cta">
+              <a class="btn primary" href="interface.html">
+                <span class="it">Esplora l'interfaccia (6 viste)</span>
+                <span class="en">Explore the interface (6 views)</span>
+              </a>
+              <a class="btn" href="setup.html">
+                <span class="it">Setup &amp; Modelli locali</span>
+                <span class="en">Setup &amp; Local models</span>
+              </a>
+              <a class="btn ghost" href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer">
+                <span class="it">Scopri OmniMCP Engine (Core) →</span>
+                <span class="en">Explore OmniMCP Engine (Core) →</span>
+              </a>
+            </div>
+            <div class="badges">
+              <a class="badge" href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer"><b>Engine Base</b> OmniMCP →</a>
+              <a class="badge" href="https://github.com/marcoand75/omnimcp" target="_blank" rel="noopener noreferrer"><b>Repo Engine</b> marcoand75/omnimcp</a>
+              <span class="badge"><b>PySide6</b> Desktop UI</span>
+              <span class="badge"><b>HTTP</b> 127.0.0.1:18000</span>
+            </div>
+          </div>
+
+          <div class="hero-face-wrap">
+            <figure class="hero-face-frame">
+              <img src="assets/img/ui-dashboard-dark.jpg" width="960" height="630" class="dark-screen" alt="OmniMCP-Studio Dashboard in tema scuro con stato daemon, card KPI, grafico query semantiche live e pulsanti di avvio rapido" />
+              <figcaption class="hero-caption">
+                <span class="it"><b>Dashboard Qdrant-free</b> · Stato HTTP/stdio, contatori live e serie temporale in stile Cyber-Editorial Precision 2026</span>
+                <span class="en"><b>Qdrant-free Dashboard</b> · HTTP/stdio daemon status, live counters and time-series chart in Cyber-Editorial Precision 2026</span>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="section-head">
+          <h2>
+            <span class="it">Metriche reali del codice</span>
+            <span class="en">Verified codebase metrics</span>
+          </h2>
+          <p class="section-lead">
+            <span class="it">Dati estratti direttamente dal repository con <code>tools/site_update.ps1</code> in <code>assets/stats.js</code>.</span>
+            <span class="en">Numbers extracted directly from the repository via <code>tools/site_update.ps1</code> into <code>assets/stats.js</code>.</span>
+          </p>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat">
+            <b data-stat data-key="uiViews" data-count="6">6</b>
+            <span class="it">Viste operative</span>
+            <span class="en">Workspace views</span>
+          </div>
+          <div class="stat">
+            <b data-stat data-key="pyModules" data-count="24">24</b>
+            <span class="it">Moduli Python</span>
+            <span class="en">Python modules</span>
+          </div>
+          <div class="stat">
+            <b data-stat data-key="loc" data-count="8056">8056</b>
+            <span class="it">Righe di codice</span>
+            <span class="en">Lines of Python</span>
+          </div>
+          <div class="stat">
+            <b data-stat data-key="prereqChecks" data-count="7">7</b>
+            <span class="it">Controlli prerequisiti</span>
+            <span class="en">Prerequisite checks</span>
+          </div>
+          <div class="stat">
+            <b data-stat data-key="localTiers" data-count="3">3</b>
+            <span class="it">Fasce modelli locali</span>
+            <span class="en">Local LLM tiers</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="section-head">
+          <h2>
+            <span class="it">Mappa delle 6 viste &amp; router</span>
+            <span class="en">Workspace Hub &amp; 6 Spokes</span>
+          </h2>
+          <p class="section-lead">
+            <span class="it">Shell PySide6 unificata intorno al <code>Runner</code> su <code>QProcess</code> e al motore OmniMCP su <code>127.0.0.1:18000</code>.</span>
+            <span class="en">Unified PySide6 shell built around the <code>QProcess</code> <code>Runner</code> and the OmniMCP engine on <code>127.0.0.1:18000</code>.</span>
+          </p>
+        </div>
+
+        <div class="eco-hub-wrap reveal">
+          <div class="eco-center">
+            <div class="eco-center-id">
+              <span class="eco-node-dot" aria-hidden="true"></span>
+              <div>
+                <strong>OmniMCP-Studio v1.1.0</strong>
+                <small>PySide6 UI Manager → Core Engine: <a href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer">OmniMCP Engine</a> (127.0.0.1:18000/mcp)</small>
+              </div>
+            </div>
+            <div class="chips">
+              <a class="chip is-accent" href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer">Engine Site →</a>
+              <a class="chip is-teal" href="https://github.com/marcoand75/omnimcp" target="_blank" rel="noopener noreferrer">Engine Repo →</a>
+              <span class="chip is-cyan">Python &gt;= 3.12 · IT / EN</span>
+            </div>
+          </div>
+
+          <div class="eco-spokes">
+            <a class="eco-spoke" href="interface.html#views">
+              <div class="eco-spoke-head">
+                <b>01 · Dashboard</b>
+                <span class="pill">Live</span>
+              </div>
+              <p>
+                <span class="it">Stato daemon, pulsanti rapidi, 4 KPI live e grafico throughput per query, tool indicizzati, server e task attivi.</span>
+                <span class="en">Daemon status, quick controls, 4 live KPI cards and throughput chart for queries, indexed tools, servers and tasks.</span>
+              </p>
+              <div class="eco-spoke-foot"><span>dashboard.py</span><span>→</span></div>
+            </a>
+
+            <a class="eco-spoke" href="interface.html#views">
+              <div class="eco-spoke-head">
+                <b>02 · Server MCP</b>
+                <span class="pill">Master-Detail</span>
+              </div>
+              <p>
+                <span class="it">Elenco server da <code>mcp-servers.json</code> e <code>mcp/</code> con conteggio tool in tempo reale e override stato.</span>
+                <span class="en">Server inventory from <code>mcp-servers.json</code> and <code>mcp/</code> with live discovered tool counts and toggle state.</span>
+              </p>
+              <div class="eco-spoke-foot"><span>servers_view.py</span><span>→</span></div>
+            </a>
+
+            <a class="eco-spoke" href="interface.html#views">
+              <div class="eco-spoke-head">
+                <b>03 · Configurazione</b>
+                <span class="pill">Validated + .bak</span>
+              </div>
+              <p>
+                <span class="it">Editor strutturato con backup automatico per <code>mcp-servers.json</code>, <code>.env</code>, <code>mcp-servers.env</code> e JSON grezzo.</span>
+                <span class="en">Structured editor with automatic <code>.bak</code> backup for <code>mcp-servers.json</code>, <code>.env</code>, <code>mcp-servers.env</code> and raw JSON.</span>
+              </p>
+              <div class="eco-spoke-foot"><span>config_editor.py</span><span>→</span></div>
+            </a>
+
+            <a class="eco-spoke" href="interface.html#views">
+              <div class="eco-spoke-head">
+                <b>04 · Operazioni</b>
+                <span class="pill">Batch CLI</span>
+              </div>
+              <p>
+                <span class="it">Esecuzione asincrona di indicizzazione Qdrant, controlli <code>check-index</code> e debug pipeline con output streaming.</span>
+                <span class="en">Async runner for Qdrant indexing, <code>check-index</code> diagnostics and pipeline debugging with streaming output.</span>
+              </p>
+              <div class="eco-spoke-foot"><span>operations_view.py</span><span>→</span></div>
+            </a>
+
+            <a class="eco-spoke" href="architecture.html#telemetry">
+              <div class="eco-spoke-head">
+                <b>05 · Log &amp; Diagnostica</b>
+                <span class="pill">Ring Buffer</span>
+              </div>
+              <p>
+                <span class="it">Streaming non bloccante tramite <code>LogBus</code> con filtro severità tramite <code>SegmentedGroup</code> e ricerca testo.</span>
+                <span class="en">Non-blocking log stream via <code>LogBus</code> with <code>SegmentedGroup</code> severity filter, search box and export.</span>
+              </p>
+              <div class="eco-spoke-foot"><span>logs_view.py</span><span>→</span></div>
+            </a>
+
+            <a class="eco-spoke" href="setup.html#local-models">
+              <div class="eco-spoke-head">
+                <b>06 · Impostazioni &amp; Modelli</b>
+                <span class="pill">llama.cpp / Ollama / vLLM</span>
+              </div>
+              <p>
+                <span class="it">Percorsi deployment, tema/lingua live con Preview card, diagnostica sistema e installatore modelli locali in-app.</span>
+                <span class="en">Deployment paths, instant theme/language switching with Preview card, system check and local model provisioner.</span>
+              </p>
+              <div class="eco-spoke-foot"><span>settings_view.py</span><span>→</span></div>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="section-head">
+          <h2>
+            <span class="it">Flussi operativi end-to-end</span>
+            <span class="en">End-to-end operational workflows</span>
+          </h2>
+          <p class="section-lead">
+            <span class="it">Seleziona uno scenario per seguire i passaggi tra Studio, prerequisiti, runtime locale ed engine HTTP.</span>
+            <span class="en">Select a scenario to inspect every stage across Studio, prerequisites, local LLM runtimes and HTTP routing.</span>
+          </p>
+        </div>
+
+        <div class="pipeline-box" data-pipeline>
+          <div class="pipeline-tabs" role="tablist" aria-label="Operational workflows">
+            <button class="pipe-btn active" type="button" role="tab" aria-selected="true" data-pipe-btn="first-run">
+              <span class="it">1 · Primo avvio guidato</span>
+              <span class="en">1 · Guided First Run</span>
+            </button>
+            <button class="pipe-btn" type="button" role="tab" aria-selected="false" data-pipe-btn="local-llm">
+              <span class="it">2 · Modelli locali in-app</span>
+              <span class="en">2 · In-App Local Models</span>
+            </button>
+            <button class="pipe-btn" type="button" role="tab" aria-selected="false" data-pipe-btn="routing">
+              <span class="it">3 · Routing HTTP multi-client</span>
+              <span class="en">3 · Multi-Client HTTP Routing</span>
+            </button>
+          </div>
+
+          <div class="tab-panel active" data-pipe-panel="first-run" role="tabpanel">
+            <div class="pipe-stages">
+              <div class="pipe-stage">
+                <div class="pipe-k">01 · Boot</div>
+                <strong><code>check_prerequisites()</code></strong>
+                <p>
+                  <span class="it">Verifica 7 requisiti reali prima della shell: deployment <code>omnimcp/</code>, <code>uv</code>, virtualenv <code>.venv</code>, moduli importabili, chiave <code>.env</code>, <code>mcp-servers.json</code> e stato porta <code>18000</code>.</span>
+                  <span class="en">Checks 7 real prerequisites before opening the main shell: deployment folder, <code>uv</code>, <code>.venv</code>, engine imports, <code>.env</code> key, <code>mcp-servers.json</code> and port <code>18000</code>.</span>
+                </p>
+                <span class="pipe-arrow" aria-hidden="true">→</span>
+              </div>
+              <div class="pipe-stage">
+                <div class="pipe-k">02 · Wizard</div>
+                <strong>SetupWizard (5 passi)</strong>
+                <p>
+                  <span class="it">Se manca un requisito si apre la pagina di controllo con fix guidati; al primo avvio il wizard configura percorso, provider cloud o locale e connessione <code>opencode</code>.</span>
+                  <span class="en">Missing requirements open the diagnostic fix screen; on clean startup the 5-page wizard configures paths, cloud/local provider and <code>opencode</code> wiring.</span>
+                </p>
+                <span class="pipe-arrow" aria-hidden="true">→</span>
+              </div>
+              <div class="pipe-stage">
+                <div class="pipe-k">03 · Persist</div>
+                <strong><code>state.json</code> &amp; <code>.env</code></strong>
+                <p>
+                  <span class="it">Salva <code>setup_completed</code>, tema e lingua in <code>%LOCALAPPDATA%\OmniMCP-Studio\state.json</code>, separando i segreti in <code>omnimcp/.env</code> e <code>mcp-servers.env</code>.</span>
+                  <span class="en">Stores <code>setup_completed</code>, theme and language in <code>%LOCALAPPDATA%\OmniMCP-Studio\state.json</code> while keeping secrets in <code>omnimcp/.env</code> and <code>mcp-servers.env</code>.</span>
+                </p>
+                <span class="pipe-arrow" aria-hidden="true">→</span>
+              </div>
+              <div class="pipe-stage">
+                <div class="pipe-k">04 · Ready</div>
+                <strong>Shell &amp; Index</strong>
+                <p>
+                  <span class="it">Apre la Dashboard su <code>ThemePalette</code> e permette l'indicizzazione iniziale con un clic o l'avvio immediato dell'endpoint <code>/mcp</code>.</span>
+                  <span class="en">Opens the Dashboard rendered with <code>ThemePalette</code>, ready for one-click semantic indexing or immediate <code>/mcp</code> server launch.</span>
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-panel" data-pipe-panel="local-llm" role="tabpanel" hidden>
+            <div class="pipe-stages">
+              <div class="pipe-stage">
+                <div class="pipe-k">01 · Hardware</div>
+                <strong><code>HardwareProfile</code></strong>
+                <p>
+                  <span class="it">Rileva automaticamente CPU core, RAM libera e GPU NVIDIA (<code>nvidia-smi</code>) proponendo la fascia migliore: Leggero CPU, Medio CPU/GPU o Pesante GPU.</span>
+                  <span class="en">Auto-detects CPU cores, system RAM and NVIDIA VRAM (<code>nvidia-smi</code>) to recommend Tier 1 Light CPU, Tier 2 Medium CPU/GPU or Tier 3 Heavy GPU.</span>
+                </p>
+                <span class="pipe-arrow" aria-hidden="true">→</span>
+              </div>
+              <div class="pipe-stage">
+                <div class="pipe-k">02 · Download</div>
+                <strong>HF GGUF + Prebuilt</strong>
+                <p>
+                  <span class="it">Scarica i pesi GGUF da Hugging Face in <code>%LOCALAPPDATA%\OmniMCP-Studio\local-llm</code> e recupera i binari precompilati <code>llama-server</code> (o Ollama/vLLM).</span>
+                  <span class="en">Downloads GGUF weights from Hugging Face into <code>%LOCALAPPDATA%\OmniMCP-Studio\local-llm</code> alongside prebuilt <code>llama-server</code> binaries (or Ollama/vLLM).</span>
+                </p>
+                <span class="pipe-arrow" aria-hidden="true">→</span>
+              </div>
+              <div class="pipe-stage">
+                <div class="pipe-k">03 · Serve</div>
+                <strong>8081 / 8082 / 11434</strong>
+                <p>
+                  <span class="it">Espone server OpenAI-compatibili locali: con <code>llama.cpp</code> avvia embedding su porta <code>8081</code> e chat su <code>8082</code>; con Ollama su <code>11434</code>.</span>
+                  <span class="en">Starts local OpenAI-compatible endpoints: dual <code>llama-server</code> on <code>8081</code> (embed) &amp; <code>8082</code> (chat), Ollama on <code>11434</code>, or vLLM on <code>8000</code>.</span>
+                </p>
+                <span class="pipe-arrow" aria-hidden="true">→</span>
+              </div>
+              <div class="pipe-stage">
+                <div class="pipe-k">04 · Wire</div>
+                <strong>Update <code>.env</code></strong>
+                <p>
+                  <span class="it">Scrive automaticamente <code>OPENAI_BASE_URL</code> e <code>EMBEDDING_BASE_URL</code> in <code>omnimcp/.env</code> con backup e chiave sentinella locale, senza costare API cloud.</span>
+                  <span class="en">Automatically updates <code>OPENAI_BASE_URL</code> and <code>EMBEDDING_BASE_URL</code> in <code>omnimcp/.env</code> (preserving backups) for zero-cloud local execution.</span>
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-panel" data-pipe-panel="routing" role="tabpanel" hidden>
+            <div class="pipe-stages">
+              <div class="pipe-stage">
+                <div class="pipe-k">01 · Launch</div>
+                <strong><code>Runner</code> QProcess</strong>
+                <p>
+                  <span class="it">Avvia <code>uv run omnimcp serve --transport http --host 127.0.0.1 --port 18000</code> con encoding UTF-8 forzato su Windows.</span>
+                  <span class="en">Spawns <code>uv run omnimcp serve --transport http --host 127.0.0.1 --port 18000</code> with forced Windows UTF-8 I/O.</span>
+                </p>
+                <span class="pipe-arrow" aria-hidden="true">→</span>
+              </div>
+              <div class="pipe-stage">
+                <div class="pipe-k">02 · Lock Guard</div>
+                <strong>Lock Qdrant singolo</strong>
+                <p>
+                  <span class="it">Studio impedisce l'apertura di un secondo daemon sullo stesso <code>qdrant_data</code> (lock file esclusivo Windows), evitando errori su 5+ sessioni IDE parallele.</span>
+                  <span class="en">Enforces a single shared daemon over <code>qdrant_data</code> (exclusive Windows lock), preventing concurrent write locks across multiple IDE sessions.</span>
+                </p>
+                <span class="pipe-arrow" aria-hidden="true">→</span>
+              </div>
+              <div class="pipe-stage">
+                <div class="pipe-k">03 · Stream</div>
+                <strong>Parser Live Telemetry</strong>
+                <p>
+                  <span class="it">Intercetta log del motore (<code>POST /mcp</code>, <code>[server] Found N tools</code>, <code>Processing background tool task</code>) senza aprire Qdrant direttamente.</span>
+                  <span class="en">Parses stdout/stderr events (<code>POST /mcp</code>, <code>[server] Found N tools</code>, <code>Processing background tool task</code>) without opening Qdrant locks.</span>
+                </p>
+                <span class="pipe-arrow" aria-hidden="true">→</span>
+              </div>
+              <div class="pipe-stage">
+                <div class="pipe-k">04 · Clients</div>
+                <strong>opencode / IDE</strong>
+                <p>
+                  <span class="it">Più client AI si collegano via HTTP a <code>http://127.0.0.1:18000/mcp</code> invocando <code>describe_capabilities</code>, <code>get_tools</code> e <code>execute_tool</code> in sicurezza.</span>
+                  <span class="en">Multiple AI clients connect concurrently over HTTP to <code>http://127.0.0.1:18000/mcp</code> calling <code>describe_capabilities</code>, <code>get_tools</code> and <code>execute_tool</code>.</span>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="section-head">
+          <h2>
+            <span class="it">Avvio rapido &amp; approfondimenti</span>
+            <span class="en">Quick start &amp; documentation map</span>
+          </h2>
+          <p class="section-lead">
+            <span class="it">Avvia lo Studio via <code>uv</code> o esplora le sezioni tecniche del sito.</span>
+            <span class="en">Launch Studio via <code>uv</code> or dive into the technical site sections.</span>
+          </p>
+        </div>
+
+        <div class="callout">
+          <h3>
+            <span class="it">Comandi principali da repository</span>
+            <span class="en">Core repository commands</span>
+          </h3>
+          <div class="pre-wrap">
+            <pre data-copy>uv sync --extra dev
+scripts\run.bat
+
+# Oppure direttamente con modalita diagnostica / wizard:
+uv run python -m omnimcp_studio --check
+uv run python -m omnimcp_studio --setup</pre>
+          </div>
+        </div>
+
+        <div class="link-grid" style="margin-top: 20px;">
+          <a class="link-card" href="interface.html">
+            <span class="link-kicker">01 · Interface</span>
+            <b>
+              <span class="it">Galleria UI &amp; Design System</span>
+              <span class="en">UI Gallery &amp; Design System</span>
+            </b>
+            <span class="link-desc">
+              <span class="it">Tutte le viste Dark/Light, widget riutilizzabili, wizard primo avvio e token tipografici.</span>
+              <span class="en">All Dark/Light views, reusable widgets, first-run wizard and typographic tokens.</span>
+            </span>
+          </a>
+
+          <a class="link-card" href="architecture.html">
+            <span class="link-kicker">02 · Architecture</span>
+            <b>
+              <span class="it">Diagramma 5 livelli &amp; Telemetry</span>
+              <span class="en">5-Layer Diagram &amp; Telemetry</span>
+            </b>
+            <span class="link-desc">
+              <span class="it">Shell PySide6, QProcess Runner, LogBus Qdrant-free e sincronizzazione vendor/omnimcp.</span>
+              <span class="en">PySide6 shell, QProcess Runner, Qdrant-free LogBus and vendor/omnimcp sync policy.</span>
+            </span>
+          </a>
+
+          <a class="link-card" href="setup.html">
+            <span class="link-kicker">03 · Setup &amp; Local LLM</span>
+            <b>
+              <span class="it">Prerequisiti, Config &amp; GGUF</span>
+              <span class="en">Prerequisites, Config &amp; GGUF</span>
+            </b>
+            <span class="link-desc">
+              <span class="it">Confronto Hardware 3 fasce (CPU / 2 GB / 8 GB VRAM), .env sicuro e build PyInstaller.</span>
+              <span class="en">3-tier hardware comparison (CPU / 2 GB / 8 GB VRAM), safe .env and PyInstaller build.</span>
+            </span>
+          </a>
+
+          <a class="link-card" href="releases.html">
+            <span class="link-kicker">04 · Releases &amp; QA</span>
+            <b>
+              <span class="it">Lineage, Smoke Test &amp; CI/CD</span>
+              <span class="en">Lineage, Smoke Tests &amp; CI/CD</span>
+            </b>
+            <span class="link-desc">
+              <span class="it">Origine da milkymap/omnimcp, test headless offscreen, verifica 5 client HTTP e release SemVer.</span>
+              <span class="en">Lineage from milkymap/omnimcp, offscreen smoke suite, 5-client HTTP check and SemVer releases.</span>
+            </span>
+          </a>
+
+          <a class="link-card" href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer">
+            <span class="link-kicker">05 · Base Engine</span>
+            <b>
+              <span class="it">OmniMCP Engine (Router Semantico) →</span>
+              <span class="en">OmniMCP Engine (Core Router) →</span>
+            </b>
+            <span class="link-desc">
+              <span class="it">Il motore FastMCP + Qdrant sottostante gestito da Studio: 9 operazioni CLI, semantic_router e benchmark token.</span>
+              <span class="en">Underlying FastMCP + Qdrant router managed by Studio: 9 CLI operations, semantic_router and token savings.</span>
+            </span>
+          </a>
+
+          <a class="link-card" href="https://github.com/marcoand75/omnimcp" target="_blank" rel="noopener noreferrer">
+            <span class="link-kicker">06 · Engine Source</span>
+            <b>
+              <span class="it">Repository OmniMCP Engine (GitHub) →</span>
+              <span class="en">OmniMCP Engine Repository (GitHub) →</span>
+            </b>
+            <span class="link-desc">
+              <span class="it">Codice sorgente del motore sincronizzato in vendor/omnimcp con fix Windows UTF-8 e concorrenza HTTP.</span>
+              <span class="en">Core engine source synced into vendor/omnimcp with Windows UTF-8 and HTTP concurrency fixes.</span>
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer role="contentinfo">
+    <div class="wrap">
+      <div class="row">
+        <div>
+          <span class="it"><b>OmniMCP-Studio</b> · v1.1.0 · <span data-i18n="footer.built">Sito statico bilingue. Analytics GA4/GTM con IP anonimizzato.</span></span>
+          <span class="en"><b>OmniMCP-Studio</b> · v1.1.0 · <span data-i18n="footer.built">Static bilingual site. GA4/GTM analytics with anonymized IP.</span></span>
+        </div>
+        <div class="chips" style="margin-top: 0;">
+          <a class="pill" href="https://marcoand75.github.io/" data-i18n="footer.hub">← marcoand75.github.io</a>
+          <a class="pill" href="https://marcoand75.github.io/omnimcp/" target="_blank" rel="noopener noreferrer" data-i18n="footer.engine">OmniMCP Engine</a>
+          <a class="pill" href="https://github.com/marcoand75/omnimcp-studio" target="_blank" rel="noopener noreferrer" data-i18n="footer.source">Repository GitHub</a>
+          <a class="pill" href="https://github.com/marcoand75/omnimcp-studio/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="footer.license">MIT</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/stats.js"></script>
+  <script type="module" src="assets/site.js"></script>
+</body>
+</html>

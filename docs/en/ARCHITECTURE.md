@@ -10,7 +10,13 @@
 │  ├─ ConfigEditorView   editor for mcp-servers.json / .env / mcp-servers.env       │
 │  ├─ OperationsView     environment, index, servers, tools                         │
 │  ├─ LogsView           live console (subscribes to LogBus)                         │
-│  └─ SettingsView       language, theme, paths, servers, behavior                   │
+│  ├─ SettingsView       language, theme, provider/local models, paths, server       │
+│  └─ shell.py           48px TopBar, ToastHost (bottom-right notifications)         │
+│                                                                                    │
+│ Theme & i18n:                                                                      │
+│  theme.py              dark/light semantic tokens, QSS, tabular monospace font     │
+│  i18n.py               it/en dictionaries, fmt_number/fmt_time/fmt_duration        │
+│  local_models.py       local model catalog/download/serve (llama.cpp, ollama...)   │
 │                                                                                    │
 │ Runner (runner.py)  ── QProcess ──>  omnimcp.exe index / serve / uv sync           │
 │ LogBus (bus.py)     ── Signal  ──>  Log, Dashboard, activity table                 │

@@ -63,7 +63,9 @@ così il test non si blocca.
 2. aggiungere le stringhe in `i18n.py` (**it** e **en**);
 3. registrarla in `app.py`: costruzione, `addTab` con chiave i18n, aggiunta a `self._views`
    (così `retranslate()` la copre) e a `self.tab_keys`;
-4. stilarla via CSS esistente (nomi oggetto: `card`, `muted`, `heroTitle`, `led`).
+4. stilarla tramite i token/nomi oggetto in `theme.py` (`card`, `muted`, `faint`, `mono`,
+   `h2`, `kicker`, `pillSuccess`…) e i helper condivisi in `ui/widgets.py`
+   (`configure_table`, `mutate_table`, `sync_splitter_orientation`).
 
 ## 5. Aggiungere un'operazione al Runner
 

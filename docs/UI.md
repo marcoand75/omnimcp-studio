@@ -1,125 +1,102 @@
 ﻿# Interfaccia utente
 
-## 1. Pannelli
+L'interfaccia segue lo standard **Cyber-Editorial Precision (2026)**: struttura
+strumentale ad alto contrasto, griglia `8pt`, controllo uniforme a `36px` (`46px`
+per la CTA primaria), layout master-detail `7fr/5fr` (colonna singola sotto
+`1024px`), supporto nativo a **doppio tema (`light` / `dark`)** e **doppia lingua
+(`it` / `en`)**.
 
-| Pannello | Scorciatoie / note |
+## 1. Shell e navigazione (`ui/shell.py`)
+
+- **Top bar (`48px`)**: pulsante menu (`≡`), brand + versione a sinistra, tab di
+  navigazione al centro (6 viste), telemetria compatta dell'endpoint e toggle
+  rapidi tema/lingua a destra.
+- **Footer (`28px`)**: timbro di build (`versione · sorgente/eseguibile · data`),
+  stato del servizio (`fermo` / `in esecuzione` / `operazione in corso`), contatore
+  coda, barra di avanzamento e stato sintetico del job.
+- **Notifiche (toast)**: `ToastHost` ancorato in basso a destra con auto-dismiss a
+  `4s` per informazioni/successi e chiusura manuale per gli errori.
+
+## 2. Pannelli
+
+| Pannello | Struttura / note |
 |---|---|
-| Dashboard | barra di stato con pillola e azioni rapide, 6 **tile** con sparkline, **barre percentuali** attivi/ignorati, torta, **tool più usati** (dal log), tabella statistiche per server, tabella operazioni |
-| Server MCP | filtro con `QLineEdit.setClearButtonEnabled`, colonna "Attivo" (checkbox), conteggio tool da indice |
-| Configurazione | tre tab (json/env/env), validazione al salvataggio, backup `.bak`, formattazione JSON |
-| Operazioni | 4 riquadri: Ambiente, Indice, Server, Strumenti + barra di avanzamento |
-| Log | filtri testo/livello, scorrimento automatico, salvataggio, font monospace |
-| Impostazioni | 5 riquadri con nota esplicativa sotto ciascuno: Generale (lingua, tema), Provider modelli (OpenAI/locale, motore, dispositivo, profilo), Percorsi (deployment), Server (trasporto/host/porta), Comportamento (avvio automatico/manuale, aggiornamento, tray) |
+| **Dashboard** | Master-detail: a sinistra controlli (CTA primaria unica *Avvia server*), 6 **tile** (3 statiche + 3 temporali con sparkline), tabella **Statistiche per server** e **Attività recente** ordinabili con status pill; a destra **Monitoraggio servizio**, **Dettaglio server** e **Utilizzo** (barre percentuali, grafico a ciambella, **tool più usati**). |
+| **Server MCP** | Master-detail: filtro `QLineEdit.setClearButtonEnabled`, tabella ordinabile con pillola *Attivo*, azioni per singolo server (*Indicizza*, *Ricostruisci*), pannello **Dettaglio server** a destra con guardrail su riga non selezionata. |
+| **Configurazione** | Tre tab (`mcp-servers.json`, `.env`, `mcp-servers.env`) con `CodeEditor`: toolbar `40px` (*Copia*, *Valida*, *Formatta*), gutter numeri di riga, contatori righe/caratteri e badge di validazione live (`.json` e `KEY=VALUE`), salvataggio con backup `.bak`. |
+| **Operazioni** | Master-detail: a sinistra i 4 riquadri scorrevoli (Ambiente, Indice, Server, Strumenti) con progress bar e guardrail; a destra console **Output del processo** sempre visibile con evidenziazione errori. |
+| **Log** | Filtro testuale, `SegmentedGroup` per livello (*Tutti* / *Info* / *Attenzione* / *Errori*), toggle *Scorrimento automatico*, *Pulisci*, *Salva log…*, stato vuoto informativo. |
+| **Impostazioni** | Master-detail: a sinistra i 5 riquadri scorrevoli (Generale, Provider modelli, Percorsi, Server, Comportamento) su griglia esplicita; a destra **Anteprima** live e riquadro **Modelli locali** con guardrail. |
 
-## 2. Tema
+## 3. Tema (`theme.py`)
 
-- **Chiaro** (predefinito): fondo neutro freddo, accento verde.
-- **Scuro**: fondo near-black, pannelli `#111823`, accenti verde/teal.
-- Cambio tema da **Visualizza → Tema** o Impostazioni → Aspetto: applicato a runtime
-  (solo foglio di stile, senza ricreare lo stile Fusion e senza chiudere l'app).
-- CSS in `src/omnimcp_studio/theme.py`; ogni controllo ha stato hover/pressed/focus/disabled
-  e le tabelle definiscono `alternate-background-color` per restare leggibili.
+Tutti i colori provengono esclusivamente dai token semantici in `theme.py`
+(nessun hex hardcoded nei componenti o nei grafici):
 
-## 3. Internazionalizzazione
+- **Chiaro** (`light`, predefinito): canvas `#f4f6fa`, superfici `#ffffff` / `#eef2f7`,
+  testo `#0f172a`, accenti **Indigo** (`#4f46e5`) e **Cyan** (`#0891b2`).
+- **Scuro** (`dark`): canvas `#090b10`, superfici `#0f131c` / `#161b28`,
+  testo `#f1f5f9`, accenti **Indigo** (`#6366f1`) e **Cyan** (`#06b6d4`).
+- Cambio tema dalla **Top bar** (toggle rapido), da **Visualizza → Tema** o da
+  **Impostazioni → Generale**: applicato a runtime tramite sostituzione del QSS e
+  notifica agli osservatori (`theme.on_change`, aggiornamento grafici e log).
 
-- Stringhe in `src/omnimcp_studio/i18n.py`, dizionario `it` / `en`.
-- `tr("chiave")` per usare una stringa; la lingua attiva è `i18n.translator.language`.
-- Ogni vista implementa `retranslate()`; `MainWindow` lo richiama su tutte al cambio lingua.
-- Per aggiungere una stringa: inserirla nella tabella `it` **e** `en`, poi chiamare `retranslate()`
-  nella vista che la usa (o `refresh_data()` se il valore è calcolato).
+## 4. Internazionalizzazione (`i18n.py`)
 
-## 4. Icona
+- Dizionari completi `it` / `en` con parità di chiavi verificata e formattazione
+  localizzata per numeri (`fmt_number`), orari (`fmt_time`), date (`fmt_datetime`) e
+  durate (`fmt_duration`).
+- Ogni vista, menu, top bar, toast, pagina prerequisiti e wizard implementa
+  `retranslate()`, richiamato da `MainWindow` al cambio lingua senza perdere
+  modifiche non salvate negli editor.
 
-Generata via codice (`src/omnimcp_studio/icon.py`): 6 nodi collegati a un hub, gradiente ambra.
-- usata per finestra, tray e build (`resources/icon.ico`);
+## 5. Icona (`icon.py`)
+
+Generata via codice: 6 nodi collegati a un hub, gradiente ambra.
+- Usata per finestra, tray e build (`resources/icon.ico`);
 - `save_resources()` riscrive `resources/icon.png` e `resources/icon.ico`.
 
-## 5. Barra delle applicazioni (tray)
+## 6. Barra delle applicazioni e chiusura
 
-- disponibile solo se `QSystemTrayIcon.isSystemTrayAvailable()` (in sessioni headless è assente:
-  in tal caso la chiusura chiede conferma, senza l'opzione "riduci a icona");
-- menu contestuale: mostra / nascondi / esci;
-- opzione *"Riduci a icona alla chiusura"* in Impostazioni → Comportamento.
+- Tray disponibile solo se `QSystemTrayIcon.isSystemTrayAvailable()`.
+- Menu contestuale: Mostra / Nascondi / Esci.
+- Chiusura con opzione attiva → nasconde l'app nella tray con notifica;
+  disattiva → dialogo con **Esci dall'app / Riduci a icona / Annulla** e spunta
+  *"Non chiedere più (riduci a icona)"*.
 
-## 6. Chiusura
+## 7. Primo avvio: prerequisiti e configurazione guidata
 
-- Opzione tray attiva → l'app si nasconde (notifica).
-- Opzione tray disattiva → dialogo con **Esci dall'app / Riduci a icona / Annulla**
-  (due scelte se la tray non è disponibile) e spunta "non chiedere più".
-
-## 7. Stato e avanzamento
-
-- Barra di stato: **timbro di build** (`versione · sorgente/eseguibile · data`),
-  stato del servizio (fermo / in esecuzione / operazione in corso),
-  barra di avanzamento, ultimo messaggio. Il timbro serve a capire quale codice è
-  in esecuzione: modificare il sorgente non cambia un processo già avviato.
-
-- Barra di stato: stato del servizio (fermo / in esecuzione / operazione in corso),
-  barra di avanzamento, ultimo messaggio.
-- La barra è nascosta a server avviato: `Runner.ready` viene emesso quando il log
-  conferma che il servizio è in ascolto.
-
-## 8. Primo avvio: controllo prerequisiti e configurazione guidata
-
-All'avvio (`app.main`) l'app esegue `check_prerequisites()` (`firstrun.py`) su
-sette componenti: motore incorporato, cartella deployment, `omnimcp.exe`, `uv`,
-`mcp-servers.json`, `OPENAI_API_KEY`, cartella dati scrivibile.
+All'avvio (`app.main`) `check_prerequisites()` (`firstrun.py`) verifica 7 componenti:
+motore incorporato, cartella deployment, `omnimcp.exe`, `uv`, `mcp-servers.json`,
+`OPENAI_API_KEY`, cartella dati scrivibile.
 
 - **Pagina di controllo** (`ui/first_run.py` → `PrereqPage`): mostrata se un
-  controllo fallisce. Elenca OK/MANCANTE con dettaglio e offre *Ricontrolla*,
-  *Configurazione guidata…*, *Continua comunque* (disabilitato se manca un
-  prerequisito critico) e *Esci*.
-- **Configurazione guidata** (`SetupWizard`, 5 pagine):
-  1. benvenuto + scelta lingua (IT/EN);
-  2. ambiente: cartella deployment, creazione da `vendor/omnimcp` se assente e
-     `uv sync` (con log live del processo);
-  3. server: creazione di `mcp-servers.json` (dal modello del motore oppure vuoto);
-  4. configurazione essenziale: chiave API, endpoint, modelli, nome indice,
-     cartella Qdrant → scritti in `.env`;
-  5. riepilogo.
-- Al termine il wizard salva `setup_completed: true` nello stato
-  (`%LOCALAPPDATA%\OmniMCP-Studio\state.json`): i successivi avvii aprono
-  direttamente la finestra principale.
-- `python -m omnimcp_studio --check` stampa il controllo senza aprire l'interfaccia
-  (exit 1 solo in caso di prerequisiti critici); `--setup` forza il wizard.
+  controllo fallisce; elenca `OK` / `MANCANTE` con dettaglio e offre *Ricontrolla*,
+  *Configurazione guidata…*, *Continua comunque* e *Esci*.
+- **Configurazione guidata** (`SetupWizard`, 5 pagine): lingua, ambiente (`uv sync`
+  con log live), `mcp-servers.json`, configurazione essenziale `.env`, riepilogo.
+- Salva `setup_completed: true` in `%LOCALAPPDATA%\OmniMCP-Studio\state.json`.
+- `python -m omnimcp_studio --check` stampa il controllo senza GUI (`exit 1` solo
+  su prerequisiti critici); `--setup` forza il wizard.
 
-## 9. Dati della dashboard (senza Qdrant)
+## 8. Dati della dashboard (senza Qdrant)
 
-La dashboard non legge piu' l'indice Qdrant: le statistiche vengono dal file di
-configurazione (`mcp-servers.json`) e dal log live del processo OmniMCP, quindi
-restano disponibili anche con il server in esecuzione.
+La dashboard legge il file `mcp-servers.json` e il log live del processo OmniMCP,
+restando disponibile anche quando il server tiene il lock su `qdrant_data`:
+- **Tile**: server attivi, ignorati, configurati; **richieste servite** (`POST /mcp`),
+  **tool eseguiti** e **errori di sessione** con sparkline temporali.
+- **Utilizzo**: barre percentuali, grafico a ciambella e tabella **Tool più usati**.
+- **Statistiche per server** e **Attività recente**: tabelle ordinabili con
+  `SortItem` numerico/temporale e `StatusPillDelegate`.
 
-**Tile**: server attivi, ignorati e configurati (file di configurazione),
-**richieste servite** (`POST /mcp` contate dal log di uvicorn), **tool eseguiti**
-(task in background avviati dal router) ed errori di sessione, con sparkline sulle
-metriche temporali.
-
-**Utilizzo**: barre percentuali attivi/ignorati, torta di ripartizione e tabella
-**Tool piu' usati** (tool, server, esecuzioni, ultimo uso) alimentata dalle righe
-`Processing background tool task ... for tool 'X' on server 'Y'`.
-
-**Statistiche per server**: una riga per ogni server configurato con stato, tipo,
-tool rilevati in sessione (`[server] Found N tools`) e target.
-
-## 10. Stile e componenti grafici
-
-
-Il tema (`src/omnimcp_studio/theme.py`) è generato da token condivisi tra chiaro e
-scuro, in stile *dashboard di monitoraggio*: fondo neutro freddo, pannelli con
-bordo sottile e angoli arrotondati, accento verde, valori grandi con unità inline.
-
-Componenti riutilizzabili (`src/omnimcp_studio/ui/widgets.py`):
+## 9. Componenti riutilizzabili (`ui/widgets.py`)
 
 | Componente | Uso |
-| `Tile` | tile del monitor: etichetta maiuscola, valore grande, unità, didascalia, sparkline |
-| `Sparkline` | mini grafico linea/area per serie temporali (QPainter, nessuna dipendenza) |
-| `RingGauge` | anello di avanzamento con percentuale centrale |
-| `Card` | scheda compatta titolo/valore/nota |
-| `make_bar_chart` / `make_pie_chart` | grafici QtCharts con la palette del tema |
-
-Regole di coerenza: una sparkline solo per metriche realmente temporali (richieste
-servite, tool eseguiti, errori); le tile senza storia restano senza sparkline; i valori
-numerici nelle tabelle sono centrati.
-
-`make_bar_chart` resta disponibile per grafici su richiesta; la dashboard usa solo
-`make_pie_chart` (ripartizione attivi/ignorati) e le tile con sparkline.
+|---|---|
+| `Tile` / `Sparkline` | tile KPI con eventuale mini-grafico QPainter |
+| `StatusPill` / `StatusPillDelegate` | badge semantico in card e celle di tabella |
+| `SegmentedGroup` | gruppo radio segmentato (`36px`) |
+| `CodeEditor` | editor monospace con toolbar `40px`, gutter, contatori e badge validazione |
+| `configure_table` / `SortItem` / `mutate_table` | tabelle ordinabili `44px/38px` con colonne monospace tabulari |
+| `sync_splitter_orientation` | passaggio automatico a colonna singola sotto `1024px` |
+| `make_pie_chart` / `make_bar_chart` | grafici QtCharts con palette dai token del tema |

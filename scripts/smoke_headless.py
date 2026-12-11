@@ -29,7 +29,7 @@ from PySide6.QtWidgets import QApplication, QGroupBox, QWidget, QWizard  # noqa:
 
 from omnimcp_studio import __version__, i18n  # noqa: E402
 from omnimcp_studio.app import MainWindow, _show_main_window  # noqa: E402
-from omnimcp_studio.config import AppPaths  # noqa: E402
+from omnimcp_studio.config import AppPaths, validate_env_text  # noqa: E402
 from omnimcp_studio.firstrun import (  # noqa: E402
     blocking_failures,
     check_prerequisites,
@@ -80,6 +80,8 @@ def main() -> int:
     # 2. pagina prerequisiti -------------------------------------------------
     page = PrereqPage(paths)
     check("prereq page renders every check", page.tree.topLevelItemCount() == len(checks))
+    check("prereq page header labels localized",
+          page.tree.headerItem().text(0) == i18n.tr("prereq.col.check"))
     page.run_checks()
     check("prereq page re-check works", page.tree.topLevelItemCount() == len(checks))
 
@@ -148,10 +150,15 @@ def main() -> int:
     check("env merge preserves keys", merged.get("INDEX_NAME") == "smoke_idx")
     check("env merge updates key", merged.get("OPENAI_API_KEY") == "sk-second")
 
-    wizard2 = SetupWizard(paths)
     i18n.translator.set_language("it")
+    wizard2 = SetupWizard(paths)
     wizard2.retranslate()
     check("wizard retranslates", wizard2.windowTitle() == i18n.tr("wizard.title"))
+    en_idx = wizard2.welcome_page.language.findData("en")
+    wizard2.welcome_page.language.setCurrentIndex(en_idx)
+    check("wizard live language switch updates title",
+          wizard2.windowTitle() == i18n.STRINGS["en"]["wizard.title"])
+    i18n.translator.set_language("it")
 
     # 4. finestra principale ---------------------------------------------------
     for language in ("it", "en"):
@@ -266,6 +273,40 @@ def main() -> int:
     check("tool usage entry", dashboard._tool_usage.get("browser_navigate", {}).get("count") == 1)
     check("usage table has one row", dashboard.usage_table.rowCount() == 1)
     check("servers table has no Qdrant columns", dashboard.servers_table.columnCount() == 5)
+
+    # 7. i18n completo, editor, segmented radio e layout split ---------------
+    check("i18n IT/EN key parity",
+          set(i18n.STRINGS["it"].keys()) == set(i18n.STRINGS["en"].keys()))
+    check("logs segmented group uses localized label",
+          window.logs.level._buttons["all"].text() == i18n.tr("log.all"))
+    check("logs segmented group has active default",
+          window.logs.level.value() == "all")
+
+    # config editor: valida chiavi env e non perde modifiche al cambio lingua
+    check("env validator catches invalid key", bool(validate_env_text("BAD KEY=1")))
+    window.config_editor.editors[".env"].setPlainText("CUSTOM_KEEP=1\n")
+    i18n.translator.set_language("en")
+    app.processEvents()
+    check("config editor preserves unsaved text on retranslate",
+          "CUSTOM_KEEP=1" in window.config_editor.editors[".env"].toPlainText())
+    check("dashboard group title retranslated",
+          window.dashboard._group_titles[0][0].title() == i18n.tr("detail.controls"))
+    check("operations group title retranslated",
+          window.operations._groups[0][0].title() == i18n.tr("act.group.env"))
+    check("logs segmented group retranslated",
+          window.logs.level._buttons["all"].text() == i18n.tr("log.all"))
+    check("menu actions retranslated",
+          window._menu_actions[0][0].text() == i18n.tr(window._menu_actions[0][1]))
+
+    # layout settings a 1280px: la colonna form non viene schiacciata
+    window.resize(1280, 840)
+    window.tabs.setCurrentWidget(window.settings)
+    window.show()
+    app.processEvents()
+    sizes = window.settings._splitter.sizes()
+    check("settings forms column not crushed at 1280px", sizes[0] >= 550 and sizes[1] >= 300)
+    window._force_quit = True
+    window.hide()
     del window
 
     print("---", flush=True)
