@@ -178,11 +178,15 @@ class OperationsView(QWidget):
         start_button = QPushButton(i18n.tr("act.start_server"))
         start_button.setObjectName("primary")
         start_button.clicked.connect(self.runner.run_serve)
+        restart_button = QPushButton(i18n.tr("act.restart"))
+        restart_button.clicked.connect(self.runner.restart_serve)
         stop_button = QPushButton(i18n.tr("act.stop"))
         stop_button.clicked.connect(self.runner.stop)
         self.start_button = start_button
+        self.restart_button = restart_button
         self.stop_button = stop_button
         buttons.addWidget(start_button)
+        buttons.addWidget(restart_button)
         buttons.addWidget(stop_button)
         buttons.addStretch(1)
         layout.addLayout(buttons)
@@ -220,6 +224,7 @@ class OperationsView(QWidget):
         ready = running and self.runner.server_ready
 
         self.start_button.setEnabled(engine_ok and not running)
+        self.restart_button.setEnabled(running)
         self.stop_button.setEnabled(running)
         self.index_button.setEnabled(engine_ok and not running)
         self.rebuild_button.setEnabled(engine_ok and not running)
@@ -282,6 +287,7 @@ class OperationsView(QWidget):
         self.rebuild_button.setText(i18n.tr("act.rebuild"))
         self.reset_button.setText(i18n.tr("act.reset"))
         self.start_button.setText(i18n.tr("act.start_server"))
+        self.restart_button.setText(i18n.tr("act.restart"))
         self.stop_button.setText(i18n.tr("act.stop"))
         self.doctor_button.setText(i18n.tr("act.diagnose"))
         self.project_button.setText(i18n.tr("act.open_project"))

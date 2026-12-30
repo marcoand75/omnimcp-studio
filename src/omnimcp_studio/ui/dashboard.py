@@ -1,12 +1,8 @@
-"""Vista Dashboard: layout master-detail (tabelle | monitoraggio).
+"""Dashboard homepage: service controls, KPI strip, per-MCP charts and tables.
 
-Colonna sinistra: controlli, tile di sintesi, statistiche per server e
-attivita' recente.  Colonna destra (sticky): monitoraggio del servizio,
-dettaglio del server selezionato e utilizzo.
-
-Tutte le statistiche sono **Qdrant-free**: provengono dal file di configurazione
-(`mcp-servers.json`) e dal log live del processo OmniMCP, cosi' restano
-disponibili anche mentre il server e' in esecuzione e l'indice e' occupato.
+Statistics come from the engine's live HTTP `/stats` endpoint (when running
+locally or over the LAN) and fall back to persisted `usage_stats.json` when
+stopped — zero Qdrant file-lock conflicts and zero UI blocking.
 """
 
 from __future__ import annotations
@@ -15,8 +11,8 @@ import re
 import time
 from datetime import datetime
 
-from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtCharts import QChartView
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import (
     QFrame,
@@ -25,10 +21,10 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QProgressBar,
     QPushButton,
     QScrollArea,
     QSplitter,
+    QTabWidget,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -38,6 +34,7 @@ from PySide6.QtWidgets import (
 from .. import i18n, stats, theme
 from ..bus import LogBus
 from ..config import AppPaths
+from ..monitor import display_urls
 from ..runner import Runner
 from .widgets import (
     SortItem,
@@ -45,28 +42,50 @@ from .widgets import (
     StatusPillDelegate,
     Tile,
     configure_table,
+    make_bar_chart,
+    make_hourly_chart,
     make_pie_chart,
     mutate_table,
     sync_splitter_orientation,
 )
 
-# --- pattern dal log live del motore (nessun accesso all'indice) ------------
+# --- patterns parsed from live process logs (fallback / instant feedback) ---
 RE_REQUEST = re.compile(r'"(?:POST|GET) /mcp HTTP/[\d.]+" (\d{3})')
 RE_SERVER_TOOLS = re.compile(r"^\[(.+?)\] Found (\d+) tools")
-RE_DISCOVERED = re.compile(r"Retrieved (\d+) tools from MCP server (.+?)$")
-# "Processing" = task avviato; "Completed" = task concluso (un task logga entrambi:
-# si conta solo l'avvio per non doppieggiare)
+RE_DISCOVERED = re.compile(r"Retrieved (\d+) tools from MCP server '?([^'\s]+)'?")
 RE_BG_TOOL = re.compile(
     r"Processing background tool task \S+ for tool '([^']+)' on server '([^']+)'"
 )
-RE_ERROR = re.compile(r"\[Studio\] (ERRORE|Error)|ERROR")
+RE_FG_TOOL = re.compile(
+    r"Tool call \[([^/\]]+)/([^\]]+)\] (ok|error|timeout|failed) \((\d+)ms\)"
+)
 
-#: Ruolo Qt custom: identificativo della richiesta nella tabella attivita'.
+#: Custom Qt role: request ID in the activity table.
 ROLE_RID = int(Qt.ItemDataRole.UserRole) + 1
 
 
+def _short_ts(iso_str: str) -> str:
+    """Format ISO timestamp compactly for table cells."""
+    if not iso_str:
+        return "—"
+    try:
+        dt = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
+        local_dt = dt.astimezone()
+        return local_dt.strftime("%d/%m %H:%M")
+    except Exception:
+        return iso_str[:16].replace("T", " ")
+
+
+def _fmt_ms(ms: float) -> str:
+    if ms <= 0:
+        return "—"
+    if ms >= 1000:
+        return f"{ms / 1000:.2f}s"
+    return f"{ms:.0f}ms"
+
+
 class DashboardView(QWidget):
-    """Pagina principale: stato, indicatori, utilizzo e attivita' recente."""
+    """Main homepage: clear status, service controls, per-MCP charts and tables."""
 
     quick_action = Signal(str)
 
@@ -76,42 +95,59 @@ class DashboardView(QWidget):
         self.runner = runner
         self.bus = bus
         self._palette = theme.chart_palette(paths.theme)
-        # serie temporali per le sparkline
+        self._external_online = False
+        self._stats_snapshot: dict | None = None
+        self._stats_source = "none"  # live | external | disk | none
+
+        # Sparkline histories
         self._hist_requests: list[float] = []
         self._hist_errors: list[float] = []
         self._hist_tool_calls: list[float] = []
-        # contatori di sessione
+
+        # Live session counters (parsed from logs for instant feedback)
         self._requests = 0
         self._tool_calls = 0
         self._ops_total = 0
         self._ops_ok = 0
         self._ops_errors = 0
-        # utilizzo: tool -> server, esecuzioni, ultimo uso; tool per server (log)
         self._tool_usage: dict[str, dict] = {}
         self._server_tools: dict[str, int] = {}
         self._active_rid: int | None = None
-        # richieste in coda (monitoraggio) e timestamp di avvio (durate)
         self._pending_ids: set[int] = set()
         self._started_at: dict[int, float] = {}
-        # ultimo conteggio dei server (ricalcolo grafici al cambio tema)
         self._counts: dict[str, int] = {"total": 0, "active": 0, "ignored": 0}
         self._group_titles: list[tuple[QGroupBox, str]] = []
         self._captions: list[tuple[QLabel, str]] = []
 
-        root = QVBoxLayout(self)
-        root.setContentsMargins(10, 10, 10, 10)
-        root.setSpacing(10)
+        # Outer scrollable canvas so everything breathes nicely at smaller heights
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
 
-        # workspace split 7fr/5fr: a sinistra contenuti e tabelle, a destra la
-        # colonna di monitoraggio (resta visibile mentre la sinistra scorre).
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        outer.addWidget(scroll)
+
+        canvas = QWidget()
+        root = QVBoxLayout(canvas)
+        root.setContentsMargins(12, 12, 12, 12)
+        root.setSpacing(10)
+        scroll.setWidget(canvas)
+
+        root.addWidget(self._controls_panel())
+        root.addLayout(self._tile_grid())
+        root.addLayout(self._charts_row())
+
         self._splitter = QSplitter(Qt.Orientation.Horizontal)
         self._splitter.setChildrenCollapsible(False)
         self._splitter.setHandleWidth(6)
-        self._splitter.addWidget(self._master_column())
+        self._splitter.addWidget(self._master_tabs())
         self._splitter.addWidget(self._detail_column())
         self._splitter.setStretchFactor(0, 7)
-        self._splitter.setStretchFactor(1, 5)
-        self._splitter.setSizes([700, 500])
+        self._splitter.setStretchFactor(1, 4)
+        self._splitter.setSizes([780, 400])
         root.addWidget(self._splitter, 1)
 
         bus.request_added.connect(self._on_request_added)
@@ -126,234 +162,192 @@ class DashboardView(QWidget):
 
         self._apply_refresh_interval(paths.refresh_seconds)
 
-    # ------------------------------------------------------------- colonne
-    def _master_column(self) -> QWidget:
-        """Colonna sinistra scrollabile: controlli, tile, tabelle."""
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(0, 0, 8, 0)
-        layout.setSpacing(10)
-        layout.addWidget(self._controls_panel())
-        layout.addLayout(self._tile_grid())
-        layout.addWidget(self._servers_panel(), 3)
-        layout.addWidget(self._activity_panel(), 2)
-        layout.addStretch(1)
-
-        scroll.setWidget(content)
-        return scroll
-
-    def _detail_column(self) -> QWidget:
-        """Colonna destra: monitoraggio, dettaglio server, utilizzo."""
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(8, 0, 0, 0)
-        layout.setSpacing(10)
-        layout.addWidget(self._monitor_panel())
-        layout.addWidget(self._detail_panel())
-        layout.addWidget(self._usage_panel(), 1)
-        layout.addStretch(1)
-
-        scroll.setWidget(content)
-        return scroll
-
-    # ------------------------------------------------------------ pannelli
+    # ------------------------------------------------------------- sections
     def _controls_panel(self) -> QGroupBox:
-        """Controlli: una sola CTA primaria (avvia/ferma il servizio)."""
+        """Top hero bar: status pill, plain-language hint, URL and main actions."""
         panel = QGroupBox(i18n.tr("detail.controls"))
         self._group_titles.append((panel, "detail.controls"))
         layout = QVBoxLayout(panel)
+        layout.setContentsMargins(12, 10, 12, 10)
         layout.setSpacing(8)
 
+        top_row = QHBoxLayout()
+        top_row.setSpacing(10)
+
+        left_box = QVBoxLayout()
+        left_box.setSpacing(3)
+        status_line = QHBoxLayout()
+        status_line.setSpacing(8)
+        self.state_label = StatusPill(i18n.tr("dash.state.stopped"), "neutral")
+        status_line.addWidget(self.state_label)
+        self.source_badge = StatusPill(i18n.tr("dash.source.none"), "neutral")
+        status_line.addWidget(self.source_badge)
+        status_line.addStretch(1)
+        left_box.addLayout(status_line)
+
+        self.hero_info = QLabel()
+        self.hero_info.setObjectName("monoMuted")
+        self.hero_info.setWordWrap(True)
+        left_box.addWidget(self.hero_info)
+
+        self.phase = QLabel()
+        self.phase.setObjectName("muted")
+        self.phase.setWordWrap(True)
+        left_box.addWidget(self.phase)
+        top_row.addLayout(left_box, 1)
+
         buttons = QHBoxLayout()
-        buttons.setSpacing(8)
+        buttons.setSpacing(6)
         self.run_button = QPushButton(i18n.tr("act.start_server"))
         self.run_button.setObjectName("primary")
         self.run_button.clicked.connect(self._on_run_clicked)
+        self.restart_button = QPushButton(i18n.tr("act.restart"))
+        self.restart_button.clicked.connect(lambda: self.quick_action.emit("restart"))
         self.index_button = QPushButton(i18n.tr("act.index"))
         self.index_button.clicked.connect(lambda: self.quick_action.emit("index"))
+        self.copy_url_button = QPushButton(i18n.tr("net.copy_url"))
+        self.copy_url_button.setObjectName("flat")
+        self.copy_url_button.clicked.connect(lambda: self.quick_action.emit("copy_url"))
+        self.connect_button = QPushButton(i18n.tr("net.connect_btn"))
+        self.connect_button.setObjectName("flat")
+        self.connect_button.clicked.connect(lambda: self.quick_action.emit("connect_guide"))
         self.refresh_button = QPushButton(i18n.tr("dash.refresh"))
         self.refresh_button.setObjectName("flat")
         self.refresh_button.clicked.connect(self.refresh_data)
-        buttons.addWidget(self.run_button)
-        buttons.addWidget(self.index_button)
-        buttons.addWidget(self.refresh_button)
-        buttons.addStretch(1)
-        layout.addLayout(buttons)
+        for btn in (
+            self.run_button,
+            self.restart_button,
+            self.index_button,
+            self.copy_url_button,
+            self.connect_button,
+            self.refresh_button,
+        ):
+            buttons.addWidget(btn)
+        top_row.addLayout(buttons)
+        layout.addLayout(top_row)
 
-        # guardrail: motivo per cui un'azione non e' disponibile
         self.guard_hint = QLabel()
         self.guard_hint.setObjectName("muted")
         self.guard_hint.setWordWrap(True)
         layout.addWidget(self.guard_hint)
 
+        self._refresh_hero_info()
         self._update_guards()
         return panel
 
-    def _monitor_panel(self) -> QGroupBox:
-        """Colonna di monitoraggio: stato, endpoint, coda, risorse."""
-        panel = QGroupBox(i18n.tr("dash.monitor.title"))
-        self._group_titles.append((panel, "dash.monitor.title"))
-        layout = QVBoxLayout(panel)
-        layout.setSpacing(8)
-
-        self.monitor_hint = QLabel(i18n.tr("dash.monitor.hint"))
-        self.monitor_hint.setObjectName("muted")
-        self.monitor_hint.setWordWrap(True)
-        self._captions.append((self.monitor_hint, "dash.monitor.hint"))
-        layout.addWidget(self.monitor_hint)
-
-        self.state_label = StatusPill(i18n.tr("dash.state.stopped"), "neutral")
-        layout.addWidget(self.state_label, 0, Qt.AlignmentFlag.AlignLeft)
-
-        self.phase = QLabel()
-        self.phase.setObjectName("muted")
-        self.phase.setFont(theme.mono_font(10))
-        self.phase.setWordWrap(True)
-        layout.addWidget(self.phase)
-
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(12)
-        grid.setVerticalSpacing(6)
-        grid.setColumnStretch(1, 1)
-        self.monitor_target = self._monitor_row(grid, 0, "dash.monitor.target")
-        self.monitor_engine = self._monitor_row(grid, 1, "dash.monitor.engine")
-        self.monitor_queue = self._monitor_row(grid, 2, "dash.monitor.queue")
-        self.monitor_requests = self._monitor_row(grid, 3, "dash.monitor.requests")
-        self.monitor_tools = self._monitor_row(grid, 4, "dash.monitor.tools")
-        self.monitor_errors = self._monitor_row(grid, 5, "dash.monitor.errors")
-        layout.addLayout(grid)
-
-        self.queue_hint = QLabel(i18n.tr("dash.monitor.queue.empty"))
-        self.queue_hint.setObjectName("faint")
-        self.queue_hint.setWordWrap(True)
-        layout.addWidget(self.queue_hint)
-
-        self.hero_info = QLabel()
-        self.hero_info.setObjectName("faint")
-        self.hero_info.setFont(theme.mono_font(9))
-        self.hero_info.setWordWrap(True)
-        layout.addWidget(self.hero_info)
-
-        self._refresh_hero_info()
-        self._refresh_monitor()
-        return panel
-
-    def _monitor_row(self, grid: QGridLayout, row: int, key: str) -> QLabel:
-        """Riga etichetta/valore del monitoraggio (valore in monospace)."""
-        caption = QLabel(i18n.tr(key))
-        caption.setObjectName("muted")
-        self._captions.append((caption, key))
-        value = QLabel("-")
-        value.setObjectName("mono")
-        value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        grid.addWidget(caption, row, 0)
-        grid.addWidget(value, row, 1)
-        return value
-
-    def _detail_panel(self) -> QGroupBox:
-        """Dettaglio del server selezionato nella tabella a sinistra."""
-        panel = QGroupBox(i18n.tr("dash.detail.title"))
-        self._group_titles.append((panel, "dash.detail.title"))
-        layout = QVBoxLayout(panel)
-        layout.setSpacing(6)
-
-        self.detail_hint = QLabel(i18n.tr("dash.detail.hint"))
-        self.detail_hint.setObjectName("muted")
-        self.detail_hint.setWordWrap(True)
-        layout.addWidget(self.detail_hint)
-
-        self.detail_empty = QLabel(i18n.tr("dash.detail.empty"))
-        self.detail_empty.setObjectName("faint")
-        self.detail_empty.setWordWrap(True)
-        layout.addWidget(self.detail_empty)
-
-        self.detail_name = QLabel()
-        self.detail_name.setObjectName("h2")
-        self.detail_name.setWordWrap(True)
-        layout.addWidget(self.detail_name)
-
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(12)
-        grid.setVerticalSpacing(6)
-        grid.setColumnStretch(1, 1)
-        self.detail_type = self._detail_row(grid, 0, "dash.detail.type")
-        self.detail_target = self._detail_row(grid, 1, "dash.detail.target")
-        self.detail_tools = self._detail_row(grid, 2, "dash.detail.tools")
-        self.detail_state = self._detail_row(grid, 3, "dash.detail.state")
-        layout.addLayout(grid)
-        layout.addStretch(1)
-        return panel
-
-    def _detail_row(self, grid: QGridLayout, row: int, key: str) -> QLabel:
-        caption = QLabel(i18n.tr(key))
-        caption.setObjectName("muted")
-        self._captions.append((caption, key))
-        value = QLabel("-")
-        value.setObjectName("mono")
-        value.setWordWrap(True)
-        grid.addWidget(caption, row, 0)
-        grid.addWidget(value, row, 1)
-        return value
-
-    def _tile(self, key: str, *, sparkline: bool = True) -> Tile:
+    def _tile(self, key: str, *, sparkline: bool = False) -> Tile:
         return Tile(i18n.tr(key), theme_name=self.paths.theme, sparkline=sparkline)
 
     def _tile_grid(self) -> QGridLayout:
         grid = QGridLayout()
-        grid.setSpacing(10)
-        self.tile_active = self._tile("dash.servers.active", sparkline=False)
-        self.tile_ignored = self._tile("dash.servers.ignored", sparkline=False)
-        self.tile_total = self._tile("dash.servers.total", sparkline=False)
+        grid.setSpacing(8)
+        self.tile_active = self._tile("dash.servers.active")
+        self.tile_indexed_tools = self._tile("dash.tools.indexed")
         self.tile_requests = self._tile("dash.requests", sparkline=True)
         self.tile_tool_calls = self._tile("dash.toolcalls", sparkline=True)
         self.tile_errors = self._tile("dash.errors", sparkline=True)
+        self.tile_latency = self._tile("dash.latency.avg")
+        # Legacy aliases kept for callers that inspect tile_ignored/tile_total
+        self.tile_ignored = self._tile("dash.servers.ignored")
+        self.tile_total = self._tile("dash.servers.total")
+        self.tile_ignored.setVisible(False)
+        self.tile_total.setVisible(False)
+
         self._tile_keys = [
             (self.tile_active, "dash.servers.active"),
-            (self.tile_ignored, "dash.servers.ignored"),
-            (self.tile_total, "dash.servers.total"),
+            (self.tile_indexed_tools, "dash.tools.indexed"),
             (self.tile_requests, "dash.requests"),
             (self.tile_tool_calls, "dash.toolcalls"),
             (self.tile_errors, "dash.errors"),
+            (self.tile_latency, "dash.latency.avg"),
         ]
         for index, (tile, _key) in enumerate(self._tile_keys):
-            grid.addWidget(tile, index // 3, index % 3)
+            grid.addWidget(tile, 0, index)
         return grid
 
-    def _servers_panel(self) -> QGroupBox:
-        panel = QGroupBox(i18n.tr("dash.servers.table"))
-        self._group_titles.append((panel, "dash.servers.table"))
-        layout = QVBoxLayout(panel)
+    def _charts_row(self) -> QHBoxLayout:
+        row = QHBoxLayout()
+        row.setSpacing(10)
 
-        self.servers_table = QTableWidget(0, 5)
+        self.chart_servers_box = QGroupBox(i18n.tr("dash.chart.per_server"))
+        self._group_titles.append((self.chart_servers_box, "dash.chart.per_server"))
+        cs_layout = QVBoxLayout(self.chart_servers_box)
+        cs_layout.setContentsMargins(6, 6, 6, 6)
+        self.chart_servers_host = QVBoxLayout()
+        cs_layout.addLayout(self.chart_servers_host)
+        self.chart_servers_empty = QLabel(i18n.tr("dash.chart.per_server.empty"))
+        self.chart_servers_empty.setObjectName("faint")
+        self.chart_servers_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.chart_servers_empty.setWordWrap(True)
+        self.chart_servers_empty.setMinimumHeight(180)
+        cs_layout.addWidget(self.chart_servers_empty)
+
+        self.chart_hourly_box = QGroupBox(i18n.tr("dash.chart.hourly"))
+        self._group_titles.append((self.chart_hourly_box, "dash.chart.hourly"))
+        ch_layout = QVBoxLayout(self.chart_hourly_box)
+        ch_layout.setContentsMargins(6, 6, 6, 6)
+        self.chart_hourly_host = QVBoxLayout()
+        ch_layout.addLayout(self.chart_hourly_host)
+
+        self.chart_share_box = QGroupBox(i18n.tr("dash.chart.share"))
+        self._group_titles.append((self.chart_share_box, "dash.chart.share"))
+        cp_layout = QVBoxLayout(self.chart_share_box)
+        cp_layout.setContentsMargins(6, 6, 6, 6)
+        self.pie_host = QVBoxLayout()
+        cp_layout.addLayout(self.pie_host)
+
+        row.addWidget(self.chart_servers_box, 5)
+        row.addWidget(self.chart_hourly_box, 5)
+        row.addWidget(self.chart_share_box, 3)
+        return row
+
+    def _master_tabs(self) -> QTabWidget:
+        """Left workspace tabs: Per-MCP stats, Top tools, Activity log."""
+        self.data_tabs = QTabWidget()
+        self.data_tabs.addTab(self._servers_panel(), i18n.tr("dash.servers.table"))
+        self.data_tabs.addTab(self._usage_panel(), i18n.tr("dash.usage.tools"))
+        self.data_tabs.addTab(self._activity_panel(), i18n.tr("dash.activity"))
+        return self.data_tabs
+
+    def _servers_panel(self) -> QWidget:
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(6)
+
+        self.servers_table = QTableWidget(0, 8)
         self.servers_table.setHorizontalHeaderLabels([
-            i18n.tr("dash.col.server"), i18n.tr("dash.col.active"), i18n.tr("dash.col.type"),
-            i18n.tr("dash.col.tools"), i18n.tr("dash.col.target"),
+            i18n.tr("dash.col.server"),
+            i18n.tr("dash.col.status"),
+            i18n.tr("dash.col.type"),
+            i18n.tr("dash.col.tools"),
+            i18n.tr("dash.col.calls"),
+            i18n.tr("dash.col.errors"),
+            i18n.tr("dash.col.latency"),
+            i18n.tr("dash.col.last"),
         ])
-        configure_table(self.servers_table, mono_columns=(3,))
+        configure_table(self.servers_table, mono_columns=(3, 4, 5, 6, 7))
         header = self.servers_table.horizontalHeader()
         header.setStretchLastSection(False)
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
-        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
-        self.servers_table.setColumnWidth(1, 88)
-        self.servers_table.setColumnWidth(2, 72)
-        self.servers_table.setColumnWidth(3, 64)
-        self.servers_table.setMinimumHeight(230)
+        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(6, QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(7, QHeaderView.ResizeMode.Fixed)
+        self.servers_table.setColumnWidth(1, 96)
+        self.servers_table.setColumnWidth(2, 64)
+        self.servers_table.setColumnWidth(3, 60)
+        self.servers_table.setColumnWidth(4, 78)
+        self.servers_table.setColumnWidth(5, 62)
+        self.servers_table.setColumnWidth(6, 76)
+        self.servers_table.setColumnWidth(7, 100)
+        self.servers_table.setMinimumHeight(250)
         self.servers_table.setItemDelegateForColumn(1, StatusPillDelegate(self.servers_table))
         self.servers_table.itemSelectionChanged.connect(self._update_server_detail)
-        layout.addWidget(self.servers_table)
+        layout.addWidget(self.servers_table, 1)
 
         self.servers_hint = QLabel(i18n.tr("dash.servers.hint"))
         self.servers_hint.setObjectName("muted")
@@ -361,44 +355,36 @@ class DashboardView(QWidget):
         layout.addWidget(self.servers_hint)
         return panel
 
-    def _usage_panel(self) -> QGroupBox:
-        panel = QGroupBox(i18n.tr("dash.usage.title"))
-        self._group_titles.append((panel, "dash.usage.title"))
+    def _usage_panel(self) -> QWidget:
+        panel = QWidget()
         layout = QVBoxLayout(panel)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(6)
 
-        # barre percentuali: server attivi / ignorati (dal file di configurazione)
-        self.bar_active = self._percent_bar("dash.servers.active")
-        self.bar_ignored = self._percent_bar("dash.servers.ignored")
-        layout.addWidget(self.bar_active[0])
-        layout.addWidget(self.bar_ignored[0])
-
-        # torta attivi/ignorati (altezza fissa adeguata a titolo + ciambella + legenda)
-        self.pie_host = QHBoxLayout()
-        self.pie_host.setSpacing(10)
-        layout.addLayout(self.pie_host)
-
-        # tool piu' usati (dal log live)
-        self.usage_title = QLabel(i18n.tr("dash.usage.tools"))
-        self.usage_title.setObjectName("kicker")
-        layout.addWidget(self.usage_title)
-
-        self.usage_table = QTableWidget(0, 4)
+        self.usage_table = QTableWidget(0, 6)
         self.usage_table.setHorizontalHeaderLabels([
-            i18n.tr("dash.col.tool"), i18n.tr("dash.col.server"),
-            i18n.tr("dash.col.calls"), i18n.tr("dash.col.last"),
+            i18n.tr("dash.col.tool"),
+            i18n.tr("dash.col.server"),
+            i18n.tr("dash.col.calls"),
+            i18n.tr("dash.col.errors"),
+            i18n.tr("dash.col.latency"),
+            i18n.tr("dash.col.last"),
         ])
-        configure_table(self.usage_table, mono_columns=(2,))
+        configure_table(self.usage_table, mono_columns=(2, 3, 4, 5))
         header = self.usage_table.horizontalHeader()
         header.setStretchLastSection(False)
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
-        self.usage_table.setColumnWidth(2, 82)
-        self.usage_table.setColumnWidth(3, 96)
-        self.usage_table.setMinimumHeight(140)
-        self.usage_table.setMaximumHeight(220)
-        layout.addWidget(self.usage_table)
+        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)
+        self.usage_table.setColumnWidth(2, 78)
+        self.usage_table.setColumnWidth(3, 62)
+        self.usage_table.setColumnWidth(4, 76)
+        self.usage_table.setColumnWidth(5, 100)
+        self.usage_table.setMinimumHeight(220)
+        layout.addWidget(self.usage_table, 1)
 
         self.usage_hint = QLabel(i18n.tr("dash.usage.empty"))
         self.usage_hint.setObjectName("muted")
@@ -406,27 +392,11 @@ class DashboardView(QWidget):
         layout.addWidget(self.usage_hint)
         return panel
 
-    def _percent_bar(self, key: str) -> tuple[QWidget, QProgressBar, QLabel]:
-        """Barra percentuale sottile con etichetta e conteggio sopra."""
-        row = QWidget()
-        layout = QVBoxLayout(row)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(3)
-        label = QLabel(i18n.tr(key))
-        label.setObjectName("muted")
-        bar = QProgressBar()
-        bar.setRange(0, 100)
-        bar.setValue(0)
-        bar.setFixedHeight(8)
-        bar.setTextVisible(False)
-        layout.addWidget(label)
-        layout.addWidget(bar)
-        return row, bar, label
-
-    def _activity_panel(self) -> QGroupBox:
-        panel = QGroupBox(i18n.tr("dash.activity"))
-        self._group_titles.append((panel, "dash.activity"))
+    def _activity_panel(self) -> QWidget:
+        panel = QWidget()
         layout = QVBoxLayout(panel)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(6)
 
         self.ops_summary = QLabel(i18n.tr("dash.ops.summary").format(total=0, ok=0, errors=0))
         self.ops_summary.setObjectName("muted")
@@ -434,8 +404,11 @@ class DashboardView(QWidget):
 
         self.table = QTableWidget(0, 5)
         self.table.setHorizontalHeaderLabels([
-            i18n.tr("dash.col.time"), i18n.tr("dash.col.action"), i18n.tr("dash.col.status"),
-            i18n.tr("dash.col.duration"), i18n.tr("dash.col.detail"),
+            i18n.tr("dash.col.time"),
+            i18n.tr("dash.col.action"),
+            i18n.tr("dash.col.status"),
+            i18n.tr("dash.col.duration"),
+            i18n.tr("dash.col.detail"),
         ])
         configure_table(self.table, mono_columns=(0, 3))
         header = self.table.horizontalHeader()
@@ -448,52 +421,334 @@ class DashboardView(QWidget):
         self.table.setColumnWidth(0, 86)
         self.table.setColumnWidth(2, 108)
         self.table.setColumnWidth(3, 76)
-        self.table.setMinimumHeight(180)
+        self.table.setMinimumHeight(200)
         self.table.setItemDelegateForColumn(2, StatusPillDelegate(self.table))
-        layout.addWidget(self.table)
+        layout.addWidget(self.table, 1)
         return panel
 
-    # ----------------------------------------------------------- refresh
+    def _detail_column(self) -> QWidget:
+        column = QWidget()
+        layout = QVBoxLayout(column)
+        layout.setContentsMargins(6, 0, 0, 0)
+        layout.setSpacing(10)
+        layout.addWidget(self._detail_panel())
+        layout.addWidget(self._monitor_panel())
+        layout.addStretch(1)
+        return column
+
+    def _detail_panel(self) -> QGroupBox:
+        panel = QGroupBox(i18n.tr("dash.detail.title"))
+        self._group_titles.append((panel, "dash.detail.title"))
+        layout = QVBoxLayout(panel)
+        layout.setSpacing(6)
+
+        self.detail_empty = QLabel(i18n.tr("dash.detail.empty"))
+        self.detail_empty.setObjectName("faint")
+        self.detail_empty.setWordWrap(True)
+        layout.addWidget(self.detail_empty)
+
+        self.detail_name = QLabel()
+        self.detail_name.setObjectName("h2")
+        self.detail_name.setWordWrap(True)
+        layout.addWidget(self.detail_name)
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(5)
+        grid.setColumnStretch(1, 1)
+        self.detail_type = self._kv_row(grid, 0, "dash.detail.type")
+        self.detail_state = self._kv_row(grid, 1, "dash.detail.state")
+        self.detail_tools = self._kv_row(grid, 2, "dash.detail.tools")
+        self.detail_calls = self._kv_row(grid, 3, "dash.col.calls")
+        self.detail_errors = self._kv_row(grid, 4, "dash.col.errors")
+        self.detail_latency = self._kv_row(grid, 5, "dash.col.latency")
+        self.detail_last_tool = self._kv_row(grid, 6, "dash.detail.last_tool")
+        self.detail_target = self._kv_row(grid, 7, "dash.detail.target")
+        layout.addLayout(grid)
+
+        self.detail_last_err = QLabel()
+        self.detail_last_err.setObjectName("faint")
+        self.detail_last_err.setWordWrap(True)
+        self.detail_last_err.setVisible(False)
+        layout.addWidget(self.detail_last_err)
+        return panel
+
+    def _monitor_panel(self) -> QGroupBox:
+        panel = QGroupBox(i18n.tr("dash.monitor.title"))
+        self._group_titles.append((panel, "dash.monitor.title"))
+        layout = QVBoxLayout(panel)
+        layout.setSpacing(6)
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(5)
+        grid.setColumnStretch(1, 1)
+        self.monitor_target = self._kv_row(grid, 0, "dash.monitor.target")
+        self.monitor_lan = self._kv_row(grid, 1, "net.lan_url")
+        self.monitor_auth = self._kv_row(grid, 2, "net.auth.label")
+        self.monitor_engine = self._kv_row(grid, 3, "dash.monitor.engine")
+        self.monitor_uptime = self._kv_row(grid, 4, "dash.monitor.uptime")
+        self.monitor_queue = self._kv_row(grid, 5, "dash.monitor.queue")
+        layout.addLayout(grid)
+
+        self.recent_err_label = QLabel()
+        self.recent_err_label.setObjectName("faint")
+        self.recent_err_label.setWordWrap(True)
+        layout.addWidget(self.recent_err_label)
+
+        quick_row = QHBoxLayout()
+        self.open_logs_btn = QPushButton(i18n.tr("tab.logs"))
+        self.open_logs_btn.setObjectName("flat")
+        self.open_logs_btn.clicked.connect(lambda: self.quick_action.emit("open_logs"))
+        self.open_settings_btn = QPushButton(i18n.tr("tab.settings"))
+        self.open_settings_btn.setObjectName("flat")
+        self.open_settings_btn.clicked.connect(lambda: self.quick_action.emit("open_settings"))
+        quick_row.addWidget(self.open_logs_btn)
+        quick_row.addWidget(self.open_settings_btn)
+        quick_row.addStretch(1)
+        layout.addLayout(quick_row)
+        return panel
+
+    def _kv_row(self, grid: QGridLayout, row: int, key: str) -> QLabel:
+        caption = QLabel(i18n.tr(key))
+        caption.setObjectName("muted")
+        self._captions.append((caption, key))
+        value = QLabel("—")
+        value.setObjectName("mono")
+        value.setWordWrap(True)
+        value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
+        grid.addWidget(caption, row, 0)
+        grid.addWidget(value, row, 1)
+        return value
+
+    # -------------------------------------------------------- stats syncing
+    def apply_stats_snapshot(self, snapshot: dict, *, source: str = "live") -> None:
+        """Apply live `/stats` JSON or disk `usage_stats.json` snapshot."""
+        self._stats_snapshot = snapshot
+        self._stats_source = source
+        # Merge known tool counts from snapshot
+        for name, sdata in (snapshot.get("servers") or {}).items():
+            idx_tools = int(sdata.get("indexed_tools", 0) or 0)
+            if idx_tools > 0:
+                self._server_tools[name] = idx_tools
+        self.refresh_data()
+
+    def _merged_server_stats(self) -> dict[str, dict]:
+        """Combine snapshot per-server stats with any live log counters."""
+        merged: dict[str, dict] = {}
+        snap = self._stats_snapshot or {}
+        for name, raw in (snap.get("servers") or {}).items():
+            merged[name] = dict(raw)
+        for name, count in self._server_tools.items():
+            entry = merged.setdefault(name, {"server": name, "state": "stopped", "calls": 0, "ok": 0, "errors": 0, "avg_ms": 0.0, "last_used": "", "last_tool": "", "last_error": "", "indexed_tools": 0})
+            if not entry.get("indexed_tools"):
+                entry["indexed_tools"] = count
+        return merged
+
+    def _merged_top_tools(self) -> list[dict]:
+        """Return sorted top tools from snapshot, falling back to session log parsing."""
+        snap = self._stats_snapshot or {}
+        snap_tools = snap.get("top_tools") or []
+        if snap_tools:
+            return list(snap_tools)
+        out = []
+        for tool, data in self._tool_usage.items():
+            out.append({
+                "tool": tool,
+                "server": data.get("server", ""),
+                "calls": int(data.get("count", 0)),
+                "errors": int(data.get("errors", 0)),
+                "avg_ms": float(data.get("avg_ms", 0.0)),
+                "last_used": data.get("last", ""),
+            })
+        out.sort(key=lambda item: (-item["calls"], item["server"], item["tool"]))
+        return out
+
+    # -------------------------------------------------------------- refresh
     def refresh_data(self) -> None:
         counts = stats.config_counts(self.paths)
         self._counts = counts
-        total = max(counts["total"], 1)
-        for tile, value, hint in (
-            (self.tile_active, counts["active"],
-             i18n.tr("dash.tile.of").format(value=counts["active"], total=counts["total"])),
-            (self.tile_ignored, counts["ignored"],
-             i18n.tr("dash.tile.of").format(value=counts["ignored"], total=counts["total"])),
-            (self.tile_total, counts["total"], None),
-        ):
-            tile.set_value(value, hint)
+        snap = self._stats_snapshot or {}
+        totals = snap.get("totals") or {}
+        session = snap.get("session") or {}
 
-        self._hist_requests.append(float(self._requests))
-        self._hist_tool_calls.append(float(self._tool_calls))
-        self._hist_errors.append(float(self.bus.errors))
-        self.tile_requests.set_value(self._requests)
+        # Source pill
+        source_map = {
+            "live": ("dash.source.live", "success"),
+            "external": ("dash.source.external", "info"),
+            "disk": ("dash.source.disk", "neutral"),
+            "none": ("dash.source.none", "neutral"),
+        }
+        src_key, src_kind = source_map.get(self._stats_source, ("dash.source.none", "neutral"))
+        self.source_badge.set_text(i18n.tr(src_key))
+        self.source_badge.set_kind(src_kind)
+
+        total_indexed_tools = int(snap.get("indexed_tools_count", 0) or sum(self._server_tools.values()))
+        total_requests = int(totals.get("requests", 0) or 0) or self._requests
+        total_searches = int(totals.get("searches", 0) or 0)
+        total_calls = int(totals.get("tool_calls", 0) or 0) or self._tool_calls
+        total_errors = int(totals.get("tool_errors", 0) or 0) + (0 if totals else self.bus.errors)
+        avg_ms = float(totals.get("avg_ms", 0.0) or 0.0)
+        error_rate = float(totals.get("error_rate", 0.0) or 0.0)
+
+        self.tile_active.set_value(
+            counts["active"],
+            i18n.tr("dash.tile.of").format(value=counts["active"], total=counts["total"]),
+        )
+        self.tile_indexed_tools.set_value(
+            total_indexed_tools,
+            i18n.tr("dash.tile.indexed_hint").format(ignored=counts["ignored"]),
+        )
+
+        self._hist_requests = (self._hist_requests + [float(total_requests)])[-24:]
+        self._hist_tool_calls = (self._hist_tool_calls + [float(total_calls)])[-24:]
+        self._hist_errors = (self._hist_errors + [float(total_errors)])[-24:]
+
+        self.tile_requests.set_value(
+            total_requests,
+            i18n.tr("dash.tile.searches").format(count=total_searches),
+        )
         self.tile_requests.set_history(self._hist_requests)
+
+        sess_calls = int(session.get("tool_calls", 0) or 0) or self._tool_calls
         self.tile_tool_calls.set_value(
-            self._tool_calls, i18n.tr("dash.usage.summary").format(
-                tools=len(self._tool_usage), servers=len(self._server_tools))
+            total_calls,
+            i18n.tr("dash.tile.session").format(count=sess_calls),
         )
         self.tile_tool_calls.set_history(self._hist_tool_calls)
-        self.tile_errors.set_value(self.bus.errors, color=self._palette["danger"] if self.bus.errors else None)
+
+        err_color = self._palette["danger"] if total_errors > 0 else None
+        self.tile_errors.set_value(
+            total_errors,
+            i18n.tr("dash.tile.error_rate").format(rate=f"{error_rate:.1f}"),
+            color=err_color,
+        )
         self.tile_errors.set_history(self._hist_errors)
 
+        self.tile_latency.set_value(
+            _fmt_ms(avg_ms),
+            i18n.tr("dash.tile.latency_hint"),
+        )
+
         self._fill_servers_table()
-        self._fill_percent_bars(counts)
         self._fill_usage_table()
+        self._rebuild_charts(counts)
         self._refresh_monitor()
+        self._refresh_hero_info()
         self._update_guards()
+        self._update_server_detail()
+
+    def _clear_layout(self, layout) -> None:
+        while layout.count():
+            item = layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.setParent(None)
+                widget.deleteLater()
+
+    def _wrap_chart(self, chart, height: int = 195) -> QChartView:
+        view = QChartView(chart)
+        view.setFixedHeight(height)
+        view.setRenderHint(QPainter.RenderHint.Antialiasing)
+        view.setStyleSheet(
+            f"background: {theme.chart_palette(self.paths.theme)['background']};"
+            f"border: none; border-radius: {theme.metric('radius_md')}px;"
+        )
+        return view
+
+    def _rebuild_charts(self, counts: dict) -> None:
+        # 1. Per-MCP server calls bar chart (top 8 used servers)
+        self._clear_layout(self.chart_servers_host)
+        merged = self._merged_server_stats()
+        used = sorted(
+            [(name, int(info.get("calls", 0))) for name, info in merged.items() if int(info.get("calls", 0)) > 0],
+            key=lambda kv: (-kv[1], kv[0]),
+        )[:8]
+        if used:
+            self.chart_servers_empty.setVisible(False)
+            # Horizontal bar displays top item at the bottom unless reversed
+            bar_data = {name: val for name, val in reversed(used)}
+            chart = make_bar_chart(
+                bar_data,
+                self.paths.theme,
+                series_label=i18n.tr("dash.col.calls"),
+                color_key="accent",
+                horizontal=True,
+            )
+            self.chart_servers_host.addWidget(self._wrap_chart(chart, 195))
+        else:
+            # Show indexed tools per server if no calls yet, otherwise friendly empty text
+            indexed_bars = sorted(
+                [(name, int(info.get("indexed_tools", 0))) for name, info in merged.items() if int(info.get("indexed_tools", 0)) > 0],
+                key=lambda kv: (-kv[1], kv[0]),
+            )[:8]
+            if indexed_bars:
+                self.chart_servers_empty.setVisible(False)
+                bar_data = {name: val for name, val in reversed(indexed_bars)}
+                chart = make_bar_chart(
+                    bar_data,
+                    self.paths.theme,
+                    title=i18n.tr("dash.chart.tools_fallback"),
+                    series_label=i18n.tr("dash.col.tools"),
+                    color_key="teal",
+                    horizontal=True,
+                )
+                self.chart_servers_host.addWidget(self._wrap_chart(chart, 195))
+            else:
+                self.chart_servers_empty.setText(i18n.tr("dash.chart.per_server.empty"))
+                self.chart_servers_empty.setVisible(True)
+
+        # 2. 24-hour activity chart
+        self._clear_layout(self.chart_hourly_host)
+        hourly = (self._stats_snapshot or {}).get("hourly") or []
+        if not hourly:
+            hourly = [{"label": f"{h:02d}:00", "tool_calls": 0, "errors": 0} for h in range(24)]
+        hourly_chart = make_hourly_chart(
+            hourly,
+            self.paths.theme,
+            calls_label=i18n.tr("dash.col.calls"),
+            errors_label=i18n.tr("dash.col.errors"),
+        )
+        self.chart_hourly_host.addWidget(self._wrap_chart(hourly_chart, 195))
+
+        # 3. Donut chart: server status breakdown
+        self._clear_layout(self.pie_host)
+        running_count = sum(1 for info in merged.values() if info.get("state") == "running")
+        active_idle = max(counts["active"] - running_count, 0)
+        pie_data = {}
+        if running_count:
+            pie_data[i18n.tr("state.running")] = running_count
+        if active_idle:
+            pie_data[i18n.tr("dash.servers.active")] = active_idle
+        if counts["ignored"]:
+            pie_data[i18n.tr("dash.servers.ignored")] = counts["ignored"]
+        if not pie_data:
+            pie_data[i18n.tr("dash.servers.empty")] = 1
+        pie = make_pie_chart(pie_data, self.paths.theme, title="")
+        self.pie_host.addWidget(self._wrap_chart(pie, 195))
 
     def _fill_servers_table(self) -> None:
         rows = stats.server_rows(self.paths)
+        merged = self._merged_server_stats()
+        selected = None
+        cur_row = self.servers_table.currentRow()
+        if cur_row >= 0:
+            cur_item = self.servers_table.item(cur_row, 0)
+            if cur_item is not None:
+                selected = cur_item.data(Qt.ItemDataRole.UserRole)
 
         def fill() -> None:
             self.servers_table.setRowCount(0)
             for row in rows:
                 name = row["name"]
-                tools = self._server_tools.get(name)
+                info = merged.get(name, {})
+                tools = info.get("indexed_tools") or self._server_tools.get(name)
+                calls = int(info.get("calls", 0) or 0)
+                errors = int(info.get("errors", 0) or 0)
+                avg_ms = float(info.get("avg_ms", 0.0) or 0.0)
+                last_used = info.get("last_used", "")
+                rt_state = "ignored" if not row["active"] else info.get("state", "stopped")
+
                 index_row = self.servers_table.rowCount()
                 self.servers_table.insertRow(index_row)
 
@@ -501,104 +756,131 @@ class DashboardView(QWidget):
                 item.setData(Qt.ItemDataRole.UserRole, name)
                 self.servers_table.setItem(index_row, 0, item)
 
-                # colonna "attivo": status pill (success/neutral)
-                active = QTableWidgetItem(
-                    i18n.tr("dash.value.yes") if row["active"] else i18n.tr("dash.value.no")
-                )
-                active.setData(Qt.ItemDataRole.UserRole, "success" if row["active"] else "neutral")
-                active.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                self.servers_table.setItem(index_row, 1, active)
+                st_label, st_kind = {
+                    "running": (i18n.tr("state.running"), "success"),
+                    "starting": (i18n.tr("state.starting"), "warn"),
+                    "failed": (i18n.tr("state.failed"), "danger"),
+                    "ignored": (i18n.tr("state.inactive"), "neutral"),
+                }.get(rt_state, (i18n.tr("state.ready"), "info"))
+                state_item = QTableWidgetItem(st_label)
+                state_item.setData(Qt.ItemDataRole.UserRole, st_kind)
+                state_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.servers_table.setItem(index_row, 1, state_item)
 
                 kind = QTableWidgetItem(row["type"])
                 kind.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.servers_table.setItem(index_row, 2, kind)
 
-                count = SortItem(str(tools) if tools is not None else "-",
-                                 sort_key=tools if tools is not None else -1)
-                count.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-                count.setFont(theme.mono_font(10))
-                self.servers_table.setItem(index_row, 3, count)
+                t_item = SortItem(str(tools) if tools else "—", sort_key=tools or -1)
+                t_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                t_item.setFont(theme.mono_font(9))
+                self.servers_table.setItem(index_row, 3, t_item)
 
-                target = QTableWidgetItem(row["target"])
-                self.servers_table.setItem(index_row, 4, target)
+                c_item = SortItem(str(calls), sort_key=calls)
+                c_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                c_item.setFont(theme.mono_font(9))
+                self.servers_table.setItem(index_row, 4, c_item)
+
+                e_item = SortItem(str(errors), sort_key=errors)
+                e_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                e_item.setFont(theme.mono_font(9))
+                if errors > 0:
+                    e_item.setForeground(self._danger_brush())
+                self.servers_table.setItem(index_row, 5, e_item)
+
+                l_item = SortItem(_fmt_ms(avg_ms), sort_key=avg_ms)
+                l_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                l_item.setFont(theme.mono_font(9))
+                self.servers_table.setItem(index_row, 6, l_item)
+
+                u_item = SortItem(_short_ts(last_used), sort_key=last_used)
+                u_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                u_item.setFont(theme.mono_font(9))
+                self.servers_table.setItem(index_row, 7, u_item)
 
             if not rows:
                 self.servers_table.setRowCount(1)
                 item = QTableWidgetItem(i18n.tr("dash.servers.empty"))
-                item.setForeground(theme.token("faint"))
                 self.servers_table.setItem(0, 0, item)
 
         mutate_table(self.servers_table, fill)
 
-    def _fill_percent_bars(self, counts: dict) -> None:
-        total = max(counts["total"], 1)
-        active_pct = counts["active"] * 100 // total
-        ignored_pct = counts["ignored"] * 100 // total
-        self.bar_active[1].setValue(active_pct)
-        self.bar_ignored[1].setValue(ignored_pct)
-        # etichetta sopra la barra: nome, conteggio e percentuale
-        self.bar_active[2].setText(
-            f"{i18n.tr('dash.servers.active')} — {counts['active']} ({active_pct}%)"
-        )
-        self.bar_ignored[2].setText(
-            f"{i18n.tr('dash.servers.ignored')} — {counts['ignored']} ({ignored_pct}%)"
-        )
+        if selected:
+            for r in range(self.servers_table.rowCount()):
+                it = self.servers_table.item(r, 0)
+                if it is not None and it.data(Qt.ItemDataRole.UserRole) == selected:
+                    self.servers_table.selectRow(r)
+                    break
 
-        while self.pie_host.count():
-            item = self.pie_host.takeAt(0)
-            widget = item.widget()
-            if widget is not None:
-                widget.setParent(None)
-                widget.deleteLater()
-        if counts["total"]:
-            pie = make_pie_chart(
-                {
-                    i18n.tr("dash.servers.active"): counts["active"],
-                    i18n.tr("dash.servers.ignored"): counts["ignored"],
-                },
-                self.paths.theme,
-            )
-            view = QChartView(pie)
-            view.setFixedHeight(190)
-            view.setRenderHint(QPainter.RenderHint.Antialiasing)
-            # lo sfondo del widget segue il tema (il QSS non copre QChartView)
-            view.setStyleSheet(
-                f"background: {theme.chart_palette(self.paths.theme)['background']};"
-                f"border: none; border-radius: {theme.metric('radius_md')}px;"
-            )
-            self.pie_host.addWidget(view)
+    @staticmethod
+    def _danger_brush():
+        from PySide6.QtGui import QBrush, QColor
+        return QBrush(QColor(theme.token("danger")))
 
     def _fill_usage_table(self) -> None:
-        top = sorted(self._tool_usage.items(), key=lambda kv: (-kv[1]["count"], kv[0]))[:12]
+        top = self._merged_top_tools()[:30]
 
         def fill() -> None:
             self.usage_table.setRowCount(0)
-            for tool, data in top:
-                index_row = self.usage_table.rowCount()
-                self.usage_table.insertRow(index_row)
-                self.usage_table.setItem(index_row, 0, QTableWidgetItem(tool))
-                self.usage_table.setItem(index_row, 1, QTableWidgetItem(data["server"]))
-                count = SortItem(str(data["count"]), sort_key=data["count"])
-                count.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-                count.setFont(theme.mono_font(10))
-                self.usage_table.setItem(index_row, 2, count)
-                last = QTableWidgetItem(data["last"])
-                last.setFont(theme.mono_font(9))
-                self.usage_table.setItem(index_row, 3, last)
+            for item in top:
+                r = self.usage_table.rowCount()
+                self.usage_table.insertRow(r)
+                self.usage_table.setItem(r, 0, QTableWidgetItem(str(item.get("tool", ""))))
+                self.usage_table.setItem(r, 1, QTableWidgetItem(str(item.get("server", ""))))
+                calls = int(item.get("calls", 0))
+                c_item = SortItem(str(calls), sort_key=calls)
+                c_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                c_item.setFont(theme.mono_font(9))
+                self.usage_table.setItem(r, 2, c_item)
+                errors = int(item.get("errors", 0))
+                e_item = SortItem(str(errors), sort_key=errors)
+                e_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                e_item.setFont(theme.mono_font(9))
+                if errors > 0:
+                    e_item.setForeground(self._danger_brush())
+                self.usage_table.setItem(r, 3, e_item)
+                avg_ms = float(item.get("avg_ms", 0.0))
+                l_item = SortItem(_fmt_ms(avg_ms), sort_key=avg_ms)
+                l_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                l_item.setFont(theme.mono_font(9))
+                self.usage_table.setItem(r, 4, l_item)
+                u_item = SortItem(_short_ts(str(item.get("last_used", ""))), sort_key=str(item.get("last_used", "")))
+                u_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                u_item.setFont(theme.mono_font(9))
+                self.usage_table.setItem(r, 5, u_item)
 
         mutate_table(self.usage_table, fill)
         self.usage_hint.setVisible(not top)
-        if not top:
-            self.usage_hint.setText(i18n.tr("dash.usage.empty"))
 
-    # -------------------------------------------------------------- stato
+    # -------------------------------------------------------------- status
     def _refresh_hero_info(self) -> None:
-        target = self.paths.endpoint_label()
-        self.hero_info.setText(f"{i18n.tr('dash.monitor.target')}: {target} · {self.paths.omnimcp_dir}")
+        urls = display_urls(self.paths.host, self.paths.port, self.paths.transport)
+        if urls["transport"] == "http":
+            parts = [urls["local_url"]]
+            if urls["is_network"] and urls["lan_url"]:
+                parts.append(f"LAN: {urls['lan_url']}")
+            self.hero_info.setText("  ·  ".join(parts))
+        else:
+            self.hero_info.setText(f"stdio  ·  {self.paths.omnimcp_dir}")
 
     def _refresh_monitor(self) -> None:
-        """Aggiorna i valori della colonna di monitoraggio."""
-        self.monitor_target.setText(self.paths.endpoint_label())
+        urls = display_urls(self.paths.host, self.paths.port, self.paths.transport)
+        self.monitor_target.setText(urls["local_url"])
+        self.monitor_lan.setText(urls["lan_url"] if urls["lan_url"] else i18n.tr("net.local_only"))
+
+        has_token = bool(self.paths.auth_token())
+        if urls["transport"] == "stdio":
+            self.monitor_auth.setText("—")
+            self.monitor_auth.setStyleSheet("")
+        elif has_token:
+            self.monitor_auth.setText(i18n.tr("net.auth.on"))
+            self.monitor_auth.setStyleSheet(f"color: {theme.token('success')};")
+        elif urls["is_network"]:
+            self.monitor_auth.setText(i18n.tr("net.auth.open_warn"))
+            self.monitor_auth.setStyleSheet(f"color: {theme.token('warn')};")
+        else:
+            self.monitor_auth.setText(i18n.tr("net.auth.off_local"))
+            self.monitor_auth.setStyleSheet("")
 
         engine_ok = self.paths.omnimcp_exe.exists()
         self.monitor_engine.setText(
@@ -609,15 +891,25 @@ class DashboardView(QWidget):
             f"color: {theme.token('success') if engine_ok else theme.token('warn')};"
         )
 
-        queued = len(self._pending_ids)
-        self.monitor_queue.setText(i18n.fmt_number(queued))
-        self.queue_hint.setVisible(queued == 0)
-        self.monitor_requests.setText(i18n.fmt_number(self._requests))
-        self.monitor_tools.setText(i18n.fmt_number(self._tool_calls))
-        self.monitor_errors.setText(i18n.fmt_number(self.bus.errors))
+        snap = self._stats_snapshot or {}
+        uptime_s = int(snap.get("uptime_s", 0) or 0)
+        self.monitor_uptime.setText(i18n.fmt_duration(uptime_s) if uptime_s > 0 else "—")
+        queue_val = int(snap.get("queue_size", 0) or len(self._pending_ids))
+        self.monitor_queue.setText(i18n.fmt_number(queue_val))
+
+        recent_errors = snap.get("recent_errors") or []
+        if recent_errors:
+            last = recent_errors[0]
+            self.recent_err_label.setText(
+                f"{i18n.tr('dash.last_error')}: [{last.get('server', '?')}/{last.get('tool', '?')}] "
+                f"{str(last.get('message', ''))[:120]}"
+            )
+            self.recent_err_label.setStyleSheet(f"color: {theme.token('danger')};")
+        else:
+            self.recent_err_label.setText(i18n.tr("dash.no_recent_errors"))
+            self.recent_err_label.setStyleSheet("")
 
     def _update_guards(self) -> None:
-        """Abilita le azioni solo quando i prerequisiti sono soddisfatti."""
         engine_ok = self.paths.omnimcp_exe.exists()
         running = self.runner.running
         ready = running and self.runner.server_ready
@@ -625,34 +917,46 @@ class DashboardView(QWidget):
         if ready:
             self.run_button.setText(i18n.tr("act.stop"))
             self.run_button.setEnabled(True)
+            self.restart_button.setEnabled(True)
             self.index_button.setEnabled(False)
             self.guard_hint.setText(i18n.tr("guard.server.running"))
         elif running:
-            self.run_button.setText(i18n.tr("act.start_server"))
-            self.run_button.setEnabled(False)
+            self.run_button.setText(i18n.tr("act.stop"))
+            self.run_button.setEnabled(True)
+            self.restart_button.setEnabled(False)
             self.index_button.setEnabled(False)
             self.guard_hint.setText(i18n.tr("guard.busy"))
+        elif self._external_online:
+            self.run_button.setText(i18n.tr("act.start_server"))
+            self.run_button.setEnabled(False)
+            self.restart_button.setEnabled(False)
+            self.index_button.setEnabled(False)
+            self.guard_hint.setText(i18n.tr("guard.server.external"))
         else:
             self.run_button.setText(i18n.tr("act.start_server"))
             self.run_button.setEnabled(engine_ok)
+            self.restart_button.setEnabled(False)
             self.index_button.setEnabled(engine_ok)
             self.guard_hint.setText("" if engine_ok else i18n.tr("guard.engine.missing"))
         self.guard_hint.setVisible(bool(self.guard_hint.text()))
 
     def _on_run_clicked(self) -> None:
-        """CTA primaria: avvia il servizio o lo ferma, se gia' in esecuzione."""
-        if self.runner.running and self.runner.server_ready:
+        if self.runner.running:
             self.quick_action.emit("stop")
         else:
             self.quick_action.emit("start")
 
-    def set_state(self, running: bool | None = None, working: bool | None = None) -> None:
+    def set_state(self, running: bool | None = None, working: bool | None = None, *, external: bool | None = None) -> None:
+        if external is not None:
+            self._external_online = external
         if running is None:
-            running = self.runner.running
+            running = self.runner.running or self._external_online
         if working is None:
-            working = self.runner.running
+            working = self.runner.running and not self.runner.server_ready
         if working:
             text, kind = i18n.tr("dash.state.working"), "warn"
+        elif self._external_online and not self.runner.running:
+            text, kind = i18n.tr("dash.state.external"), "info"
         elif running:
             text, kind = i18n.tr("dash.state.running"), "success"
         else:
@@ -662,7 +966,7 @@ class DashboardView(QWidget):
         self._update_guards()
 
     def _on_ready(self) -> None:
-        self.set_state(running=True, working=False)
+        self.set_state(running=True, working=False, external=False)
         self.phase.clear()
 
     def _on_progress(self, value: int, maximum: int) -> None:
@@ -671,12 +975,10 @@ class DashboardView(QWidget):
         else:
             self.phase.setText(i18n.tr("dash.state.working"))
 
-    # ------------------------------------------------------------- segnali
+    # ------------------------------------------------------------- signals
     def _on_line(self, text: str) -> None:
-        """Estrae dal log live i dati di utilizzo (nessun accesso a Qdrant)."""
         if '"/mcp' in text or "/mcp HTTP/" in text:
-            match = RE_REQUEST.search(text)
-            if match is not None:
+            if RE_REQUEST.search(text) is not None:
                 self._requests += 1
 
         if match := RE_SERVER_TOOLS.search(text):
@@ -691,22 +993,24 @@ class DashboardView(QWidget):
 
         if match := RE_BG_TOOL.search(text):
             tool, server = match.group(1), match.group(2)
-            entry = self._tool_usage.setdefault(
-                tool, {"server": server, "count": 0, "last": ""}
-            )
+            entry = self._tool_usage.setdefault(tool, {"server": server, "count": 0, "errors": 0, "avg_ms": 0.0, "last": ""})
             entry["count"] += 1
             entry["last"] = i18n.fmt_time(datetime.now())
             self._tool_calls += 1
-            self.tile_tool_calls.set_value(
-                self._tool_calls,
-                i18n.tr("dash.usage.summary").format(
-                    tools=len(self._tool_usage), servers=len(self._server_tools)),
-            )
-            self.tile_tool_calls.set_history(self._hist_tool_calls + [float(self._tool_calls)])
+            self._fill_usage_table()
+
+        elif match := RE_FG_TOOL.search(text):
+            server, tool, outcome, ms_str = match.group(1), match.group(2), match.group(3), match.group(4)
+            entry = self._tool_usage.setdefault(tool, {"server": server, "count": 0, "errors": 0, "avg_ms": 0.0, "last": ""})
+            entry["count"] += 1
+            if outcome != "ok":
+                entry["errors"] = entry.get("errors", 0) + 1
+            entry["avg_ms"] = float(ms_str)
+            entry["last"] = i18n.fmt_time(datetime.now())
+            self._tool_calls += 1
             self._fill_usage_table()
 
     def _refresh_server_tool_cell(self, name: str, tools: int) -> None:
-        """Aggiorna la colonna Tool del server senza ricostruire la tabella."""
         for row in range(self.servers_table.rowCount()):
             item = self.servers_table.item(row, 0)
             if item is not None and item.text() == name:
@@ -718,7 +1022,6 @@ class DashboardView(QWidget):
                 return
 
     def _activity_row(self, rid: int) -> int | None:
-        """Indice della riga che contiene la richiesta `rid` (-1 se assente)."""
         for row in range(self.table.rowCount()):
             item = self.table.item(row, 0)
             if item is not None and item.data(ROLE_RID) == rid:
@@ -800,7 +1103,7 @@ class DashboardView(QWidget):
 
     def _on_runner_finished(self, task: str, ok: bool, code: int, rid: int) -> None:
         self._active_rid = None
-        self.set_state(running=self.runner.running, working=self.runner.running)
+        self.set_state(running=self.runner.running or self._external_online, working=False)
         if ok:
             self.refresh_data()
 
@@ -817,37 +1120,60 @@ class DashboardView(QWidget):
             total=self._ops_total, ok=self._ops_ok, errors=self._ops_errors,
         ))
 
-    # ------------------------------------------------------- dettaglio server
+    # ------------------------------------------------------- server detail
     def _update_server_detail(self) -> None:
-        """Mostra nella colonna destra i dati del server selezionato."""
         row = self.servers_table.currentRow()
         item = self.servers_table.item(row, 0) if row >= 0 else None
         name = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
         if not name:
             self.detail_empty.setVisible(True)
             self.detail_name.clear()
-            for value in (self.detail_type, self.detail_target, self.detail_tools, self.detail_state):
-                value.setText("-")
+            for w in (
+                self.detail_type, self.detail_state, self.detail_tools,
+                self.detail_calls, self.detail_errors, self.detail_latency,
+                self.detail_last_tool, self.detail_target,
+            ):
+                w.setText("—")
+            self.detail_last_err.setVisible(False)
             return
 
         self.detail_empty.setVisible(False)
         self.detail_name.setText(str(name))
-        servers = {row_data["name"]: row_data for row_data in stats.server_rows(self.paths)}
+        servers = {r["name"]: r for r in stats.server_rows(self.paths)}
         data = servers.get(str(name))
         if data is None:
             return
+        merged = self._merged_server_stats().get(str(name), {})
         self.detail_type.setText(str(data["type"]))
-        self.detail_target.setText(str(data["target"]))
-        tools = self._server_tools.get(str(name))
-        self.detail_tools.setText(str(tools) if tools is not None else "-")
-        self.detail_state.setText(
-            i18n.tr("state.active") if data["active"] else i18n.tr("state.inactive")
-        )
+        st = "ignored" if not data["active"] else merged.get("state", "stopped")
+        self.detail_state.setText({
+            "running": i18n.tr("state.running"),
+            "starting": i18n.tr("state.starting"),
+            "failed": i18n.tr("state.failed"),
+            "ignored": i18n.tr("state.inactive"),
+        }.get(st, i18n.tr("state.ready")))
         self.detail_state.setStyleSheet(
-            f"color: {theme.token('success') if data['active'] else theme.token('muted')};"
+            f"color: {theme.token('success') if st == 'running' else (theme.token('danger') if st == 'failed' else theme.token('muted'))};"
         )
+        tools = merged.get("indexed_tools") or self._server_tools.get(str(name))
+        self.detail_tools.setText(str(tools) if tools else "—")
+        self.detail_calls.setText(str(int(merged.get("calls", 0) or 0)))
+        errors = int(merged.get("errors", 0) or 0)
+        self.detail_errors.setText(str(errors))
+        self.detail_errors.setStyleSheet(f"color: {theme.token('danger')};" if errors > 0 else "")
+        self.detail_latency.setText(_fmt_ms(float(merged.get("avg_ms", 0.0) or 0.0)))
+        self.detail_last_tool.setText(merged.get("last_tool") or "—")
+        self.detail_target.setText(str(data["target"]))
 
-    # ------------------------------------------------------------ timer
+        last_err = merged.get("last_error", "")
+        if last_err:
+            self.detail_last_err.setText(f"{i18n.tr('dash.last_error')}: {last_err}")
+            self.detail_last_err.setStyleSheet(f"color: {theme.token('danger')};")
+            self.detail_last_err.setVisible(True)
+        else:
+            self.detail_last_err.setVisible(False)
+
+    # ------------------------------------------------------------ timers
     def _apply_refresh_interval(self, seconds: int) -> None:
         if hasattr(self, "_timer"):
             self._timer.stop()
@@ -859,24 +1185,19 @@ class DashboardView(QWidget):
         self._timer = timer
 
     def refresh_settings(self) -> None:
-        """Chiamata quando cambiano trasporto/host/porta/intervallo."""
         self._apply_refresh_interval(self.paths.refresh_seconds)
         self._refresh_hero_info()
         self.refresh_data()
 
     def refresh_theme(self) -> None:
-        """Ricalcola grafici e sparkline dopo un cambio tema."""
         self._palette = theme.chart_palette(self.paths.theme)
         for tile, _key in self._tile_keys:
             tile.refresh_theme(self.paths.theme)
-        self.tile_errors.set_value(
-            self.bus.errors, color=self._palette["danger"] if self.bus.errors else None
-        )
-        self._fill_percent_bars(self._counts)
+        self._rebuild_charts(self._counts)
         self._refresh_monitor()
         self._update_server_detail()
 
-    # ------------------------------------------------------------ lingua
+    # ------------------------------------------------------------ i18n
     def retranslate(self) -> None:
         for group, key in self._group_titles:
             group.setTitle(i18n.tr(key))
@@ -884,36 +1205,38 @@ class DashboardView(QWidget):
             label.setText(i18n.tr(key))
         for tile, key in self._tile_keys:
             tile.set_title(i18n.tr(key))
-        self.run_button.setText(i18n.tr("act.stop") if self.runner.server_ready
-                                else i18n.tr("act.start_server"))
+        self.data_tabs.setTabText(0, i18n.tr("dash.servers.table"))
+        self.data_tabs.setTabText(1, i18n.tr("dash.usage.tools"))
+        self.data_tabs.setTabText(2, i18n.tr("dash.activity"))
+        self.restart_button.setText(i18n.tr("act.restart"))
         self.index_button.setText(i18n.tr("act.index"))
+        self.copy_url_button.setText(i18n.tr("net.copy_url"))
+        self.connect_button.setText(i18n.tr("net.connect_btn"))
         self.refresh_button.setText(i18n.tr("dash.refresh"))
+        self.open_logs_btn.setText(i18n.tr("tab.logs"))
+        self.open_settings_btn.setText(i18n.tr("tab.settings"))
         self.servers_table.setHorizontalHeaderLabels([
-            i18n.tr("dash.col.server"), i18n.tr("dash.col.active"), i18n.tr("dash.col.type"),
-            i18n.tr("dash.col.tools"), i18n.tr("dash.col.target"),
+            i18n.tr("dash.col.server"), i18n.tr("dash.col.status"), i18n.tr("dash.col.type"),
+            i18n.tr("dash.col.tools"), i18n.tr("dash.col.calls"), i18n.tr("dash.col.errors"),
+            i18n.tr("dash.col.latency"), i18n.tr("dash.col.last"),
+        ])
+        self.usage_table.setHorizontalHeaderLabels([
+            i18n.tr("dash.col.tool"), i18n.tr("dash.col.server"), i18n.tr("dash.col.calls"),
+            i18n.tr("dash.col.errors"), i18n.tr("dash.col.latency"), i18n.tr("dash.col.last"),
         ])
         self.table.setHorizontalHeaderLabels([
             i18n.tr("dash.col.time"), i18n.tr("dash.col.action"), i18n.tr("dash.col.status"),
             i18n.tr("dash.col.duration"), i18n.tr("dash.col.detail"),
         ])
-        self.usage_table.setHorizontalHeaderLabels([
-            i18n.tr("dash.col.tool"), i18n.tr("dash.col.server"),
-            i18n.tr("dash.col.calls"), i18n.tr("dash.col.last"),
-        ])
-        self.usage_title.setText(i18n.tr("dash.usage.tools"))
         self.servers_hint.setText(i18n.tr("dash.servers.hint"))
         self.usage_hint.setText(i18n.tr("dash.usage.empty"))
-        self.detail_hint.setText(i18n.tr("dash.detail.hint"))
         self.detail_empty.setText(i18n.tr("dash.detail.empty"))
-        self.queue_hint.setText(i18n.tr("dash.monitor.queue.empty"))
         self._refresh_hero_info()
         self._update_ops_summary()
         self.set_state()
         self.refresh_data()
-        self._update_server_detail()
 
     # --------------------------------------------------------- responsive
     def resizeEvent(self, event) -> None:  # noqa: ANN001
-        """Sotto 1024px il workspace passa a colonna singola."""
         super().resizeEvent(event)
         sync_splitter_orientation(self._splitter, self.width())

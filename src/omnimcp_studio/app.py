@@ -6,8 +6,9 @@ import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QGuiApplication
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -29,6 +30,7 @@ from . import icon as icon_module
 from .bus import LogBus
 from .config import AppPaths
 from .firstrun import check_prerequisites, needs_setup, report
+from .monitor import StatusPoller, client_config_snippets, display_urls, read_local_usage_stats
 from .runner import Runner
 from .ui.config_editor import ConfigEditorView
 from .ui.dashboard import DashboardView
@@ -53,7 +55,12 @@ class MainWindow(QMainWindow):
         self.bus = LogBus()
         self.runner = Runner(paths, self.bus)
         self.tray = None
+        self._tray_menu = None
         self._pending_ids: set[int] = set()
+        self._external_online = False
+        self._last_stats: dict | None = read_local_usage_stats(paths)
+        self._last_probe: dict | None = None
+        self._poller = StatusPoller(paths, interval_seconds=5, parent=self)
 
         self.setWindowTitle("OmniMCP-Studio")
         self.resize(1240, 820)
@@ -117,6 +124,7 @@ class MainWindow(QMainWindow):
         self._build_tray()
 
         self.dashboard.quick_action.connect(self._quick_action)
+        self._poller.snapshot_ready.connect(self._on_status_snapshot)
         # LogsView si iscrive da solo al bus: nessuna connessione duplicata qui
         # (evitava di stampare ogni riga due volte).
         self.bus.request_added.connect(self._on_request_added)
@@ -135,6 +143,7 @@ class MainWindow(QMainWindow):
         self.settings.local_apply.connect(self._on_local_apply)
         self.settings.local_serve.connect(self._on_local_serve)
         self.settings.local_stop.connect(self.runner.stop)
+        self.settings.test_connection_requested.connect(self._test_connection_now)
 
         i18n.translator.subscribe(self.retranslate)
         self._refresh_timer = QTimer(self)
@@ -142,13 +151,19 @@ class MainWindow(QMainWindow):
         self._apply_refresh_interval()
 
         self._on_settings_changed()
+        if self._last_stats:
+            self.dashboard.apply_stats_snapshot(self._last_stats, source="disk")
+            self.servers.apply_stats_snapshot(self._last_stats)
         # all'avvio nessun processo è in esecuzione: stato "fermo", nessuna barra
         self.state_label.setText(i18n.tr("dash.state.stopped"))
         self.progress.setVisible(False)
         self.dashboard.set_state(running=False, working=False)
+        self._update_tray_state()
         self._set_queue(0)
         self._set_job_state("idle")
         self._set_phase(f"{i18n.tr('app.name')} {__version__}")
+        # probe immediato per rilevare se il server è già attivo in rete/esterno
+        QTimer.singleShot(300, self._poller.check_now)
 
     # ------------------------------------------------------------- chrome
     def _build_statusbar(self) -> None:
@@ -247,30 +262,79 @@ class MainWindow(QMainWindow):
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
         self.tray = QSystemTrayIcon(self)
-        self.tray.setIcon(QApplication.instance().windowIcon())
+        self.tray.setIcon(icon_module.status_icon("stopped"))
         self.tray.setToolTip("OmniMCP-Studio")
         self.tray.activated.connect(self._on_tray_activated)
 
         menu = self.tray.contextMenu()
         if menu is None:
-            from PySide6.QtWidgets import QMenu
-
             menu = QMenu(self)
         self._tray_menu = menu
-        menu.clear()
-        menu.addAction(i18n.tr("tray.show"), self.show_normal)
-        menu.addAction(i18n.tr("tray.hide"), self.hide)
-        menu.addSeparator()
-        menu.addAction(i18n.tr("tray.quit"), self._quit_from_tray)
+        self._rebuild_tray_menu()
         self.tray.setContextMenu(menu)
         self.tray.show()
 
+    def _rebuild_tray_menu(self) -> None:
+        if self.tray is None or self._tray_menu is None:
+            return
+        menu = self._tray_menu
+        menu.clear()
+        running = self.runner.running
+        status_key = self._current_status_key()
+        header = menu.addAction(f"OmniMCP-Studio — {i18n.tr(status_key)}")
+        header.setEnabled(False)
+        menu.addSeparator()
+        menu.addAction(i18n.tr("tray.show"), self.show_normal)
+        menu.addAction(i18n.tr("tray.hide"), self.hide)
+        menu.addSeparator()
+        act_start = menu.addAction(i18n.tr("act.start_server"), self._start_server)
+        act_start.setEnabled(not running and not self._external_online and self.paths.omnimcp_exe.exists())
+        act_stop = menu.addAction(i18n.tr("act.stop"), self.runner.stop)
+        act_stop.setEnabled(running)
+        act_restart = menu.addAction(i18n.tr("act.restart"), self._restart_server)
+        act_restart.setEnabled(running)
+        if self.paths.transport == "http":
+            menu.addAction(i18n.tr("net.copy_url"), self._copy_endpoint_url)
+        menu.addSeparator()
+        menu.addAction(i18n.tr("tray.quit"), self._quit_from_tray)
+
+    def _current_status_key(self) -> str:
+        if self.runner.running and self.runner.server_ready:
+            return "dash.state.running"
+        if self.runner.running:
+            return "dash.state.working"
+        if self._external_online:
+            return "dash.state.external"
+        return "dash.state.stopped"
+
+    def _update_tray_state(self) -> None:
+        if self.tray is None:
+            return
+        if self.runner.running and self.runner.server_ready:
+            icon_key = "running"
+        elif self.runner.running:
+            icon_key = "working"
+        elif self._external_online:
+            icon_key = "external"
+        else:
+            icon_key = "stopped"
+        self.tray.setIcon(icon_module.status_icon(icon_key))
+        endpoint = self.paths.endpoint_label()
+        self.tray.setToolTip(f"OmniMCP-Studio — {i18n.tr(self._current_status_key())}\n{endpoint}")
+        self._rebuild_tray_menu()
+
     def _on_tray_activated(self, reason) -> None:  # noqa: ANN001
+        # Handle single click only: DoubleClick also emits Trigger and would fire twice.
         if reason == QSystemTrayIcon.ActivationReason.Trigger:
-            self.show_normal()
+            if self.isVisible() and not self.isMinimized():
+                self.activateWindow()
+                self.raise_()
+            else:
+                self.show_normal()
 
     def show_normal(self) -> None:
         self.show()
+        self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
         self.raise_()
         self.activateWindow()
 
@@ -285,16 +349,140 @@ class MainWindow(QMainWindow):
             self._start_server()
         elif action == "stop":
             self.runner.stop()
+        elif action == "restart":
+            self._restart_server()
         elif action == "index":
             self.runner.run_index()
         elif action == "rebuild":
             self.operations.rebuild_index()
+        elif action == "copy_url":
+            self._copy_endpoint_url()
+        elif action == "connect_guide":
+            self._show_connect_guide()
+        elif action == "open_logs":
+            self.tabs.setCurrentWidget(self.logs)
+        elif action == "open_servers":
+            self.tabs.setCurrentWidget(self.servers)
+        elif action == "open_settings":
+            self.tabs.setCurrentWidget(self.settings)
 
     def _start_server(self) -> None:
         if self.runner.running:
             self._set_phase(i18n.tr("run.busy"))
             return
+        if self._external_online:
+            message = i18n.tr("net.already_running").format(url=self.paths.endpoint_label())
+            self._notify(message, "warn")
+            self._set_phase(message)
+            return
         self.runner.run_serve()
+
+    def _restart_server(self) -> None:
+        if not self.runner.running:
+            self._start_server()
+            return
+        self.runner.restart_serve()
+
+    def _copy_endpoint_url(self) -> None:
+        urls = display_urls(self.paths.host, self.paths.port, self.paths.transport)
+        target = urls["lan_url"] if (urls["is_network"] and urls["lan_url"]) else urls["local_url"]
+        QApplication.clipboard().setText(target)
+        self._notify(i18n.tr("net.copied").format(url=target), "success")
+
+    def _show_connect_guide(self) -> None:
+        """Simple, clear dialog showing how to connect MCP clients (local or LAN)."""
+        from PySide6.QtWidgets import QPlainTextEdit, QPushButton, QHBoxLayout
+
+        urls = display_urls(self.paths.host, self.paths.port, self.paths.transport)
+        auth_token = self.paths.auth_token()
+        dlg = QDialog(self)
+        dlg.setWindowTitle(i18n.tr("net.guide.title"))
+        dlg.setMinimumSize(620, 480)
+        layout = QVBoxLayout(dlg)
+        layout.setSpacing(10)
+
+        intro = QLabel(i18n.tr("net.guide.intro"))
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+
+        url_box = QLabel(
+            f"<b>{i18n.tr('net.local_url')}:</b> <code>{urls['local_url']}</code>"
+            + (f"<br><b>{i18n.tr('net.lan_url')}:</b> <code>{urls['lan_url']}</code>" if urls.get("lan_url") else "")
+            + (f"<br><b>Health:</b> <code>{urls['health_url']}</code>" if urls.get("health_url") else "")
+        )
+        url_box.setWordWrap(True)
+        url_box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addWidget(url_box)
+
+        if urls.get("is_network") and not auth_token:
+            warn = QLabel(i18n.tr("net.guide.auth_warn"))
+            warn.setWordWrap(True)
+            warn.setStyleSheet(f"color: {theme.token('warn')};")
+            layout.addWidget(warn)
+
+        use_url = urls["lan_url"] if (urls.get("is_network") and urls.get("lan_url")) else urls["local_url"]
+        snippets = client_config_snippets(use_url, auth_token=auth_token)
+        tabs = QTabWidget()
+        for label, key in (("OpenCode", "opencode"), ("Claude / Cursor / JSON", "generic"), ("Health / Stats (curl)", "curl")):
+            page = QWidget()
+            pl = QVBoxLayout(page)
+            ed = QPlainTextEdit(snippets[key])
+            ed.setReadOnly(True)
+            ed.setFont(theme.mono_font(9))
+            pl.addWidget(ed)
+            copy_btn = QPushButton(i18n.tr("editor.copy"))
+            copy_btn.clicked.connect(lambda _=False, t=snippets[key]: (
+                QApplication.clipboard().setText(t),
+                self._notify(i18n.tr("editor.copied"), "success"),
+            ))
+            pl.addWidget(copy_btn)
+            tabs.addTab(page, label)
+        layout.addWidget(tabs, 1)
+
+        close_row = QHBoxLayout()
+        close_row.addStretch(1)
+        close_btn = QPushButton(i18n.tr("net.guide.close"))
+        close_btn.setObjectName("primary")
+        close_btn.clicked.connect(dlg.accept)
+        close_row.addWidget(close_btn)
+        layout.addLayout(close_row)
+        dlg.exec()
+
+    def _test_connection_now(self) -> None:
+        self._poller.check_now()
+        self._notify(i18n.tr("net.testing"), "info")
+
+    def _on_status_snapshot(self, probe: dict) -> None:
+        self._last_probe = probe
+        reachable = bool(probe.get("reachable"))
+        was_external = self._external_online
+        self._external_online = reachable and not self.runner.running
+
+        stats_data = probe.get("stats")
+        if reachable and isinstance(stats_data, dict):
+            self._last_stats = stats_data
+            source = "live" if self.runner.running else "external"
+            self.dashboard.apply_stats_snapshot(stats_data, source=source)
+            self.servers.apply_stats_snapshot(stats_data)
+        elif not self.runner.running:
+            local_stats = read_local_usage_stats(self.paths)
+            if local_stats is not None:
+                self._last_stats = local_stats
+                self.dashboard.apply_stats_snapshot(local_stats, source="disk")
+                self.servers.apply_stats_snapshot(local_stats)
+
+        self.settings.set_connection_status(probe)
+
+        if not self.runner.running:
+            if self._external_online:
+                self.state_label.setText(i18n.tr("dash.state.external"))
+                self.dashboard.set_state(running=True, working=False, external=True)
+                self._set_job_state("ready")
+            elif was_external:
+                self.state_label.setText(i18n.tr("dash.state.stopped"))
+                self.dashboard.set_state(running=False, working=False, external=False)
+                self._set_job_state("idle")
+        self._update_tray_state()
 
     def _popup_menu(self) -> None:
         """Apre il menu dell'applicazione sotto il pulsante della top bar."""
@@ -336,8 +524,13 @@ class MainWindow(QMainWindow):
         self._refresh_telemetry()
 
     def _refresh_telemetry(self) -> None:
-        """Telemetria compatta nella top bar (endpoint attivo)."""
-        self.topbar.set_telemetry(self.paths.endpoint_label(with_scheme=False))
+        """Telemetria compatta nella top bar (endpoint attivo + badge rete)."""
+        urls = display_urls(self.paths.host, self.paths.port, self.paths.transport)
+        if urls["transport"] == "http" and urls["is_network"]:
+            label = f"LAN {urls['lan_url'] or self.paths.endpoint_label(with_scheme=False)}"
+        else:
+            label = self.paths.endpoint_label(with_scheme=False)
+        self.topbar.set_telemetry(label)
 
     def _apply_theme(self) -> None:
         """Applica il tema scelto e allinea i toggle e i componenti."""
@@ -378,6 +571,7 @@ class MainWindow(QMainWindow):
         self.state_label.setText(i18n.tr("dash.state.working"))
         self.dashboard.set_state(running=False, working=True)
         self._set_job_state("busy")
+        self._update_tray_state()
 
     def _on_runner_ready(self, message: str) -> None:
         """Il processo è avviato e operativo: non è più una 'operazione in corso'."""
@@ -386,14 +580,21 @@ class MainWindow(QMainWindow):
         self.dashboard.set_state(running=True, working=False)
         self.operations.set_progress_finished()
         self._set_job_state("ready")
+        self._update_tray_state()
+        QTimer.singleShot(500, self._poller.check_now)
 
     def _on_runner_finished(self, task: str, ok: bool, code: int, rid: int) -> None:
         self.progress.setVisible(False)
         self.operations.set_progress_finished()
+        kind = self.runner.task_kind
         if self.runner.running:
             self.state_label.setText(i18n.tr("dash.state.working"))
             self.dashboard.set_state(running=False, working=True)
             self._set_job_state("busy")
+        elif self._external_online:
+            self.state_label.setText(i18n.tr("dash.state.external"))
+            self.dashboard.set_state(running=True, working=False, external=True)
+            self._set_job_state("ready")
         else:
             self.state_label.setText(i18n.tr("dash.state.stopped"))
             self.dashboard.set_state(running=False, working=False)
@@ -403,11 +604,14 @@ class MainWindow(QMainWindow):
             self._set_phase(message)
             self._notify(message, "danger")
         else:
-            self._set_job_state("ready" if self.runner.running else "idle")
+            self._set_job_state("ready" if (self.runner.running or self._external_online) else "idle")
             self._notify(i18n.tr("run.ok"), "success")
         self.settings._update_local_guards()
-        if not self.runner.running:
+        if kind in ("local_install", "local_serve", "local_config") and not self.runner.running:
             self.settings.set_local_status(i18n.tr("set.local.stopped"), "neutral", "set.local.stopped")
+        self._update_tray_state()
+        if kind in ("server", "index"):
+            QTimer.singleShot(400, self._poller.check_now)
 
     def _on_config_changed(self) -> None:
         self.refresh_all()
@@ -430,6 +634,8 @@ class MainWindow(QMainWindow):
         self.operations.refresh_settings()
         self.dashboard.refresh_settings()
         self.refresh_all()
+        self._update_tray_state()
+        QTimer.singleShot(250, self._poller.check_now)
 
     def _on_settings_saved(self) -> None:
         self._on_settings_changed()
@@ -475,12 +681,7 @@ class MainWindow(QMainWindow):
             self.state_label.setText(i18n.tr("dash.state.working"))
             self._set_job_state("busy")
         self._set_queue(len(self._pending_ids))
-        if self.tray is not None and self._tray_menu is not None:
-            self._tray_menu.clear()
-            self._tray_menu.addAction(i18n.tr("tray.show"), self.show_normal)
-            self._tray_menu.addAction(i18n.tr("tray.hide"), self.hide)
-            self._tray_menu.addSeparator()
-            self._tray_menu.addAction(i18n.tr("tray.quit"), self._quit_from_tray)
+        self._update_tray_state()
         self._set_phase(f"{i18n.tr('app.name')} {__version__}")
 
     # ------------------------------------------------------------- chiusura
@@ -489,7 +690,11 @@ class MainWindow(QMainWindow):
             self._shutdown_and_accept(event)
             return
 
-        if self.paths.close_to_tray and self.tray is not None:
+        behavior = getattr(self.paths, "close_behavior", "ask")
+        if behavior == "exit":
+            self._shutdown_and_accept(event)
+            return
+        if (behavior == "tray" or self.paths.close_to_tray) and self.tray is not None:
             event.ignore()
             self.hide()
             self.tray.showMessage(
@@ -520,11 +725,13 @@ class MainWindow(QMainWindow):
         clicked = dialog.clickedButton()
         if clicked is exit_button:
             if checkbox.isChecked():
-                self.paths.close_to_tray = True
+                self.paths.close_behavior = "exit"
+                self.paths.close_to_tray = False
                 self.paths.save_state()
             self._shutdown_and_accept(event)
         elif tray_button is not None and clicked is tray_button:
             if checkbox.isChecked():
+                self.paths.close_behavior = "tray"
                 self.paths.close_to_tray = True
                 self.paths.save_state()
             event.ignore()
@@ -538,10 +745,54 @@ class MainWindow(QMainWindow):
             event.ignore()
 
     def _shutdown_and_accept(self, event) -> None:
+        self._poller.stop()
         self.runner.stop()
         self._refresh_timer.stop()
         self.paths.save_state({"active_tab": self.tabs.currentIndex()})
+        app = QApplication.instance()
+        server = getattr(app, "_studio_single_server", None)
+        if server is not None:
+            server.close()
+            QLocalServer.removeServer(SINGLE_INSTANCE_NAME)
         event.accept()
+
+
+SINGLE_INSTANCE_NAME = "OmniMCP-Studio-SingleInstance"
+
+
+def _signal_existing_instance() -> bool:
+    """If another OmniMCP-Studio instance is running, ask it to show its window and return True."""
+    sock = QLocalSocket()
+    sock.connectToServer(SINGLE_INSTANCE_NAME)
+    if not sock.waitForConnected(250):
+        return False
+    sock.write(b"show\n")
+    sock.waitForBytesWritten(250)
+    sock.disconnectFromServer()
+    return True
+
+
+def _start_single_instance_server(app: QApplication) -> QLocalServer | None:
+    """Listen for wake signals from secondary launches (handles hidden-in-tray restore)."""
+    QLocalServer.removeServer(SINGLE_INSTANCE_NAME)
+    server = QLocalServer(app)
+    if not server.listen(SINGLE_INSTANCE_NAME):
+        return None
+
+    def on_new_connection() -> None:
+        conn = server.nextPendingConnection()
+        if conn is None:
+            return
+        conn.waitForReadyRead(100)
+        conn.readAll()
+        conn.disconnectFromServer()
+        win = getattr(app, "_studio_window", None)
+        if win is not None:
+            win.show_normal()
+
+    server.newConnection.connect(on_new_connection)
+    app._studio_single_server = server
+    return server
 
 
 def build_stamp() -> str:
@@ -604,6 +855,11 @@ def main(argv: list[str] | None = None) -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("OmniMCP-Studio")
     app.setApplicationVersion(__version__)
+
+    # Single-instance guard: wake the existing (even hidden-in-tray) window instead of duplicating.
+    if _signal_existing_instance():
+        return 0
+    _start_single_instance_server(app)
 
     app_icon = icon_module.app_icon()
     app.setWindowIcon(app_icon)

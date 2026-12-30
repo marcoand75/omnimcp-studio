@@ -44,6 +44,9 @@ Settings → Server); with "Manual" you start it from the Dashboard, from
 Operations, or with the scripts above.
 
 The HTTP endpoint is `http://host:port/mcp` (a GET without the MCP headers replies `406`, which is normal).
+It also exposes:
+- `GET /health` — lightweight server liveness probe (always public);
+- `GET /stats` — persistent per-MCP server and tool statistics (protected by `OMNIMCP_AUTH_TOKEN` when configured).
 
 ## 3. The `semantic_router` tool
 

@@ -62,7 +62,7 @@ TIERS = {
         "name": "Leggero (CPU)",
         "name_key": "set.local.tier.1",
         "ram": "~2 GB",
-        "vram": "nessuna",
+        "vram": "0 GB",
         "device": "cpu",
         "note": "Embedding 350M multilingua (11 lingue, italiano incluso) + descrittore LFM3-1.7B 4-bit. Tutto in RAM, nessuna VRAM: va bene su qualsiasi PC. Qualità descrittive buone (IFStruct 93.7).",
     },
@@ -229,10 +229,12 @@ def plan(tier: str, device: str, engine: str = "llamacpp") -> dict:
 
 def apply_env(paths, plan_data: dict) -> Path:
     """Scrive/aggiorna il .env della deployment con gli endpoint locali."""
-    from .config import AppPaths
-
     env_file = paths.env_file
-    values = AppPaths().read_env_file(env_file)
+    if env_file.exists():
+        env_file.with_suffix(env_file.suffix + ".bak").write_text(
+            env_file.read_text(encoding="utf-8", errors="replace"), encoding="utf-8"
+        )
+    values = paths.read_env_file(env_file)
     values.update({key: value for key, value in plan_data["env"].items() if value})
     header = (
         "# OmniMCP configuration — local models (OmniMCP-Studio setup)\n"
@@ -309,13 +311,38 @@ def serve_commands(plan_data: dict) -> list[list[str]]:
 
 def serve(plan_data: dict, on_line=print) -> None:
     """Avvia i due server locali e li sorveglia (bloccante: usato dal Runner)."""
+    import threading
+    import time as _time
+
     procs: list[subprocess.Popen] = []
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+
+    def _pump(stream, label: str) -> None:
+        if stream is None:
+            return
+        for raw in iter(stream.readline, ""):
+            line = raw.rstrip("\r\n")
+            if line:
+                on_line(f"[Local:{label}] {line}")
+
     try:
-        for command in serve_commands(plan_data):
+        labels = ("embed", "chat")
+        for idx, command in enumerate(serve_commands(plan_data)):
+            label = labels[idx] if idx < len(labels) else str(idx)
             on_line("[Local] " + " ".join(command))
-            procs.append(subprocess.Popen(command, cwd=plan_data["llama_dir"]))
+            proc = subprocess.Popen(
+                command,
+                cwd=plan_data["llama_dir"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                creationflags=creationflags,
+            )
+            procs.append(proc)
+            threading.Thread(target=_pump, args=(proc.stdout, label), daemon=True).start()
         on_line(f"[Local] server avviati: embedding :{EMBEDDING_PORT}, chat :{CHAT_PORT}")
-        import time as _time
 
         while True:
             for proc in procs:
@@ -327,6 +354,11 @@ def serve(plan_data: dict, on_line=print) -> None:
         for proc in procs:
             if proc.poll() is None:
                 proc.terminate()
+        for proc in procs:
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
 
 
 # ---------------------------------------------------------------------- CLI

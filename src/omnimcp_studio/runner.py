@@ -7,12 +7,13 @@ import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Signal
+from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, Signal
 
 from . import i18n
 from .bus import LogBus
 from .config import AppPaths
 
+RE_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 RE_INDEX_TOTAL = re.compile(r"Starting indexing of (\d+) MCP servers")
 RE_TOOL_DONE = re.compile(r"\[(.+?)\] Done \((\d+) tools\)")
 RE_SKIP = re.compile(r"\[(.+?)\] Skipping \((\w+)\)")
@@ -53,12 +54,14 @@ class Runner(QObject):
         self.bus = bus
         self.proc: QProcess | None = None
         self.task = ""
+        self.task_kind = ""  # server | index | setup | local_install | local_serve | local_config | doctor
         self.request_id = 0
         self.tools_done = 0
         self.started_monotonic = 0.0
         self.long_running = False
         self.server_ready = False
         self._last_line = ""
+        self._restart_after_stop = False
 
     # ---------------------------------------------------------------- utils
     @property
@@ -71,13 +74,13 @@ class Runner(QObject):
         return self.running and not (self.long_running and self.server_ready)
 
     def _emit(self, text: str, *, err: bool = False) -> None:
-        text = text.rstrip("\r\n")
+        text = RE_ANSI.sub("", text).rstrip("\r\n")
         if not text:
             return
         self.line.emit(text)
         # il bus alimenta Log, Dashboard e tabella attività
         self.bus.line.emit(text)
-        if err or " ERROR " in text or text.startswith("Traceback"):
+        if err or " ERROR " in text or "| ERROR" in text or text.startswith("Traceback"):
             self.bus.errors += 1
             self.bus.error.emit(text)
 
@@ -112,7 +115,7 @@ class Runner(QObject):
                 servers=match.group(1), tools=match.group(2), errors=match.group(3)))
             self.data_changed.emit()
             return
-        if "Uvicorn running on" in text or "transport 'stdio'" in text or "indexed servers" in text:
+        if "Uvicorn running on" in text or "transport 'stdio'" in text or "indexed servers" in text or "[Local] server avviati:" in text:
             # il processo è attivo: non è più una "operazione in corso"
             self.server_ready = True
             self.phase.emit(tr("run.phase.running"))
@@ -121,14 +124,15 @@ class Runner(QObject):
             return
 
     # ----------------------------------------------------------- esecuzione
-    def _start(self, task: str, program: str, args: list[str]) -> bool:
+    def _start(self, task: str, program: str, args: list[str], *, kind: str = "", long_running: bool = False) -> bool:
         if self.running:
             self.phase.emit(i18n.tr("run.phase.busy"))
             return False
 
         self.task = task
+        self.task_kind = kind or ("server" if task == self.TASK_SERVER else "")
         self.tools_done = 0
-        self.long_running = task == self.TASK_SERVER
+        self.long_running = long_running or self.task_kind in ("server", "local_serve")
         self.server_ready = False
         self.started_monotonic = time.time()
         self.request_id = self.bus.new_request(task)
@@ -167,44 +171,73 @@ class Runner(QObject):
             self.phase.emit(i18n.tr("run.phase.done").format(task=task_label(task)))
         else:
             self.phase.emit(i18n.tr("run.phase.exit").format(task=task_label(task), code=code))
+        if self._restart_after_stop:
+            self._restart_after_stop = False
+            QTimer.singleShot(400, self.run_serve)
 
-    def stop(self) -> None:
+    def stop(self, *, force: bool = False) -> None:
         if not self.running:
             return
-        pid = self.proc.processId()
+        proc = self.proc
+        pid = proc.processId() if proc is not None else 0
+        if not force and proc is not None:
+            proc.terminate()
+            if proc.waitForFinished(1800):
+                self.bus.done_request(self.request_id, "INTERROTTO", self.task)
+                self.phase.emit(i18n.tr("run.phase.interrupted").format(task=task_label(self.task)))
+                return
         if pid:
             # cmd nasconde l'errore quando il processo è già terminato
             QProcess.startDetached("cmd", ["/c", f"taskkill /F /T /PID {pid} >nul 2>&1"])
-        self.proc.kill()
+        if proc is not None:
+            proc.kill()
+            proc.waitForFinished(1500)
         self.bus.done_request(self.request_id, "INTERROTTO", self.task)
         self.phase.emit(i18n.tr("run.phase.interrupted").format(task=task_label(self.task)))
+
+    def restart_serve(self) -> None:
+        """Stop current server gracefully, then start it again."""
+        if self.running:
+            self._restart_after_stop = True
+            self.stop()
+            if not self.running:
+                self._restart_after_stop = False
+                QTimer.singleShot(400, self.run_serve)
+        else:
+            self.run_serve()
 
     # ------------------------------------------------------------- comandi
     def run_index(self) -> None:
         if not self.paths.omnimcp_exe.exists():
             self.phase.emit(i18n.tr("run.exe.missing"))
             return
-        self._start("Indicizzazione", str(self.paths.omnimcp_exe), ["index", "--config-path", "mcp-servers.json"])
+        self._start("Indicizzazione", str(self.paths.omnimcp_exe), ["index", "--config-path", "mcp-servers.json"], kind="index")
 
-    def run_serve(self) -> None:
+    def run_serve(self, *, skip_index: bool | None = None) -> None:
         if not self.paths.omnimcp_exe.exists():
             self.phase.emit(i18n.tr("run.exe.missing"))
             return
-        self._start(
-            "Server",
-            str(self.paths.omnimcp_exe),
-            [
-                "serve",
-                "--config-path",
-                "mcp-servers.json",
-                "--transport",
-                self.paths.transport,
-                "--host",
-                self.paths.host,
-                "--port",
-                str(self.paths.port),
-            ],
-        )
+        args = [
+            "serve",
+            "--config-path",
+            "mcp-servers.json",
+            "--transport",
+            self.paths.transport,
+            "--host",
+            self.paths.host,
+            "--port",
+            str(self.paths.port),
+        ]
+        # Default: skip startup re-indexing when an index already exists so HTTP comes up in ~2s.
+        # Users run full indexing explicitly via "Indicizza".
+        if skip_index is None:
+            qpath = self.paths.qdrant_path()
+            env = self.paths.read_env_file(self.paths.env_file)
+            has_index = bool(env.get("QDRANT_URL")) or (qpath is not None and qpath.exists())
+            skip_index = has_index
+        if skip_index:
+            args.append("--skip-index")
+        self._start("Server", str(self.paths.omnimcp_exe), args, kind="server", long_running=True)
 
     def run_setup(self) -> None:
         from .firstrun import find_uv
@@ -213,7 +246,7 @@ class Runner(QObject):
         if uv_exe is None:
             self.phase.emit(i18n.tr("run.uv.missing"))
             return
-        self._start("Ambiente locale", str(uv_exe), ["sync", "--project", self.paths.omnimcp_dir])
+        self._start("Ambiente locale", str(uv_exe), ["sync", "--project", self.paths.omnimcp_dir], kind="setup")
 
     # ------------------------------------------------------------ modelli locali
     def _local_argv(self, action: str, tier: str, device: str, engine: str) -> list[str]:
@@ -231,7 +264,7 @@ class Runner(QObject):
 
         label = f"{tier_name(tier)} · {engine_name(engine)}"
         self._start(i18n.tr("run.local.models").format(label=label), sys.executable,
-                    self._local_argv("--local-install", tier, device, engine))
+                    self._local_argv("--local-install", tier, device, engine), kind="local_install")
 
     def run_local_serve(self, tier: str, device: str, engine: str) -> None:
         """Avvia i server locali (embedding + chat) come processo sorvegliato."""
@@ -239,7 +272,8 @@ class Runner(QObject):
 
         label = f"{tier_name(tier)} · {engine_name(engine)}"
         self._start(i18n.tr("run.local.server").format(label=label), sys.executable,
-                    self._local_argv("--local-serve", tier, device, engine))
+                    self._local_argv("--local-serve", tier, device, engine),
+                    kind="local_serve", long_running=True)
 
     def run_local_apply_env(self, tier: str, device: str, engine: str) -> None:
         """Scrive nel .env della deployment gli endpoint dei server locali."""

@@ -49,6 +49,7 @@ class ServersView(QWidget):
         self.runner = runner
         self._selected_name: str | None = None
         self._detail_captions: list[tuple[QLabel, str]] = []
+        self._cached_stats: dict[str, dict] = {}
 
         root = QVBoxLayout(self)
         root.setContentsMargins(10, 10, 10, 10)
@@ -152,6 +153,7 @@ class ServersView(QWidget):
         self.detail_type = self._row(layout, "dash.detail.type")
         self.detail_target = self._row(layout, "dash.detail.target")
         self.detail_tools = self._row(layout, "dash.detail.tools")
+        self.detail_calls = self._row(layout, "dash.col.calls")
         self.detail_state = self._row(layout, "dash.detail.state")
 
         buttons = QHBoxLayout()
@@ -201,12 +203,17 @@ class ServersView(QWidget):
         self.config_changed.emit()
         self.reload()
 
+    def apply_stats_snapshot(self, snapshot: dict) -> None:
+        """Cache live/persisted per-server stats so reload/selection never blocks on Qdrant."""
+        self._cached_stats = dict(snapshot.get("servers") or {})
+        self.reload()
+
     def reload(self) -> None:
         data = self._load().get("mcpServers", {})
-        per_server: dict[str, int] = {}
-        index = stats.index_stats(self.paths)
-        if "error" not in index:
-            per_server = index.get("per_server", {})
+        per_server = {
+            name: int(info.get("indexed_tools", 0) or 0)
+            for name, info in self._cached_stats.items()
+        }
         needle = self.filter.text().strip().lower()
 
         rows = sorted(
@@ -278,7 +285,7 @@ class ServersView(QWidget):
         if not self._selected_name:
             self.detail_title.setText(i18n.tr("dash.detail.title"))
             self.detail_hint.setText(i18n.tr("dash.detail.empty"))
-            for value in (self.detail_type, self.detail_target, self.detail_tools, self.detail_state):
+            for value in (self.detail_type, self.detail_target, self.detail_tools, self.detail_calls, self.detail_state):
                 value.setText("-")
             self.toggle_button.setText(i18n.tr("dash.action.deactivate"))
             self.toggle_button.setEnabled(False)
@@ -294,9 +301,11 @@ class ServersView(QWidget):
         self.detail_hint.setText(i18n.tr("dash.detail.hint"))
         self.detail_type.setText(str(data["type"]))
         self.detail_target.setText(str(data["target"]))
-        index = stats.index_stats(self.paths)
-        count = index.get("per_server", {}).get(self._selected_name) if "error" not in index else None
+        cached = self._cached_stats.get(self._selected_name, {})
+        count = int(cached.get("indexed_tools", 0) or 0)
         self.detail_tools.setText(str(count) if count else "—")
+        calls = int(cached.get("calls", 0) or 0)
+        self.detail_calls.setText(str(calls))
         active = bool(data["active"])
         self.detail_state.setText(i18n.tr("state.active") if active else i18n.tr("state.inactive"))
         self.detail_state.setStyleSheet(

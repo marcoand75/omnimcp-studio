@@ -12,9 +12,10 @@ dei modelli locali con i guardrail (azioni disabilitate + spiegazione).
 
 from __future__ import annotations
 
+import secrets
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QCheckBox,
     QComboBox,
     QFileDialog,
     QGridLayout,
@@ -31,9 +32,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import i18n
-from .. import local_models
+from .. import i18n, local_models, theme
 from ..config import AppPaths
+from ..monitor import display_urls, is_wildcard_host
 from .widgets import StatusPill, sync_splitter_orientation
 
 
@@ -106,6 +107,7 @@ class SettingsView(QWidget):
     local_apply = Signal(str, str, str)
     local_serve = Signal(str, str, str)
     local_stop = Signal()
+    test_connection_requested = Signal()
 
     def __init__(self, paths: AppPaths, parent=None) -> None:
         super().__init__(parent)
@@ -149,7 +151,10 @@ class SettingsView(QWidget):
         self._fill_language_combo()
         self._fill_theme_combo()
         self._fill_local_combos()
+        self._fill_access_combo()
+        self._fill_close_combo()
         self._connect_preview_signals()
+        self._sync_access_fields()
         self._refresh_preview()
         self._update_local_guards()
 
@@ -161,11 +166,11 @@ class SettingsView(QWidget):
         layout.setContentsMargins(0, 0, 8, 0)
         layout.setSpacing(10)
         for panel in (
+            self._server_panel(),
+            self._behavior_panel(),
             self._general_panel(),
             self._provider_panel(),
             self._paths_panel(),
-            self._server_panel(),
-            self._behavior_panel(),
         ):
             layout.addWidget(panel.group)
         layout.addStretch(1)
@@ -191,9 +196,15 @@ class SettingsView(QWidget):
         preview_layout.setSpacing(8)
         self._preview_captions: list[tuple[QLabel, str]] = []
         self._preview_labels: dict[str, QLabel] = {}
-        for key in ("set.preview.transport", "set.preview.endpoint",
-                    "set.preview.provider", "set.preview.tier",
-                    "set.preview.deployment"):
+        for key in (
+            "set.preview.transport",
+            "set.preview.endpoint",
+            "net.lan_url",
+            "net.auth.label",
+            "set.preview.provider",
+            "set.preview.tier",
+            "set.preview.deployment",
+        ):
             caption = QLabel(i18n.tr(key))
             caption.setObjectName("muted")
             self._preview_captions.append((caption, key))
@@ -206,6 +217,21 @@ class SettingsView(QWidget):
             row.addWidget(value, 1)
             preview_layout.addLayout(row)
             self._preview_labels[key] = value
+
+        conn_row = QHBoxLayout()
+        self.conn_status_caption = QLabel(i18n.tr("set.conn.status"))
+        self.conn_status_caption.setObjectName("muted")
+        self.conn_status = StatusPill(i18n.tr("set.conn.unknown"), "neutral")
+        self._conn_status_key = "set.conn.unknown"
+        conn_row.addWidget(self.conn_status_caption)
+        conn_row.addStretch(1)
+        conn_row.addWidget(self.conn_status)
+        preview_layout.addLayout(conn_row)
+
+        self.test_conn_button = QPushButton(i18n.tr("set.conn.test"))
+        self.test_conn_button.clicked.connect(self.test_connection_requested.emit)
+        preview_layout.addWidget(self.test_conn_button)
+
         self.preview_hint = QLabel(i18n.tr("set.preview.hint"))
         self.preview_hint.setObjectName("faint")
         self.preview_hint.setWordWrap(True)
@@ -319,6 +345,8 @@ class SettingsView(QWidget):
 
     def _server_panel(self) -> _Panel:
         panel = self._panel("set.server")
+        self.access_mode = QComboBox()
+        self.access_mode.setMinimumWidth(220)
         self.transport = QComboBox()
         self.transport.addItems(["http", "stdio"])
         self.transport.setMinimumWidth(160)
@@ -329,9 +357,28 @@ class SettingsView(QWidget):
         self.port.setRange(1, 65535)
         self.port.setMinimumWidth(140)
         self.port.setValue(self.paths.port)
+
+        self.auth_token_input = QLineEdit(self.paths.auth_token())
+        self.auth_token_input.setEchoMode(QLineEdit.EchoMode.Password)
+        self.auth_token_input.setPlaceholderText(i18n.tr("set.auth.placeholder"))
+        self.auth_toggle_btn = QPushButton(i18n.tr("set.auth.show"))
+        self.auth_toggle_btn.setObjectName("flat")
+        self.auth_toggle_btn.setCheckable(True)
+        self.auth_toggle_btn.toggled.connect(self._toggle_token_visibility)
+        self.auth_gen_btn = QPushButton(i18n.tr("set.auth.generate"))
+        self.auth_gen_btn.setObjectName("flat")
+        self.auth_gen_btn.clicked.connect(self._generate_token)
+        token_row = QHBoxLayout()
+        token_row.setSpacing(6)
+        token_row.addWidget(self.auth_token_input, 1)
+        token_row.addWidget(self.auth_toggle_btn)
+        token_row.addWidget(self.auth_gen_btn)
+
+        panel.row("set.access_mode", self.access_mode)
         panel.row("set.transport", self.transport)
         panel.row("set.host", self.host)
         panel.row("set.port", self.port)
+        panel.row("set.auth.token", self._wrap(token_row))
         panel.hint("set.hint.server")
         return panel
 
@@ -353,11 +400,11 @@ class SettingsView(QWidget):
         start_row.addWidget(self.start_manual)
         start_row.addStretch(1)
         panel.row("set.start", self._wrap(start_row))
-        panel.row("set.refresh", self.refresh)
 
-        self.tray = QCheckBox(i18n.tr("set.tray"))
-        self.tray.setChecked(self.paths.close_to_tray)
-        panel.full_row(self.tray)
+        self.close_behavior = QComboBox()
+        self.close_behavior.setMinimumWidth(220)
+        panel.row("set.close_behavior", self.close_behavior)
+        panel.row("set.refresh", self.refresh)
         panel.hint("set.hint.behavior")
         return panel
 
@@ -405,16 +452,49 @@ class SettingsView(QWidget):
         else:
             self.local_hint.setText(i18n.tr("guard.local.notinstalled"))
 
+    def _toggle_token_visibility(self, checked: bool) -> None:
+        self.auth_token_input.setEchoMode(
+            QLineEdit.EchoMode.Normal if checked else QLineEdit.EchoMode.Password
+        )
+        self.auth_toggle_btn.setText(i18n.tr("set.auth.hide" if checked else "set.auth.show"))
+
+    def _generate_token(self) -> None:
+        self.auth_token_input.setText(secrets.token_urlsafe(24))
+        self.auth_toggle_btn.setChecked(True)
+        self._refresh_preview()
+
     def _connect_preview_signals(self) -> None:
+        self.access_mode.currentIndexChanged.connect(self._on_access_mode_changed)
+        self.transport.currentTextChanged.connect(self._sync_access_fields)
         self.transport.currentTextChanged.connect(self._refresh_preview)
         self.host.textChanged.connect(self._refresh_preview)
         self.port.valueChanged.connect(self._refresh_preview)
+        self.auth_token_input.textChanged.connect(self._refresh_preview)
         self.omnimcp_dir.textChanged.connect(self._refresh_preview)
         self.provider_openai.toggled.connect(self._refresh_preview)
         self.provider_local.toggled.connect(self._refresh_preview)
         self.local_tier.currentIndexChanged.connect(self._on_local_selection_changed)
         self.local_device.currentIndexChanged.connect(self._on_local_selection_changed)
         self.local_engine.currentIndexChanged.connect(self._on_local_selection_changed)
+
+    def _on_access_mode_changed(self) -> None:
+        mode = self.access_mode.currentData()
+        if mode == "local":
+            self.host.setText("127.0.0.1")
+        elif mode == "lan":
+            self.host.setText("0.0.0.0")
+        self._sync_access_fields()
+        self._refresh_preview()
+
+    def _sync_access_fields(self) -> None:
+        is_http = self.transport.currentText() == "http"
+        mode = self.access_mode.currentData() or "custom"
+        self.access_mode.setEnabled(is_http)
+        self.port.setEnabled(is_http)
+        self.auth_token_input.setEnabled(is_http)
+        self.auth_toggle_btn.setEnabled(is_http)
+        self.auth_gen_btn.setEnabled(is_http)
+        self.host.setEnabled(is_http and mode == "custom")
 
     def _on_local_selection_changed(self) -> None:
         self._refresh_preview()
@@ -423,16 +503,25 @@ class SettingsView(QWidget):
     def _refresh_preview(self) -> None:
         """Aggiorna l'anteprima della configurazione attiva."""
         transport = self.transport.currentText()
-        if transport == "http":
-            endpoint = f"http://{self.host.text() or self.paths.host}:{self.port.value()}"
-        else:
-            endpoint = "stdio"
+        urls = display_urls(self.host.text() or self.paths.host, self.port.value(), transport)
         provider = (i18n.tr("set.provider.local") if self.provider_local.isChecked()
                     else i18n.tr("set.provider.openai"))
         tier = local_models.tier_name(self.local_tier.currentData() or self.paths.local_tier)
+        has_token = bool(self.auth_token_input.text().strip())
+        if transport != "http":
+            auth_text = "—"
+        elif has_token:
+            auth_text = i18n.tr("net.auth.on")
+        elif urls["is_network"]:
+            auth_text = i18n.tr("net.auth.open_warn")
+        else:
+            auth_text = i18n.tr("net.auth.off_local")
+
         values = {
             "set.preview.transport": transport,
-            "set.preview.endpoint": endpoint,
+            "set.preview.endpoint": urls["local_url"],
+            "net.lan_url": urls["lan_url"] if urls["lan_url"] else i18n.tr("net.local_only"),
+            "net.auth.label": auth_text,
             "set.preview.provider": provider,
             "set.preview.tier": tier,
             "set.preview.deployment": self.omnimcp_dir.text() or self.paths.omnimcp_dir,
@@ -441,14 +530,41 @@ class SettingsView(QWidget):
             label = self._preview_labels.get(key)
             if label is not None:
                 label.setText(value)
+                if key == "net.auth.label":
+                    color = (
+                        theme.token("success") if has_token
+                        else (theme.token("warn") if urls["is_network"] else "")
+                    )
+                    label.setStyleSheet(f"color: {color};" if color else "")
+
+    def set_connection_status(self, probe: dict) -> None:
+        if not probe:
+            self._conn_status_key = "set.conn.unknown"
+            self.conn_status.set_text(i18n.tr(self._conn_status_key))
+            self.conn_status.set_kind("neutral")
+            return
+        if probe.get("reachable"):
+            if probe.get("auth_error"):
+                self._conn_status_key = "set.conn.auth_err"
+                self.conn_status.set_text(i18n.tr(self._conn_status_key))
+                self.conn_status.set_kind("warn")
+            else:
+                self._conn_status_key = "set.conn.online"
+                self.conn_status.set_text(i18n.tr(self._conn_status_key))
+                self.conn_status.set_kind("success")
+        else:
+            self._conn_status_key = "set.conn.offline"
+            self.conn_status.set_text(i18n.tr(self._conn_status_key))
+            self.conn_status.set_kind("neutral")
 
     def save(self) -> None:
         self.paths.omnimcp_dir = self.omnimcp_dir.text().strip() or self.paths.omnimcp_dir
         self.paths.transport = self.transport.currentText()
-        self.paths.host = self.host.text().strip()
+        self.paths.host = self.host.text().strip() or "127.0.0.1"
         self.paths.port = self.port.value()
         self.paths.refresh_seconds = self.refresh.value()
-        self.paths.close_to_tray = self.tray.isChecked()
+        self.paths.close_behavior = self.close_behavior.currentData() or "ask"
+        self.paths.close_to_tray = self.paths.close_behavior == "tray"
         self.paths.start_mode = "auto" if self.start_auto.isChecked() else "manual"
         self.paths.provider = "local" if self.provider_local.isChecked() else "openai"
         self.paths.local_engine = self.local_engine.currentData()
@@ -457,6 +573,14 @@ class SettingsView(QWidget):
         self.paths.language = self.language.currentData()
         self.paths.theme = self.theme.currentData()
         self.paths.save_state()
+
+        # Persist optional API token in deployment .env (never in state.json)
+        new_token = self.auth_token_input.text().strip()
+        if new_token != self.paths.auth_token():
+            try:
+                self.paths.write_env_key(self.paths.env_file, "OMNIMCP_AUTH_TOKEN", new_token)
+            except OSError:
+                pass
 
         if self.paths.language != i18n.translator.language:
             i18n.translator.set_language(self.paths.language)
@@ -470,15 +594,20 @@ class SettingsView(QWidget):
 
     def reset_defaults(self) -> None:
         self.paths.reset_to_defaults()
+        self.host.setText(self.paths.host)
+        self.port.setValue(self.paths.port)
+        self.transport.setCurrentText(self.paths.transport)
         self.start_auto.setChecked(self.paths.start_mode == "auto")
         self.start_manual.setChecked(self.paths.start_mode != "auto")
         self.refresh.setValue(self.paths.refresh_seconds)
-        self.tray.setChecked(self.paths.close_to_tray)
         self.provider_openai.setChecked(self.paths.provider != "local")
         self.provider_local.setChecked(self.paths.provider == "local")
+        self._fill_access_combo()
+        self._fill_close_combo()
         self._fill_language_combo()
         self._fill_theme_combo()
         self._fill_local_combos()
+        self._sync_access_fields()
         self.save()
 
     def set_local_status(self, text: str, kind: str = "neutral", key: str | None = None) -> None:
@@ -490,6 +619,30 @@ class SettingsView(QWidget):
         self.local_hint.setText(text)
 
     # ------------------------------------------------------------- combo
+    def _fill_access_combo(self) -> None:
+        host = (self.host.text() or self.paths.host).strip()
+        if host in ("127.0.0.1", "localhost", "::1"):
+            current = "local"
+        elif is_wildcard_host(host):
+            current = "lan"
+        else:
+            current = "custom"
+        self.access_mode.blockSignals(True)
+        self.access_mode.clear()
+        for code in ("local", "lan", "custom"):
+            self.access_mode.addItem(i18n.tr(f"set.access.{code}"), code)
+        self.access_mode.setCurrentIndex(max(self.access_mode.findData(current), 0))
+        self.access_mode.blockSignals(False)
+
+    def _fill_close_combo(self) -> None:
+        current = self.close_behavior.currentData() or getattr(self.paths, "close_behavior", "ask")
+        self.close_behavior.blockSignals(True)
+        self.close_behavior.clear()
+        for code in ("ask", "tray", "exit"):
+            self.close_behavior.addItem(i18n.tr(f"set.close.{code}"), code)
+        self.close_behavior.setCurrentIndex(max(self.close_behavior.findData(current), 0))
+        self.close_behavior.blockSignals(False)
+
     def _fill_language_combo(self) -> None:
         current = self.language.currentData() or self.paths.language
         self.language.clear()
@@ -544,7 +697,13 @@ class SettingsView(QWidget):
         for panel in self._panels:
             panel.retranslate()
         self.refresh.setSpecialValueText(i18n.tr("set.refresh.off"))
-        self.tray.setText(i18n.tr("set.tray"))
+        self.start_auto.setText(i18n.tr("set.start.auto"))
+        self.start_manual.setText(i18n.tr("set.start.manual"))
+        self.auth_token_input.setPlaceholderText(i18n.tr("set.auth.placeholder"))
+        self.auth_toggle_btn.setText(
+            i18n.tr("set.auth.hide" if self.auth_toggle_btn.isChecked() else "set.auth.show")
+        )
+        self.auth_gen_btn.setText(i18n.tr("set.auth.generate"))
         self.browse_button.setText(i18n.tr("set.browse"))
         self.provider_openai.setText(i18n.tr("set.provider.openai"))
         self.provider_local.setText(i18n.tr("set.provider.local"))
@@ -554,12 +713,17 @@ class SettingsView(QWidget):
         self.stop_button_local.setText(i18n.tr("set.local.stop"))
         self.save_button.setText(i18n.tr("set.save"))
         self.reset_button.setText(i18n.tr("set.reset"))
+        self._fill_access_combo()
+        self._fill_close_combo()
         self._fill_language_combo()
         self._fill_theme_combo()
         self._fill_local_combos()
         self.preview_group.setTitle(i18n.tr("set.preview.title"))
         for caption, key in self._preview_captions:
             caption.setText(i18n.tr(key))
+        self.conn_status_caption.setText(i18n.tr("set.conn.status"))
+        self.conn_status.set_text(i18n.tr(self._conn_status_key))
+        self.test_conn_button.setText(i18n.tr("set.conn.test"))
         self.preview_hint.setText(i18n.tr("set.preview.hint"))
         self.local_group.setTitle(i18n.tr("set.local.title"))
         self.local_status_caption.setText(i18n.tr("set.local.status"))

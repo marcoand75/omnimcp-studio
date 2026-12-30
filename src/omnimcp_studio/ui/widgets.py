@@ -641,54 +641,147 @@ def _apply_chart_style(chart, palette: dict) -> None:
     chart.legend().setFont(theme.sans_font(9))
 
 
-def make_bar_chart(data: dict[str, int], theme_name: str | None = None):
-    """Grafico a barre: conteggi per categoria (token `--chart-series-*`)."""
+def make_bar_chart(
+    data: dict[str, int],
+    theme_name: str | None = None,
+    *,
+    title: str = "",
+    series_label: str = "",
+    color_key: str = "accent",
+    horizontal: bool = False,
+):
+    """Grafico a barre (verticali o orizzontali) con token semantici."""
+    from PySide6.QtCharts import (
+        QBarCategoryAxis,
+        QBarSeries,
+        QBarSet,
+        QChart,
+        QHorizontalBarSeries,
+        QValueAxis,
+    )
+
+    palette = theme.chart_palette(theme_name)
+    chart = QChart()
+    _apply_chart_style(chart, palette)
+    if title:
+        chart.setTitle(title)
+    chart.legend().setVisible(False)
+
+    names = list(data.keys()) or ["-"]
+    values = [float(v) for v in data.values()] or [0.0]
+    series = QHorizontalBarSeries() if horizontal else QBarSeries()
+    bar_set = QBarSet(series_label or i18n.tr("dash.col.calls"))
+    bar_set.append(values)
+    bar_set.setColor(QColor(palette.get(color_key, palette["accent"])))
+    bar_set.setBorderColor(QColor(palette.get(color_key, palette["accent"])))
+    series.append(bar_set)
+    series.setLabelsVisible(True)
+    series.setLabelsPosition(QBarSeries.LabelsPosition.LabelsOutsideEnd)
+    chart.addSeries(series)
+
+    axis_cat = QBarCategoryAxis()
+    axis_cat.append(names)
+    axis_cat.setLabelsColor(QColor(palette["muted"]))
+    axis_cat.setLabelsFont(theme.sans_font(8))
+    axis_cat.setGridLineVisible(False)
+
+    axis_val = QValueAxis()
+    max_val = max(values) if values else 1.0
+    nice_max = max(1.0, float(int(max_val * 1.15) + 1))
+    axis_val.setRange(0, nice_max)
+    axis_val.setLabelFormat("%d")
+    axis_val.setLabelsColor(QColor(palette["muted"]))
+    axis_val.setLabelsFont(theme.sans_font(8))
+    axis_val.setGridLineColor(QColor(palette["grid"]))
+    axis_val.setTickCount(min(5, int(nice_max) + 1) if nice_max <= 10 else 5)
+
+    if horizontal:
+        chart.addAxis(axis_cat, Qt.AlignmentFlag.AlignLeft)
+        chart.addAxis(axis_val, Qt.AlignmentFlag.AlignBottom)
+    else:
+        chart.addAxis(axis_cat, Qt.AlignmentFlag.AlignBottom)
+        chart.addAxis(axis_val, Qt.AlignmentFlag.AlignLeft)
+    series.attachAxis(axis_cat)
+    series.attachAxis(axis_val)
+    return chart
+
+
+def make_hourly_chart(
+    hourly: list[dict],
+    theme_name: str | None = None,
+    *,
+    title: str = "",
+    calls_label: str = "Calls",
+    errors_label: str = "Errors",
+):
+    """Grafico a barre delle ultime 24h (esecuzioni + errori)."""
     from PySide6.QtCharts import QBarCategoryAxis, QBarSeries, QBarSet, QChart, QValueAxis
 
     palette = theme.chart_palette(theme_name)
     chart = QChart()
     _apply_chart_style(chart, palette)
-    chart.legend().setVisible(False)
+    if title:
+        chart.setTitle(title)
+    chart.legend().setVisible(True)
+    chart.legend().setAlignment(Qt.AlignmentFlag.AlignBottom)
 
-    names = list(data.keys())
-    values = list(data.values())
+    labels = [item.get("label", "") for item in hourly]
+    # Keep every 3rd label uncluttered on compact widths
+    display_labels = [lbl if idx % 3 == 0 or idx == len(labels) - 1 else "" for idx, lbl in enumerate(labels)]
+    calls = [int(item.get("tool_calls", 0)) for item in hourly]
+    errors = [int(item.get("errors", 0)) for item in hourly]
+
+    set_calls = QBarSet(calls_label)
+    set_calls.setColor(QColor(palette["accent"]))
+    set_calls.setBorderColor(QColor(palette["accent"]))
+    set_calls.append(calls or [0])
+
+    set_err = QBarSet(errors_label)
+    set_err.setColor(QColor(palette["danger"]))
+    set_err.setBorderColor(QColor(palette["danger"]))
+    set_err.append(errors or [0])
+
     series = QBarSeries()
-    bar_set = QBarSet(i18n.tr("dash.col.tools"))
-    bar_set.append(values or [0])
-    bar_set.setColor(QColor(palette["accent"]))
-    series.append(bar_set)
+    series.append(set_calls)
+    series.append(set_err)
+    series.setBarWidth(0.85)
     chart.addSeries(series)
 
     axis_x = QBarCategoryAxis()
-    axis_x.append(names or ["-"])
+    axis_x.append(display_labels or ["-"])
     axis_x.setLabelsColor(QColor(palette["muted"]))
-    axis_x.setLabelsFont(theme.sans_font(9))
-    axis_x.setGridLineColor(QColor(palette["grid"]))
+    axis_x.setLabelsFont(theme.sans_font(7))
+    axis_x.setGridLineVisible(False)
     chart.addAxis(axis_x, Qt.AlignmentFlag.AlignBottom)
     series.attachAxis(axis_x)
 
+    max_val = max(calls + errors + [1])
+    nice_max = max(2.0, float(int(max_val * 1.2) + 1))
     axis_y = QValueAxis()
+    axis_y.setRange(0, nice_max)
+    axis_y.setLabelFormat("%d")
     axis_y.setLabelsColor(QColor(palette["muted"]))
-    axis_y.setLabelsFont(theme.sans_font(9))
+    axis_y.setLabelsFont(theme.sans_font(8))
     axis_y.setGridLineColor(QColor(palette["grid"]))
+    axis_y.setTickCount(min(5, int(nice_max) + 1) if nice_max <= 10 else 5)
     chart.addAxis(axis_y, Qt.AlignmentFlag.AlignLeft)
     series.attachAxis(axis_y)
     return chart
 
 
-def make_pie_chart(data: dict[str, float], theme_name: str | None = None):
+def make_pie_chart(data: dict[str, float], theme_name: str | None = None, *, title: str = ""):
     """Grafico a torta: ripartizione per categoria (token `--chart-series-*`)."""
     from PySide6.QtCharts import QChart, QPieSeries
 
     palette = theme.chart_palette(theme_name)
     chart = QChart()
     _apply_chart_style(chart, palette)
-    chart.setTitle(i18n.tr("dash.chart.share"))
+    chart.setTitle(title or i18n.tr("dash.chart.share"))
     chart.legend().setVisible(True)
     chart.legend().setAlignment(Qt.AlignmentFlag.AlignBottom)
 
     series = QPieSeries()
-    series.setHoleSize(0.45)
+    series.setHoleSize(0.5)
     positive = [(name, value) for name, value in data.items() if value]
     if not positive:
         positive = [("-", 1)]

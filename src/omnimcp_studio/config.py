@@ -24,7 +24,7 @@ def _default_deployment() -> str:
     override = os.environ.get("OMNIMCP_DIR", "").strip()
     candidates = [Path(override)] if override else []
     candidates.append(here.parents[2] / "omnimcp")   # <repo>\omnimcp
-    candidates.append(Path(r"E:\OMniMCP-Studio\omnimcp"))
+    candidates.append(Path(r"E:\OMNIMCP-Studio\omnimcp"))
     for candidate in candidates:
         if (candidate / "pyproject.toml").exists():
             return str(candidate)
@@ -48,6 +48,8 @@ class AppPaths:
     language: str = "it"
     refresh_seconds: int = 20
     close_to_tray: bool = False
+    # "ask" = ask on close, "tray" = minimize to tray, "exit" = quit immediately
+    close_behavior: str = "ask"
     log_font: int = 10
     # "auto" = il server OmniMCP parte all'apertura dell'app, "manual" = a richiesta
     start_mode: str = "manual"
@@ -68,9 +70,10 @@ class AppPaths:
         self.language = "it"
         self.refresh_seconds = 20
         self.close_to_tray = False
+        self.close_behavior = "ask"
         self.start_mode = "manual"
         self.transport = "http"
-        self.host = "0.0.0.0"
+        self.host = "127.0.0.1"
         self.port = 18000
         self.provider = "openai"
         self.local_engine = "llamacpp"
@@ -95,10 +98,37 @@ class AppPaths:
         return Path(self.omnimcp_dir) / "mcp-servers.env"
 
     def endpoint_label(self, *, with_scheme: bool = True) -> str:
-        """Human-readable transport endpoint (`http://host:port` or `stdio`)."""
+        """Human-readable transport endpoint (`http://host:port/mcp` or `stdio`)."""
         if self.transport == "http":
-            return f"http://{self.host}:{self.port}" if with_scheme else f"{self.host}:{self.port}"
+            host = (self.host or "127.0.0.1").strip()
+            display_host = "127.0.0.1" if host in ("", "0.0.0.0", "::", "[::]") else host
+            return f"http://{display_host}:{self.port}" if with_scheme else f"{display_host}:{self.port}"
         return "stdio"
+
+    def auth_token(self) -> str:
+        """Optional API token stored in deployment .env (never in state.json)."""
+        return self.read_env_file(self.env_file).get("OMNIMCP_AUTH_TOKEN", "").strip()
+
+    def write_env_key(self, file: Path, key: str, value: str) -> None:
+        """Update or remove a single KEY=VALUE entry in a dotenv file, keeping comments and backup."""
+        lines: list[str] = []
+        found = False
+        pattern = re.compile(rf"^\s*(?:export\s+)?{re.escape(key)}\s*=")
+        if file.exists():
+            raw_text = file.read_text(encoding="utf-8", errors="replace")
+            file.with_suffix(file.suffix + ".bak").write_text(raw_text, encoding="utf-8")
+            for raw in raw_text.splitlines():
+                if pattern.match(raw):
+                    if not found and value != "":
+                        lines.append(f"{key}={value}")
+                        found = True
+                    # drop duplicates or deleted key
+                    continue
+                lines.append(raw)
+        if not found and value != "":
+            lines.append(f"{key}={value}")
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
 
     # ---- lettura .env ------------------------------------------------------
     def read_env_file(self, file: Path, *, fallback: dict | None = None) -> dict:
@@ -109,8 +139,13 @@ class AppPaths:
                 line = raw.strip()
                 if not line or line.startswith("#") or "=" not in line:
                     continue
+                if line.startswith("export "):
+                    line = line[7:].strip()
                 key, value = line.split("=", 1)
-                data[key.strip()] = value.strip().strip('"').strip("'")
+                val = value.strip()
+                if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+                    val = val[1:-1]
+                data[key.strip()] = val
         return data
 
     def studio_env(self) -> dict:
@@ -123,6 +158,9 @@ class AppPaths:
         # path assoluti: la cwd del lancio non deve contare
         env["OMNIMCP_ENV_FILE"] = str(self.env_file)
         env["MCP_ENV_FILE"] = str(self.mcp_env_file)
+        # disable ANSI colors so Studio log console stays clean
+        env["NO_COLOR"] = "1"
+        env["PYTHONUNBUFFERED"] = "1"
         # uv/uvx/npx risolvibili anche senza PATH
         bin_dir = Path(os.environ.get("USERPROFILE", "")) / ".local" / "bin"
         if bin_dir.is_dir():
@@ -148,7 +186,7 @@ class AppPaths:
         if values.get("QDRANT_URL"):
             return "remote/cloud"
         raw = values.get("QDRANT_DATA_PATH", "")
-        return "in-memory" if raw == ":memory:" else "file locale"
+        return "in-memory" if raw == ":memory:" else "local"
 
     def offloaded_path(self) -> Path:
         values = self.read_env_file(self.env_file)
@@ -168,12 +206,35 @@ class AppPaths:
             data = json.loads(self.state_file.read_text(encoding="utf-8"))
         except Exception:
             return self
-        for key, value in asdict(self).items():
-            if key in data:
-                setattr(self, key, data[key])
+        if not isinstance(data, dict):
+            return self
+        for key, default in asdict(self).items():
+            if key not in data:
+                continue
+            val = data[key]
+            if isinstance(default, bool):
+                setattr(self, key, bool(val))
+            elif isinstance(default, int):
+                try:
+                    setattr(self, key, int(val))
+                except (TypeError, ValueError):
+                    pass
+            elif isinstance(default, str) and val is not None:
+                setattr(self, key, str(val))
+        # Backward compatibility: migrate old close_to_tray=True to close_behavior="tray"
+        if "close_behavior" not in data and self.close_to_tray:
+            self.close_behavior = "tray"
+        if self.close_behavior not in ("ask", "tray", "exit"):
+            self.close_behavior = "tray" if self.close_to_tray else "ask"
+        self.close_to_tray = self.close_behavior == "tray"
+        if self.port < 1 or self.port > 65535:
+            self.port = 18000
+        if self.refresh_seconds < 0:
+            self.refresh_seconds = 20
         return self
 
     def save_state(self, extra: dict | None = None) -> None:
+        self.close_to_tray = self.close_behavior == "tray"
         payload = asdict(self)
         payload.update(extra or {})
         try:

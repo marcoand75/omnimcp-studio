@@ -103,7 +103,9 @@ Without a key the placeholder `not-needed` is used (accepted by LM Studio, Ollam
 | Variable | Default |
 |---|---|
 | `TRANSPORT` | `http` |
-| `HOST` / `PORT` | `0.0.0.0` / `8000` (the Studio uses **18000**) |
+| `HOST` / `PORT` | `127.0.0.1` / `18000` in Studio (`0.0.0.0` for LAN access) |
+| `OMNIMCP_AUTH_TOKEN` | empty (when set, protects `/mcp` and `/stats` with `Bearer` / `X-API-Key`) |
+| `USAGE_STATS_PATH` | empty (default: `usage_stats.json` next to the offload folder) |
 | `MCP_TOOL_AUTOSTART` | `true` (execute_tool starts the server if stopped) |
 | `MCP_ENV_FILE` | path of the dedicated keys file |
 | `OMNIMCP_ENV_FILE` | path of the `.env` (set by the Studio) |

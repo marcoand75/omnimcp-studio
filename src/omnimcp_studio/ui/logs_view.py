@@ -1,14 +1,13 @@
-"""Vista Log: console live con filtri.
-
-Filtro livello tramite segmented radio group, auto-scroll come toggle e una
-sola CTA primaria ("Salva log").  Lo stato vuoto informa quando la console
-non contiene ancora righe.
-"""
+"""Live log console with bounded buffer, level + category filters, and counters."""
 
 from __future__ import annotations
 
+from collections import deque
+
 from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -19,14 +18,27 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import i18n
-from .. import theme
+from .. import i18n, theme
 from ..bus import LogBus
 from ..config import AppPaths
 from .widgets import SegmentedGroup
 
-ERROR_TOKENS = (" ERROR ", "Traceback", "Exception", "ERRORE", "failed", "Failed")
-WARN_TOKENS = ("WARNING", "warning", "Skipping", "!!")
+MAX_LOG_LINES = 10000
+ERROR_TOKENS = (" ERROR ", "| ERROR", "Traceback", "Exception", "ERRORE", "failed", "Failed")
+WARN_TOKENS = ("WARNING", "| WARNING", "warning", "Skipping", "!!")
+
+
+def _classify_category(text: str) -> str:
+    low = text.lower()
+    if "tool call [" in low or "background tool task" in low or "queued tool" in low:
+        return "tool"
+    if "indexing" in low or "discovering tools" in low or "embedding" in low or "] done (" in low:
+        return "index"
+    if "[local" in low:
+        return "local"
+    if "uvicorn" in low or "/mcp" in low or "/health" in low or "/stats" in low or "mcp server" in low:
+        return "server"
+    return "system"
 
 
 class LogsView(QWidget):
@@ -34,13 +46,17 @@ class LogsView(QWidget):
         super().__init__(parent)
         self.bus = bus
         self.paths = paths
-        self.all_lines: list[str] = []
+        self.all_lines: deque[str] = deque(maxlen=MAX_LOG_LINES)
         self._autoscroll = True
+        self._error_count = 0
+        self._warn_count = 0
+        self._font_size = max(8, min(16, int(getattr(paths, "log_font", 10) or 10)))
 
         root = QVBoxLayout(self)
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(8)
 
+        # Row 1: search + category + level
         bar = QHBoxLayout()
         bar.setSpacing(8)
         self.filter = QLineEdit()
@@ -49,7 +65,12 @@ class LogsView(QWidget):
         self.filter.textChanged.connect(self.rebuild)
         bar.addWidget(self.filter, 1)
 
-        # livello: segmented radio group (una sola scelta attiva)
+        self.category = QComboBox()
+        self.category.setMinimumWidth(140)
+        self._fill_categories()
+        self.category.currentIndexChanged.connect(self.rebuild)
+        bar.addWidget(self.category)
+
         self.level = SegmentedGroup([
             (i18n.tr("log.all"), "all"),
             (i18n.tr("log.info"), "info"),
@@ -59,32 +80,56 @@ class LogsView(QWidget):
         self.level.set_value("all")
         self.level.valueChanged.connect(self.rebuild)
         bar.addWidget(self.level)
+        root.addLayout(bar)
+
+        # Row 2: counters + compact actions
+        actions = QHBoxLayout()
+        actions.setSpacing(6)
+        self.counter_label = QLabel()
+        self.counter_label.setObjectName("monoMuted")
+        actions.addWidget(self.counter_label)
+        actions.addStretch(1)
+
+        self.font_minus = QPushButton("A-")
+        self.font_minus.setObjectName("flat")
+        self.font_minus.setFixedWidth(36)
+        self.font_minus.clicked.connect(lambda: self._change_font(-1))
+        self.font_plus = QPushButton("A+")
+        self.font_plus.setObjectName("flat")
+        self.font_plus.setFixedWidth(36)
+        self.font_plus.clicked.connect(lambda: self._change_font(1))
+        actions.addWidget(self.font_minus)
+        actions.addWidget(self.font_plus)
+
+        self.copy_button = QPushButton(i18n.tr("editor.copy"))
+        self.copy_button.setObjectName("flat")
+        self.copy_button.clicked.connect(self.copy_visible)
+        actions.addWidget(self.copy_button)
 
         self.autoscroll_button = QPushButton(i18n.tr("log.autoscroll"))
         self.autoscroll_button.setObjectName("flat")
         self.autoscroll_button.setCheckable(True)
         self.autoscroll_button.setChecked(True)
         self.autoscroll_button.clicked.connect(self._toggle_autoscroll)
-        bar.addWidget(self.autoscroll_button)
+        actions.addWidget(self.autoscroll_button)
 
         self.clear_button = QPushButton(i18n.tr("log.clear"))
         self.clear_button.setObjectName("flat")
         self.clear_button.clicked.connect(self.clear)
-        bar.addWidget(self.clear_button)
+        actions.addWidget(self.clear_button)
 
         self.save_button = QPushButton(i18n.tr("log.save"))
         self.save_button.setObjectName("primary")
         self.save_button.clicked.connect(self.save_log)
-        bar.addWidget(self.save_button)
-        root.addLayout(bar)
+        actions.addWidget(self.save_button)
+        root.addLayout(actions)
 
         self.view = QPlainTextEdit()
         self.view.setReadOnly(True)
         self.view.setLineWrapMode(QPlainTextEdit.NoWrap)
-        self.view.setMaximumBlockCount(20000)
+        self.view.setMaximumBlockCount(MAX_LOG_LINES)
         self.view.setFrameShape(QPlainTextEdit.NoFrame)
-        font = theme.mono_font(self.paths.log_font)
-        self.view.setFont(font)
+        self.view.setFont(theme.mono_font(self._font_size))
         root.addWidget(self.view, 1)
 
         self.empty_hint = QLabel(i18n.tr("log.empty"))
@@ -92,18 +137,56 @@ class LogsView(QWidget):
         self.empty_hint.setWordWrap(True)
         root.addWidget(self.empty_hint)
 
+        self._update_counters()
         bus.line.connect(self.append)
 
-    # ------------------------------------------------------------- filtri
+    def _fill_categories(self) -> None:
+        current = self.category.currentData() or "all"
+        self.category.blockSignals(True)
+        self.category.clear()
+        for code in ("all", "server", "tool", "index", "local", "system"):
+            self.category.addItem(i18n.tr(f"log.cat.{code}"), code)
+        idx = self.category.findData(current)
+        self.category.setCurrentIndex(max(idx, 0))
+        self.category.blockSignals(False)
+
+    def _change_font(self, delta: int) -> None:
+        self._font_size = max(8, min(16, self._font_size + delta))
+        self.view.setFont(theme.mono_font(self._font_size))
+        self.paths.log_font = self._font_size
+
     def _toggle_autoscroll(self) -> None:
         self._autoscroll = self.autoscroll_button.isChecked()
 
     def _level(self) -> str:
         return self.level.value() or "all"
 
+    def _update_counters(self) -> None:
+        self.counter_label.setText(
+            i18n.tr("log.counters").format(
+                total=len(self.all_lines),
+                warns=self._warn_count,
+                errors=self._error_count,
+            )
+        )
+
     def append(self, text: str) -> None:
         text = text.rstrip("\r\n")
+        if not text:
+            return
+        if len(self.all_lines) == MAX_LOG_LINES:
+            dropped = self.all_lines[0]
+            if any(t in dropped for t in ERROR_TOKENS):
+                self._error_count = max(0, self._error_count - 1)
+            elif any(t in dropped for t in WARN_TOKENS):
+                self._warn_count = max(0, self._warn_count - 1)
         self.all_lines.append(text)
+        if any(t in text for t in ERROR_TOKENS):
+            self._error_count += 1
+        elif any(t in text for t in WARN_TOKENS):
+            self._warn_count += 1
+        self._update_counters()
+
         if not self._matches(text):
             self._sync_empty_state()
             return
@@ -122,11 +205,18 @@ class LogsView(QWidget):
             fmt.setForeground(QColor(t["danger"]))
         elif any(token in text for token in WARN_TOKENS):
             fmt.setForeground(QColor(t["warn"]))
+        elif "Tool call [" in text and "] ok" in text:
+            fmt.setForeground(QColor(t["success"]))
+        elif "Uvicorn running on" in text or "MCP Server starting with" in text:
+            fmt.setForeground(QColor(t["info"]))
         return fmt
 
     def _matches(self, text: str) -> bool:
         needle = self.filter.text().strip().lower()
         if needle and needle not in text.lower():
+            return False
+        cat = self.category.currentData() or "all"
+        if cat != "all" and _classify_category(text) != cat:
             return False
         level = self._level()
         if level == "error":
@@ -138,7 +228,6 @@ class LogsView(QWidget):
         return True
 
     def _sync_empty_state(self) -> None:
-        """Lo stato vuoto compare solo quando il filtro non lascia righe."""
         self.empty_hint.setVisible(self.view.toPlainText().strip() == "")
 
     def rebuild(self) -> None:
@@ -153,6 +242,9 @@ class LogsView(QWidget):
             self.view.ensureCursorVisible()
         self._sync_empty_state()
 
+    def copy_visible(self) -> None:
+        QApplication.clipboard().setText(self.view.toPlainText())
+
     def save_log(self) -> None:
         path, _ = QFileDialog.getSaveFileName(self, i18n.tr("log.save"), "omnimcp-studio.log", "Log (*.log *.txt)")
         if not path:
@@ -162,19 +254,25 @@ class LogsView(QWidget):
 
     def clear(self) -> None:
         self.all_lines.clear()
+        self._error_count = 0
+        self._warn_count = 0
         self.view.clear()
+        self._update_counters()
         self._sync_empty_state()
 
     def retranslate(self) -> None:
         self.filter.setPlaceholderText(i18n.tr("log.filter"))
+        self._fill_categories()
         self.level.set_labels({
             "all": i18n.tr("log.all"),
             "info": i18n.tr("log.info"),
             "warn": i18n.tr("log.warn"),
             "error": i18n.tr("log.error"),
         })
+        self.copy_button.setText(i18n.tr("editor.copy"))
         self.autoscroll_button.setText(i18n.tr("log.autoscroll"))
         self.clear_button.setText(i18n.tr("log.clear"))
         self.save_button.setText(i18n.tr("log.save"))
         self.empty_hint.setText(i18n.tr("log.empty"))
+        self._update_counters()
         self.rebuild()

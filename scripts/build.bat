@@ -11,7 +11,7 @@ setlocal
 cd /d "%~dp0.."
 
 echo [Studio] Sincronizzazione ambiente (con extra 'build')...
-uv sync --extra build || goto :error
+uv sync --extra build --reinstall-package omnimcp || goto :error
 
 echo [Studio] Build PyInstaller in corso (puo' richiedere alcuni minuti)...
 ".venv\Scripts\pyinstaller.exe" --noconfirm --clean "%CD%\OmniMCP-Studio.spec" || goto :error

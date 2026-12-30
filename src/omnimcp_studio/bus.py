@@ -22,6 +22,10 @@ class LogBus(QObject):
     def new_request(self, name: str) -> int:
         self.counter += 1
         self._started_at[self.counter] = time.time()
+        if len(self._started_at) > 500:
+            oldest = sorted(self._started_at.keys())[:-500]
+            for key in oldest:
+                self._started_at.pop(key, None)
         self.request_added.emit(self.counter)
         return self.counter
 

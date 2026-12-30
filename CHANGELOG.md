@@ -318,10 +318,42 @@ translation).
 ## [Unreleased]
 
 ### Aggiunto / Added
+- **Statistiche persistenti per MCP e API HTTP del motore** (`usage.py`, `mcp_server.py`, sincronizzato da OmniMCP Engine v0.2.1): tracciamento atomico su `usage_stats.json` di richieste, ricerche semantiche, esecuzioni/errori/latenza media per ogni server MCP e per ogni tool, serie oraria 24h e ultimi 20 errori; nuovi endpoint HTTP `GET /health` (pubblico) e `GET /stats` (protetto se è impostato un token).
+  - *EN:* **Persistent per-MCP stats and engine HTTP API** (`usage.py`, `mcp_server.py`, synced from OmniMCP Engine v0.2.1): atomic `usage_stats.json` tracking of requests, semantic searches, calls/errors/average latency per MCP server and per tool, 24h hourly series and last 20 errors; new `GET /health` (public) and `GET /stats` HTTP endpoints.
+- **Autenticazione opzionale per uso in rete** (`OMNIMCP_AUTH_TOKEN`): protegge `/mcp` e `/stats` con `Bearer` o `X-API-Key` lasciando libero `/health`; gestibile da Impostazioni → Server (salvato solo in `.env`, mai in `state.json`).
+  - *EN:* **Optional network authentication** (`OMNIMCP_AUTH_TOKEN`): protects `/mcp` and `/stats` via `Bearer` or `X-API-Key` while keeping `/health` public; configurable from Settings → Server (stored only in `.env`, never in `state.json`).
+- **Monitor di rete non bloccante** (`src/omnimcp_studio/monitor.py`): polling `/health` e `/stats` in thread dedicato, rilevamento di server già attivi esternamente o in LAN, rilevamento IP LAN reale, pulsante **Copia URL** e guida **Connetti client…** con snippet per OpenCode, Claude/Cursor e curl.
+  - *EN:* **Non-blocking network monitor** (`src/omnimcp_studio/monitor.py`): background-thread polling of `/health` and `/stats`, detection of external/LAN instances, automatic LAN IP detection, **Copy URL** button and **Connect client…** guide with OpenCode, Claude/Cursor and curl snippets.
+- **Dashboard con statistiche per ogni MCP e grafici**: 6 KPI (Server attivi, Tool indicizzati, Richieste/Ricerche, Tool eseguiti, Errori, Latenza media), 3 grafici QtCharts (esecuzioni per server MCP, attività ultime 24h, stato server), tabella server a 8 colonne ordinabili, dettaglio server selezionato, storico visibile anche a server fermo da `usage_stats.json`.
+  - *EN:* **Dashboard with per-MCP statistics and charts**: 6 KPIs (Active servers, Indexed tools, Requests/Searches, Tool calls, Errors, Avg latency), 3 QtCharts (calls per MCP server, last 24h activity, server state share), 8-column sortable servers table, selected server detail panel, and offline history from `usage_stats.json`.
+- **Tray potenziato e Log riorganizzati**: icona tray con pallino di stato (verde/ciano/ambra/grigio), menu completo (Avvia/Ferma/Riavvia/Copia URL/Mostra/Nascondi/Esci), buffer log circolare (`10000` righe), filtro per categoria + livello, contatori live, `A-`/`A+`, copia visibili e `NO_COLOR=1`.
+  - *EN:* **Upgraded tray and logs**: tray icon with status dot (green/cyan/amber/gray), full service menu (Start/Stop/Restart/Copy URL/Show/Hide/Quit), bounded log ring buffer (`10000` lines), category + level filters, live counters, `A-`/`A+`, copy visible and `NO_COLOR=1`.
+- **Editor configurazione**: descrizioni semplici per ogni file, indicatore `*` per modifiche non salvate e conferma prima di ricaricare dal disco.
+  - *EN:* **Configuration editor**: plain-language help per file, `*` dirty tab indicator and confirmation before discarding unsaved edits on reload.
 
 ### Modificato / Changed
+- **Impostazioni semplificate**: scelta guidata *Solo questo PC (`127.0.0.1`)* / *Rete locale LAN (`0.0.0.0`)* / *Personalizzato*, token API opzionale con *Mostra/Genera*, comportamento alla chiusura esplicito (*Chiedi ogni volta / Riduci a icona / Esci completamente*), anteprima connessione live con *Testa connessione*.
+  - *EN:* **Simplified Settings**: guided *This PC only (`127.0.0.1`)* / *Local network LAN (`0.0.0.0`)* / *Custom* access mode, optional API token with *Show/Generate*, explicit close behavior (*Ask every time / Minimize to tray / Quit completely*), live connection preview with *Test connection*.
+- **Motore sincronizzato**: `vendor/omnimcp` e `omnimcp/` allineati a OmniMCP Engine v0.2.1 (+ `usage.py`, `/health`, `/stats`, `OMNIMCP_AUTH_TOKEN`, timeout ZMQ di sicurezza e rilevamento `isError=True`).
+  - *EN:* **Synced engine**: `vendor/omnimcp` and `omnimcp/` aligned to OmniMCP Engine v0.2.1 (+ `usage.py`, `/health`, `/stats`, `OMNIMCP_AUTH_TOKEN`, ZMQ safety timeout and `isError=True` detection).
+- **Bundle PyInstaller**: `OmniMCP-Studio.spec` include ora i sorgenti `vendor/omnimcp` (esclusi cache e file personali) per il wizard al primo avvio dall'eseguibile distribuito.
+  - *EN:* **PyInstaller bundle**: `OmniMCP-Studio.spec` now bundles `vendor/omnimcp` sources (excluding caches and personal files) so the packaged executable's first-run wizard works standalone.
 
 ### Corretto / Fixed
+- **Bug chiusura/tray**: cliccando *Esci* con *"Ricorda la mia scelta"* attivo veniva impostato `close_to_tray = True`. Ora usa `close_behavior` esplicito (`ask`/`tray`/`exit`).
+  - *EN:* **Close/tray bug**: clicking *Exit* with *"Remember my choice"* enabled previously set `close_to_tray = True`. Now uses explicit `close_behavior` (`ask`/`tray`/`exit`).
+- **Conteggio tool foreground**: la Dashboard e il motore tracciano ora tutte le chiamate tool, non solo quelle in background.
+  - *EN:* **Foreground tool counting**: Dashboard and engine now track all tool calls, not only background tasks.
+- **UI non bloccante in Server MCP**: rimosso l'accesso sincrono a Qdrant durante reload/selezione riga.
+  - *EN:* **Non-blocking Servers view**: removed synchronous Qdrant calls during reload/row selection.
+- **Stato modelli locali**: non viene più sovrascritto al termine di task non locali (`index`/`serve`).
+  - *EN:* **Local models status**: no longer overwritten when non-local tasks (`index`/`serve`) finish.
+- **Workflow GitHub Pages**: corretto `type:` → `types:` in `.github/workflows/pages.yml`.
+  - *EN:* **GitHub Pages workflow**: fixed `type:` → `types:` in `.github/workflows/pages.yml`.
+- **Typo `i18n.py`**: corretto `{{env:VAR}}` → `{env:VAR}` in `cfg.note` e `doctor.envkeys`.
+  - *EN:* **`i18n.py` typo**: fixed `{{env:VAR}}` → `{env:VAR}` in `cfg.note` and `doctor.envkeys`.
+- **Shutdown ordinato**: `runner.stop()` tenta la chiusura pulita prima del `taskkill` forzato.
+  - *EN:* **Graceful shutdown**: `runner.stop()` attempts clean termination before falling back to `taskkill`.
 
 ## [1.0.0] — 2026-12-08
 

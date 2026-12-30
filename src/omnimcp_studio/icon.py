@@ -76,6 +76,33 @@ def app_icon() -> QIcon:
     return icon
 
 
+def status_icon(status: str = "stopped") -> QIcon:
+    """App icon with a small corner status dot for the system tray."""
+    from PySide6.QtGui import QColor
+
+    dot_hex = {
+        "running": "#10b981",
+        "external": "#06b6d4",
+        "working": "#f59e0b",
+        "error": "#ef4444",
+    }.get(status, "#64748b")
+
+    icon = QIcon()
+    for size in (16, 24, 32, 48, 64):
+        pix = draw_pixmap(size)
+        painter = QPainter(pix)
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        r = max(3.5, size * 0.2)
+        cx = size - r - 1
+        cy = size - r - 1
+        painter.setPen(QPen(QColor("#ffffff"), max(1.0, size * 0.05)))
+        painter.setBrush(QBrush(QColor(dot_hex)))
+        painter.drawEllipse(QPointF(cx, cy), r, r)
+        painter.end()
+        icon.addPixmap(pix)
+    return icon
+
+
 def save_resources() -> dict[str, str]:
     """Salva PNG e ICO per il packaging (richiede una QGuiApplication attiva)."""
     if QGuiApplication.instance() is None:

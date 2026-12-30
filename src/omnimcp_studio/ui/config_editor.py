@@ -40,6 +40,9 @@ class ConfigEditorView(QWidget):
         self.status: dict[str, str] = {}
         self.boxes: dict[str, CodeEditor] = {}
         self._timers: dict[str, QTimer] = {}
+        self._dirty: dict[str, bool] = {}
+        self._loading = False
+        self._help_labels: dict[str, QLabel] = {}
 
         root = QVBoxLayout(self)
         root.setContentsMargins(10, 10, 10, 10)
@@ -52,6 +55,12 @@ class ConfigEditorView(QWidget):
             layout.setContentsMargins(0, 0, 0, 0)
             layout.setSpacing(8)
 
+            help_label = QLabel(i18n.tr(f"cfg.help.{filename}"))
+            help_label.setObjectName("muted")
+            help_label.setWordWrap(True)
+            layout.addWidget(help_label)
+            self._help_labels[filename] = help_label
+
             box = CodeEditor(filename)
             box.editor.setLineWrapMode(QPlainTextEdit.NoWrap)
             box.editor.setFont(theme.mono_font(10))
@@ -62,12 +71,13 @@ class ConfigEditorView(QWidget):
                 box.format_button.setVisible(False)
             # validazione live: il badge segue la digitazione senza bloccarla
             box.editor.textChanged.connect(
-                lambda _=False, f=filename: self._schedule_validation(f)
+                lambda _=False, f=filename: self._on_text_changed(f)
             )
             layout.addWidget(box, 1)
             self.boxes[filename] = box
             self.editors[filename] = box.editor
             self.status[filename] = "-"
+            self._dirty[filename] = False
             self.tabs.addTab(page, filename)
         root.addWidget(self.tabs)
 
@@ -126,8 +136,25 @@ class ConfigEditorView(QWidget):
         filename = self.current_file()
         self.status_label.setText(self.status.get(filename, "-"))
 
+    def _on_text_changed(self, filename: str) -> None:
+        if not self._loading:
+            self._set_dirty(filename, True)
+        self._schedule_validation(filename)
+
+    def _set_dirty(self, filename: str, dirty: bool) -> None:
+        self._dirty[filename] = dirty
+        idx = self.FILES.index(filename)
+        self.tabs.setTabText(idx, f"{filename} *" if dirty else filename)
+
     def _reload_current(self) -> None:
-        self.load(self.current_file())
+        filename = self.current_file()
+        if self._dirty.get(filename):
+            ans = QMessageBox.question(
+                self, i18n.tr("cfg.reload"), i18n.tr("cfg.discard_confirm").format(file=filename)
+            )
+            if ans != QMessageBox.StandardButton.Yes:
+                return
+        self.load(filename)
 
     def _open_current(self) -> None:
         self.open_external(self.current_file())
@@ -138,12 +165,16 @@ class ConfigEditorView(QWidget):
     def load(self, filename: str) -> None:
         editor = self.editors[filename]
         path = self.path_for(filename)
+        self._loading = True
         try:
             editor.setPlainText(path.read_text(encoding="utf-8", errors="replace"))
             self._set_status(filename, f"{i18n.tr('cfg.loaded')} · {path}")
         except Exception as exc:
             editor.setPlainText("")
             self._set_status(filename, f"{i18n.tr('cfg.invalid_json')}: {exc}")
+        finally:
+            self._loading = False
+        self._set_dirty(filename, False)
         self._validate_badge(filename)
 
     def _validate(self, filename: str, text: str) -> str | None:
@@ -207,6 +238,7 @@ class ConfigEditorView(QWidget):
                 path.read_text(encoding="utf-8", errors="replace"), encoding="utf-8"
             )
         path.write_text(text, encoding="utf-8")
+        self._set_dirty(filename, False)
         self._set_status(filename, f"{i18n.tr('cfg.saved')} · {i18n.tr('cfg.backup')}")
         self._validate_badge(filename)
         self.config_changed.emit()
@@ -230,7 +262,9 @@ class ConfigEditorView(QWidget):
 
     def retranslate(self) -> None:
         for index, filename in enumerate(self.FILES):
-            self.tabs.setTabText(index, filename)
+            self.tabs.setTabText(index, f"{filename} *" if self._dirty.get(filename) else filename)
+            if filename in self._help_labels:
+                self._help_labels[filename].setText(i18n.tr(f"cfg.help.{filename}"))
         self.note.setText(i18n.tr("cfg.note"))
         self.reload_button.setText(i18n.tr("cfg.reload"))
         self.open_button.setText(i18n.tr("cfg.open"))

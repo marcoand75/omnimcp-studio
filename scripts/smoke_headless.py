@@ -272,7 +272,45 @@ def main() -> int:
     check("tool usage counter", dashboard._tool_calls == 1)
     check("tool usage entry", dashboard._tool_usage.get("browser_navigate", {}).get("count") == 1)
     check("usage table has one row", dashboard.usage_table.rowCount() == 1)
-    check("servers table has no Qdrant columns", dashboard.servers_table.columnCount() == 5)
+    check("servers table has 8 rich stats columns", dashboard.servers_table.columnCount() == 8)
+
+    # foreground tool call log parsing (new engine format)
+    dashboard._on_line("Tool call [git/git_status] ok (23ms)")
+    check("foreground tool call counter", dashboard._tool_calls == 2)
+    check("foreground tool call entry", dashboard._tool_usage.get("git_status", {}).get("count") == 1)
+
+    # stats snapshot integration (live /stats or persisted usage_stats.json)
+    dashboard.apply_stats_snapshot({
+        "status": "ok",
+        "uptime_s": 120,
+        "indexed_tools_count": 30,
+        "totals": {"requests": 14, "searches": 5, "tool_calls": 9, "tool_errors": 1, "avg_ms": 42.5, "error_rate": 11.1},
+        "session": {"requests": 4, "searches": 2, "tool_calls": 3, "tool_errors": 0},
+        "servers": {
+            "playwright": {"server": "playwright", "state": "running", "indexed_tools": 21, "calls": 6, "ok": 5, "errors": 1, "avg_ms": 55.0, "last_used": "2026-12-29T08:00:00+00:00", "last_tool": "browser_navigate", "last_error": "timeout"},
+            "git": {"server": "git", "state": "stopped", "indexed_tools": 9, "calls": 3, "ok": 3, "errors": 0, "avg_ms": 17.5, "last_used": "2026-12-29T07:55:00+00:00", "last_tool": "git_status", "last_error": ""},
+        },
+        "top_tools": [
+            {"server": "playwright", "tool": "browser_navigate", "calls": 6, "errors": 1, "avg_ms": 55.0, "last_used": "2026-12-29T08:00:00+00:00"},
+        ],
+        "hourly": [{"hour": f"2026-12-29T{h:02d}", "label": f"{h:02d}:00", "tool_calls": h % 4, "errors": 0} for h in range(24)],
+        "recent_errors": [{"ts": "2026-12-29T08:00:00+00:00", "server": "playwright", "tool": "browser_navigate", "message": "timeout"}],
+    }, source="live")
+    check("snapshot updates indexed tools tile", dashboard.tile_indexed_tools.value_label.text() == "30")
+    check("snapshot updates tool calls tile", dashboard.tile_tool_calls.value_label.text() == "9")
+    check("snapshot updates latency tile", "42ms" in dashboard.tile_latency.value_label.text() or "43ms" in dashboard.tile_latency.value_label.text())
+
+    # network helpers & close_behavior persistence
+    from omnimcp_studio import monitor as monitor_module
+    lan_urls = monitor_module.display_urls("0.0.0.0", 18000, "http")
+    check("wildcard host resolves local probe url", lan_urls["local_url"] == "http://127.0.0.1:18000/mcp")
+    check("wildcard host flagged as network exposed", lan_urls["is_network"] is True)
+    snippets = monitor_module.client_config_snippets("http://192.168.1.10:18000/mcp", auth_token="abc")
+    check("client snippets include auth header when token set", "Authorization" in snippets["opencode"] and "Authorization" in snippets["generic"])
+    paths.close_behavior = "exit"
+    paths.save_state()
+    reloaded_paths = AppPaths().load_state()
+    check("close_behavior=exit persisted without enabling tray", reloaded_paths.close_behavior == "exit" and reloaded_paths.close_to_tray is False)
 
     # 7. i18n completo, editor, segmented radio e layout split ---------------
     check("i18n IT/EN key parity",
@@ -285,10 +323,13 @@ def main() -> int:
     # config editor: valida chiavi env e non perde modifiche al cambio lingua
     check("env validator catches invalid key", bool(validate_env_text("BAD KEY=1")))
     window.config_editor.editors[".env"].setPlainText("CUSTOM_KEEP=1\n")
+    check("config editor marks dirty tab with asterisk", "*" in window.config_editor.tabs.tabText(1))
     i18n.translator.set_language("en")
     app.processEvents()
     check("config editor preserves unsaved text on retranslate",
           "CUSTOM_KEEP=1" in window.config_editor.editors[".env"].toPlainText())
+    check("logs category combo exists and retranslates",
+          window.logs.category.count() == 6 and window.logs.category.itemText(0) == i18n.tr("log.cat.all"))
     check("dashboard group title retranslated",
           window.dashboard._group_titles[0][0].title() == i18n.tr("detail.controls"))
     check("operations group title retranslated",

@@ -44,6 +44,9 @@ All'avvio il server:
 4. espone il tool `semantic_router`.
 
 L'endpoint HTTP è `http://host:port/mcp` (un GET senza header MCP risponde `406` è normale).
+Sono inoltre esposti:
+- `GET /health` — stato rapido del server (sempre pubblico);
+- `GET /stats` — statistiche persistenti per ogni server MCP e tool (protetto da `OMNIMCP_AUTH_TOKEN` se configurato).
 
 ## 3. Il tool `semantic_router`
 

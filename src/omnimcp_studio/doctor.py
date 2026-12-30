@@ -45,6 +45,22 @@ def run_doctor(paths: AppPaths) -> list[str]:
     check(tr("doctor.offload"), bool(env_values.get("TOOL_OFFLOADED_DATA_PATH")),
           str(paths.offloaded_path()))
 
+    from .monitor import is_wildcard_host, probe_endpoint
+    has_token = bool(env_values.get("OMNIMCP_AUTH_TOKEN", "").strip())
+    if paths.transport == "http" and is_wildcard_host(paths.host):
+        check(
+            tr("doctor.network_auth"),
+            has_token,
+            tr("doctor.network_auth.ok") if has_token else tr("doctor.network_auth.warn"),
+        )
+    if paths.transport == "http":
+        probe = probe_endpoint(paths.host, paths.port, auth_token=paths.auth_token(), timeout=1.0)
+        check(
+            tr("doctor.health"),
+            True,
+            tr("doctor.health.online") if probe["reachable"] else tr("doctor.health.offline"),
+        )
+
     mcp_env = paths.read_env_file(paths.mcp_env_file)
     missing = []
     for raw_text in _iter_config_text(paths):

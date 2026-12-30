@@ -1019,7 +1019,7 @@ wheels = [
 
 [[package]]
 name = "omnimcp"
-version = "0.1.1"
+version = "0.2.1"
 source = { directory = "vendor/omnimcp" }
 dependencies = [
     { name = "click" },
@@ -1028,6 +1028,7 @@ dependencies = [
     { name = "openai" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
+    { name = "python-dotenv" },
     { name = "pyzmq" },
     { name = "qdrant-client" },
     { name = "tenacity" },
@@ -1043,6 +1044,7 @@ requires-dist = [
     { name = "openai", specifier = ">=2.8.1" },
     { name = "pydantic", specifier = ">=2.12.4" },
     { name = "pydantic-settings", specifier = ">=2.12.0" },
+    { name = "python-dotenv", specifier = ">=1.0.0" },
     { name = "pyzmq", specifier = ">=27.1.0" },
     { name = "qdrant-client", specifier = ">=1.16.0" },
     { name = "tenacity", specifier = ">=9.1.2" },

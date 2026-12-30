@@ -103,7 +103,9 @@ Senza chiave viene usato il placeholder `not-needed` (accettato da LM Studio, Ol
 | Variabile | Default |
 |---|---|
 | `TRANSPORT` | `http` |
-| `HOST` / `PORT` | `0.0.0.0` / `8000` (lo Studio usa **18000**) |
+| `HOST` / `PORT` | `127.0.0.1` / `18000` nello Studio (`0.0.0.0` per accesso LAN) |
+| `OMNIMCP_AUTH_TOKEN` | vuoto (se impostato, richiede `Bearer` / `X-API-Key` su `/mcp` e `/stats`) |
+| `USAGE_STATS_PATH` | vuoto (default: `usage_stats.json` accanto alla cartella di offload) |
 | `MCP_TOOL_AUTOSTART` | `true` (execute_tool avvia il server se fermo) |
 | `MCP_ENV_FILE` | percorso del file chiavi dedicato |
 | `OMNIMCP_ENV_FILE` | percorso del `.env` (impostato dallo Studio) |
