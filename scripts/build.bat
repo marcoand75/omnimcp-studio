@@ -16,6 +16,11 @@ uv sync --extra build --reinstall-package omnimcp || goto :error
 echo [Studio] Build PyInstaller in corso (puo' richiedere alcuni minuti)...
 ".venv\Scripts\pyinstaller.exe" --noconfirm --clean "%CD%\OmniMCP-Studio.spec" || goto :error
 
+echo [Studio] Copia licenze e documentazione nella cartella distribuita...
+for %%F in (LICENSE NOTICE.md THIRD-PARTY-NOTICES.txt README.md) do (
+    if exist "%%F" copy /Y "%%F" "dist\OmniMCP-Studio\%%F" >nul
+)
+
 echo.
 echo [Studio] Build completata: %CD%\dist\OmniMCP-Studio\OmniMCP-Studio.exe
 echo         (per un singolo file aggiungi --onefile; la cartella onedir e' piu' affidabile)

@@ -1,0 +1,34 @@
+name: Bug report / Segnalazione bug
+description: Segnala un errore o comportamento inatteso in OmniMCP-Studio
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Descrizione / Description
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Passi per riprodurre / Steps to reproduce
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versione / Version (es. v1.2.0, EXE o sorgente)
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Sistema / OS (es. Windows 11)
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log o output di --check (rimuovi eventuali API key!)
+      render: text

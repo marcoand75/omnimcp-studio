@@ -21,12 +21,12 @@ support.
 
 | Panel | Structure / notes |
 |---|---|
-| **Dashboard** | Master-detail: left column with controls (single primary CTA *Start server*), 6 **tiles** (3 static + 3 temporal with sparklines), sortable **Server statistics** and **Recent activity** tables with status pills; right column with **Service monitoring**, **Server detail**, and **Usage** (percentage bars, donut chart, **Most used tools**). |
-| **MCP servers** | Master-detail: search box with `QLineEdit.setClearButtonEnabled`, sortable table with *Active* status pill, single-server actions (*Index*, *Rebuild*), right-hand **Server detail** panel with selection guardrails. |
-| **Configuration** | Three tabs (`mcp-servers.json`, `.env`, `mcp-servers.env`) powered by `CodeEditor`: `40px` toolbar (*Copy*, *Validate*, *Format*), line-number gutter, line/character counters, live validation badge (`.json` and `KEY=VALUE`), `.bak` backups on save. |
-| **Operations** | Master-detail: scrollable left action groups (Environment, Index, Server, Tools) with progress bar and guardrails; right sticky **Process output** console with error highlighting. |
-| **Log** | Text filter, `SegmentedGroup` level selector (*All* / *Info* / *Warning* / *Errors*), *Auto-scroll* toggle, *Clear*, *Save log…*, informative empty state. |
-| **Settings** | Master-detail: scrollable left form panels (General, Model provider, Paths, Server, Behaviour) on an explicit grid; right live **Preview** and **Local models** panel with guardrails. |
+| **Dashboard** | Master-detail: hero status bar, 6 **KPI tiles**, 3 `QtCharts` charts (calls per server, 24h hourly series, success/error split), 8-column **Server statistics** table, **Most used tools**, **Recent activity** tab, and **Server detail** panel fed by `GET /health` + `GET /stats` (plus offline `usage_stats.json`). |
+| **MCP servers** | Master-detail: search box with `QLineEdit.setClearButtonEnabled`, sortable 8-column table powered by cached stats (never blocking Qdrant), and per-server actions (*Index*, *Rebuild*). |
+| **Configuration** | Three tabs (`mcp-servers.json`, `.env`, `mcp-servers.env`) with `CodeEditor`, unsaved `*` indicator, discard confirmation, `40px` toolbar, live validation, and `.bak` backups. |
+| **Operations** | Master-detail: 4 scrollable action groups (Environment, Index, Server with *Restart*, Tools) and ANSI-stripped **Process output** console. |
+| **Log** | Ring buffer (`deque(maxlen=10000)`), category and level filters (`SegmentedGroup`), live counters, font zoom (`A-`/`A+`), copy visible lines, *Auto-scroll*, *Clear*, and *Save log…*. |
+| **Settings** | Master-detail: **Local / LAN / Custom** access mode (default `127.0.0.1`), optional API token (`OMNIMCP_AUTH_TOKEN` Show/Generate stored in `.env`), close behavior (*Ask / Tray / Exit*), live connection status + *Test*, **Preview**, and **Local models**. |
 
 ## 3. Theme (`theme.py`)
 
@@ -56,13 +56,18 @@ Generated procedurally: 6 nodes linked to a hub with an amber gradient.
 - Used for the window, tray and executable (`resources/icon.ico`);
 - `save_resources()` writes `resources/icon.png` and `resources/icon.ico`.
 
-## 6. System tray and closing
+## 6. System tray, single instance and closing
 
-- Tray available only when `QSystemTrayIcon.isSystemTrayAvailable()`.
-- Context menu: Show / Hide / Quit.
-- Closing with tray enabled → hides to tray with notification; disabled →
-  dialog with **Exit app / Minimize to tray / Cancel** and a *"Do not ask again
-  (minimize to tray)"* checkbox.
+- Tray available only when `QSystemTrayIcon.isSystemTrayAvailable()`, featuring a
+  dynamic status dot (`running` green, `external` cyan, `working` amber, `error`
+  red, `stopped` gray).
+- Context menu: live status, Show / Hide, Start / Stop / Restart, Copy URL, Quit.
+  Handles **single left-click only** (`Trigger`) to avoid double activation.
+- Single-instance guard (`QLocalServer` / `QLocalSocket`): a second launch wakes
+  the existing window (even when hidden in tray) and exits immediately.
+- Configurable close behavior (`close_behavior`: `ask`, `tray`, `exit`): in `ask`
+  mode the dialog offers **Exit app / Minimize to tray / Cancel** with a
+  *"Remember my choice"* checkbox.
 
 ## 7. First run: prerequisite check and setup wizard
 

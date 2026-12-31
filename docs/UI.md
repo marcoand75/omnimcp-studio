@@ -21,12 +21,12 @@ per la CTA primaria), layout master-detail `7fr/5fr` (colonna singola sotto
 
 | Pannello | Struttura / note |
 |---|---|
-| **Dashboard** | Master-detail: a sinistra controlli (CTA primaria unica *Avvia server*), 6 **tile** (3 statiche + 3 temporali con sparkline), tabella **Statistiche per server** e **Attività recente** ordinabili con status pill; a destra **Monitoraggio servizio**, **Dettaglio server** e **Utilizzo** (barre percentuali, grafico a ciambella, **tool più usati**). |
-| **Server MCP** | Master-detail: filtro `QLineEdit.setClearButtonEnabled`, tabella ordinabile con pillola *Attivo*, azioni per singolo server (*Indicizza*, *Ricostruisci*), pannello **Dettaglio server** a destra con guardrail su riga non selezionata. |
-| **Configurazione** | Tre tab (`mcp-servers.json`, `.env`, `mcp-servers.env`) con `CodeEditor`: toolbar `40px` (*Copia*, *Valida*, *Formatta*), gutter numeri di riga, contatori righe/caratteri e badge di validazione live (`.json` e `KEY=VALUE`), salvataggio con backup `.bak`. |
-| **Operazioni** | Master-detail: a sinistra i 4 riquadri scorrevoli (Ambiente, Indice, Server, Strumenti) con progress bar e guardrail; a destra console **Output del processo** sempre visibile con evidenziazione errori. |
-| **Log** | Filtro testuale, `SegmentedGroup` per livello (*Tutti* / *Info* / *Attenzione* / *Errori*), toggle *Scorrimento automatico*, *Pulisci*, *Salva log…*, stato vuoto informativo. |
-| **Impostazioni** | Master-detail: a sinistra i 5 riquadri scorrevoli (Generale, Provider modelli, Percorsi, Server, Comportamento) su griglia esplicita; a destra **Anteprima** live e riquadro **Modelli locali** con guardrail. |
+| **Dashboard** | Master-detail: hero di stato, 6 **KPI tile**, 3 grafici `QtCharts` (chiamate per server, serie oraria 24h, errori/successi), tabella **Statistiche per server** a 8 colonne, **Tool più usati**, scheda **Attività recente** e pannello **Dettaglio server** alimentati da `GET /health` + `GET /stats` (e `usage_stats.json` offline). |
+| **Server MCP** | Master-detail: filtro `QLineEdit.setClearButtonEnabled`, tabella ordinabile a 8 colonne con statistiche da cache (senza bloccare Qdrant) e azioni per singolo server (*Indicizza*, *Ricostruisci*). |
+| **Configurazione** | Tre tab (`mcp-servers.json`, `.env`, `mcp-servers.env`) con `CodeEditor`, indicatore `*` per modifiche non salvate, conferma scarto, toolbar `40px`, validazione live e backup `.bak`. |
+| **Operazioni** | Master-detail: 4 riquadri scorrevoli (Ambiente, Indice, Server con *Riavvia*, Strumenti) e console **Output del processo** con stripping ANSI. |
+| **Log** | Ring buffer (`deque(maxlen=10000)`), filtri categoria e livello (`SegmentedGroup`), contatori live, zoom carattere (`A-`/`A+`), copia righe visibili, *Scorrimento automatico*, *Pulisci* e *Salva log…*. |
+| **Impostazioni** | Master-detail: accesso **Locale / LAN / Personalizzato** (default `127.0.0.1`), token API opzionale (`OMNIMCP_AUTH_TOKEN` con Mostra/Genera in `.env`), comportamento chiusura (*Chiedi / Tray / Esci*), stato connessione live con *Test*, **Anteprima** e **Modelli locali**. |
 
 ## 3. Tema (`theme.py`)
 
@@ -56,13 +56,19 @@ Generata via codice: 6 nodi collegati a un hub, gradiente ambra.
 - Usata per finestra, tray e build (`resources/icon.ico`);
 - `save_resources()` riscrive `resources/icon.png` e `resources/icon.ico`.
 
-## 6. Barra delle applicazioni e chiusura
+## 6. Barra delle applicazioni, istanza singola e chiusura
 
-- Tray disponibile solo se `QSystemTrayIcon.isSystemTrayAvailable()`.
-- Menu contestuale: Mostra / Nascondi / Esci.
-- Chiusura con opzione attiva → nasconde l'app nella tray con notifica;
-  disattiva → dialogo con **Esci dall'app / Riduci a icona / Annulla** e spunta
-  *"Non chiedere più (riduci a icona)"*.
+- Tray disponibile solo se `QSystemTrayIcon.isSystemTrayAvailable()` con pallino di
+  stato dinamico (`running` verde, `external` ciano, `working` ambra, `error`
+  rosso, `stopped` grigio).
+- Menu contestuale: stato corrente, Mostra / Nascondi, Avvia / Ferma / Riavvia,
+  Copia URL, Esci. Attivazione con **solo clic singolo sinistro** (`Trigger`) per
+  evitare aperture duplicate.
+- Guardia di istanza singola (`QLocalServer` / `QLocalSocket`): un secondo avvio
+  risveglia la finestra esistente (anche se nascosta nella tray) ed esce subito.
+- Comportamento alla chiusura configurabile (`close_behavior`: `ask`, `tray`,
+  `exit`): in modalità `ask` il dialogo offre **Esci dall'app / Riduci a icona /
+  Annulla** con spunta *"Ricorda la mia scelta"*.
 
 ## 7. Primo avvio: prerequisiti e configurazione guidata
 

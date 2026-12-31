@@ -16,6 +16,9 @@
 │ Theme & i18n:                                                                      │
 │  theme.py              dark/light semantic tokens, QSS, tabular monospace font     │
 │  i18n.py               it/en dictionaries, fmt_number/fmt_time/fmt_duration        │
+│  icon.py               procedural icon with dynamic corner status dot (tray)       │
+│  monitor.py            HTTP /health + /stats poller and offline usage_stats reader │
+│  updater.py            stdlib GitHub Releases update checker                       │
 │  local_models.py       local model catalog/download/serve (llama.cpp, ollama...)   │
 │                                                                                    │
 │ Runner (runner.py)  ── QProcess ──>  omnimcp.exe index / serve / uv sync           │
@@ -35,10 +38,12 @@
 │ omnimcp.exe                      CLI index / serve                                 │
 │ MCPEngine (mcp_engine.py)        index, background server (ZMQ), task              │
 │  ├─ IndexService                 Qdrant (file/memory/remote)                      │
+│  ├─ IndexCache                   SHA-256 tool/server cache + failure cooldown     │
+│  ├─ UsageTracker                 persistent stats (usage_stats.json)              │
 │  ├─ EmbeddingService             OpenAI-compatible + input_type/dimensions         │
 │  ├─ DescriptorService            structured output + fallback JSON                 │
 │  └─ ContentManager               offload output, vision                            │
-│ MCPServer (mcp_server.py)        single tool `semantic_router`                     │
+│ MCPServer (mcp_server.py)        `semantic_router`, GET /health, GET /stats        │
 └────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -85,8 +90,11 @@ Key properties in `Runner`:
 
 UI state in `%LOCALAPPDATA%\OmniMCP-Studio\state.json`:
 paths, language, theme, transport/host/port, refresh interval, minimize to tray,
-active tab, log font size, `setup_completed` (setup wizard completed: when
-absent/false the app shows the check page and/or the wizard).
+active tab, log font size, `close_behavior` (`ask`/`tray`/`exit`),
+`setup_completed` (setup wizard completed: when absent/false the app shows the
+check page and/or the wizard). A `QLocalServer` guard enforces a single instance
+and wakes the tray-hidden window on secondary launches. The optional
+`OMNIMCP_AUTH_TOKEN` lives strictly in `.env`, never in `state.json`.
 
 ## 5. Dependency on OmniMCP Engine
 

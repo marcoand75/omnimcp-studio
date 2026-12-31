@@ -1,6 +1,6 @@
 [project]
 name = "omnimcp-studio"
-version = "1.1.0"
+version = "1.2.0"
 description = "OmniMCP-Studio - GUI di gestione completa per OmniMCP (server, config, indice, statistiche)"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -28,11 +28,14 @@ build = ["pyinstaller>=6.10.0"]
 omnimcp-studio = "omnimcp_studio.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/marcoand75/omnimcp-studio"
+Homepage = "https://marcoand75.github.io/omnimcp-studio/"
+Website = "https://marcoand75.github.io/omnimcp-studio/"
 Repository = "https://github.com/marcoand75/omnimcp-studio"
 Issues = "https://github.com/marcoand75/omnimcp-studio/issues"
 Changelog = "https://github.com/marcoand75/omnimcp-studio/blob/master/CHANGELOG.md"
 Documentation = "https://github.com/marcoand75/omnimcp-studio/tree/master/docs"
+Engine = "https://github.com/marcoand75/omnimcp-engine"
+Upstream = "https://github.com/milkymap/omnimcp"
 Author = "https://github.com/marcoand75"
 
 [tool.uv.sources]

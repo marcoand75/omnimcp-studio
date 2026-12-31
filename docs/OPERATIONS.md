@@ -28,8 +28,18 @@ elimina `qdrant_data`, ri-indicizza).
 
 ```bat
 scripts\start-http.bat                       :: HTTP su 0.0.0.0:18000
+omnimcp.exe serve --config-path mcp-servers.json --transport http --skip-index
 omnimcp.exe serve --config-path mcp-servers.json --transport stdio
 ```
+
+> **Avvio rapido (`--skip-index`)**: se l'indice Qdrant è già popolato, Studio
+> avvia automaticamente il server con `--skip-index` (o `SKIP_INDEX_ON_SERVE=true`).
+> La cache `index_cache.json` evita inoltre di rigenerare descrizioni LLM per i
+> tool invariati durante `omnimcp index`.
+>
+> **Firewall Windows (solo LAN)**: con modalità **LAN** (`0.0.0.0`), consenti la
+> porta TCP `18000` in ingresso sul profilo *Privato* di Windows Defender Firewall
+> e imposta `OMNIMCP_AUTH_TOKEN` nelle Impostazioni.
 
 Dallo Studio l'avvio può essere **automatico o manuale**:
 *Impostazioni → Avvio del servizio → Automatico/Manuale*. Con "Automatico" il

@@ -1,0 +1,11 @@
+name: Question / Domanda
+description: Chiedi aiuto sulla configurazione o l'uso di OmniMCP-Studio
+title: "[Question]: "
+labels: ["question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Domanda / Question
+    validations:
+      required: true

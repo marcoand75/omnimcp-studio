@@ -106,6 +106,11 @@ Senza chiave viene usato il placeholder `not-needed` (accettato da LM Studio, Ol
 | `HOST` / `PORT` | `127.0.0.1` / `18000` nello Studio (`0.0.0.0` per accesso LAN) |
 | `OMNIMCP_AUTH_TOKEN` | vuoto (se impostato, richiede `Bearer` / `X-API-Key` su `/mcp` e `/stats`) |
 | `USAGE_STATS_PATH` | vuoto (default: `usage_stats.json` accanto alla cartella di offload) |
+| `INDEX_CACHE_PATH` | vuoto (default: `index_cache.json` accanto a Qdrant/offload) |
+| `SKIP_INDEX_ON_SERVE` | `false` (`true` o `--skip-index` avvia subito sull'indice esistente) |
+| `INDEX_RETRY_COOLDOWN_SECONDS` | `3600` (pausa prima di riprovare un server fallito in `serve`) |
+| `LLM_REQUEST_TIMEOUT_SECONDS` | `30` (timeout HTTP per chiamate al modello descrittore) |
+| `LLM_MAX_RETRIES` | `1` (retry SDK per chiamate LLM) |
 | `MCP_TOOL_AUTOSTART` | `true` (execute_tool avvia il server se fermo) |
 | `MCP_ENV_FILE` | percorso del file chiavi dedicato |
 | `OMNIMCP_ENV_FILE` | percorso del `.env` (impostato dallo Studio) |

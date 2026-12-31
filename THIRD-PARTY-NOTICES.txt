@@ -1,0 +1,69 @@
+THIRD-PARTY NOTICES — OmniMCP-Studio
+======================================
+
+OmniMCP-Studio è rilasciato con licenza MIT (vedi `LICENSE`).
+Il codice dell'interfaccia grafica in `src/omnimcp_studio/`, gli script e la
+documentazione sono opera di **Marco Andreacchio** (`marcoand75`,
+https://github.com/marcoand75) e contributori.
+
+Questo software include e utilizza i seguenti componenti di terze parti:
+
+--------------------------------------------------------------------------------
+1. MOTORE SEMANTICO INCORPORATO (vendor/omnimcp)
+--------------------------------------------------------------------------------
+
+OmniMCP (progetto originale upstream)
+    Autore:  Ibrahima BA
+    Sorgente: https://github.com/milkymap/omnimcp (baseline v0.1.1)
+    Licenza: MIT (testo integrale in `vendor/omnimcp/LICENSE` e `LICENSE`)
+
+OmniMCP Engine (fork manutenzionato con patch Windows, cache & telemetria)
+    Manutentore: Marco Andreacchio (marcoand75)
+    Sorgente:    https://github.com/marcoand75/omnimcp-engine (v0.3.0)
+    Licenza:     MIT (dettaglio modifiche in `NOTICE.md` e `vendor/omnimcp/NOTICE.md`)
+
+--------------------------------------------------------------------------------
+2. LIBRERIE PYTHON PRINCIPALI (installate tramite uv / PyInstaller)
+--------------------------------------------------------------------------------
+
+PySide6 / Qt for Python (incl. QtCharts) — The Qt Company Ltd.
+    Sorgente: https://www.qt.io/qt-for-python
+    Licenza:  LGPL-3.0-only (o licenza commerciale Qt; collegamento dinamico)
+
+mcp (1.22.0) — Model Context Protocol Python SDK
+    Licenza: MIT — https://github.com/modelcontextprotocol/python-sdk
+
+fastmcp (2.13.1) — FastMCP framework
+    Licenza: Apache-2.0 — https://github.com/jlowin/fastmcp
+
+qdrant-client — Qdrant Vector Search Client
+    Licenza: Apache-2.0 — https://github.com/qdrant/qdrant-client
+
+openai — OpenAI Python API library
+    Licenza: Apache-2.0 — https://github.com/openai/openai-python
+
+pydantic / pydantic-settings — Pydantic Services Inc.
+    Licenza: MIT — https://github.com/pydantic/pydantic
+
+pyzmq — Python bindings for ZeroMQ
+    Licenza: BSD-3-Clause (libzmq: MPL-2.0) — https://github.com/zeromq/pyzmq
+
+tornado — Tornado Web Server
+    Licenza: Apache-2.0 — https://github.com/tornadoweb/tornado
+
+python-dotenv — BSD-3-Clause
+click — BSD-3-Clause
+tenacity — Apache-2.0
+tiktoken — MIT
+PyInstaller (solo build) — GPL-2.0-or-later con eccezione bootloader per la distribuzione
+
+--------------------------------------------------------------------------------
+3. RUNTIME LOCALI OPZIONALI (scaricati solo su richiesta dell'utente)
+--------------------------------------------------------------------------------
+
+Nessun binario o modello LLM locale è incluso nei pacchetti di OmniMCP-Studio:
+- llama.cpp (ggml-org/llama.cpp) — MIT
+- Ollama (ollama/ollama) — MIT
+- vLLM (vllm-project/vllm) — Apache-2.0
+- Modelli GGUF (es. LFM2.5-Embedding, LFM3, Qwen2.5): soggetti alle rispettive
+  licenze sulla pagina Hugging Face di origine.

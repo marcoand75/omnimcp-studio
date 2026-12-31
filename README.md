@@ -11,9 +11,9 @@ diagnostics and live log.
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows-lightgrey.svg)](#)
-[![Release](https://img.shields.io/badge/Release-v1.1.0-green.svg)](https://github.com/marcoand75/omnimcp-studio/releases)
+[![Release](https://img.shields.io/badge/Release-v1.2.0-green.svg)](https://github.com/marcoand75/omnimcp-studio/releases)
 [![Website](https://img.shields.io/badge/Site-GitHub%20Pages-orange.svg)](https://marcoand75.github.io/omnimcp-studio/)
-[![Core Engine](https://img.shields.io/badge/Engine-omnimcp--engine-teal.svg)](https://github.com/marcoand75/omnimcp-engine)
+[![Core Engine](https://img.shields.io/badge/Engine-v0.3.0-teal.svg)](https://github.com/marcoand75/omnimcp-engine)
 
 **[Italiano](#italiano)** · **[English](#english)** · **[Sito / Site](https://marcoand75.github.io/omnimcp-studio/)** · **[OmniMCP Engine](https://marcoand75.github.io/omnimcp-engine/)**
 
@@ -44,23 +44,36 @@ server MCP, si indicizzano i tool e si monitora il servizio.
 Autore: **Marco Andreacchio** ([marcoand75](https://github.com/marcoand75),
 marcoand75@gmail.com) — sito progetto: [marcoand75.github.io/omnimcp-studio](https://marcoand75.github.io/omnimcp-studio/) · altri progetti su [marcoand75.github.io](https://marcoand75.github.io/).
 
+<p align="center">
+  <img src="site/assets/img/ui-dashboard-dark.jpg" alt="OmniMCP-Studio Dashboard (Dark)" width="49%" />
+  <img src="site/assets/img/ui-dashboard-light.jpg" alt="OmniMCP-Studio Dashboard (Light)" width="49%" />
+</p>
+
 ### Funzionalità
 
-- **Dashboard**: stato del servizio, azioni rapide, indicatori (server attivi,
-  ignorati, configurati, indicizzati, tool, vettori, errori), grafici,
-  **statistiche per ogni server** (stato, tipo, tool indicizzati, operazioni
-  eseguite, target) e tabella delle operazioni della sessione con dettaglio,
-  esito e durata.
-- **Server MCP**: ricerca, attivazione/disattivazione, tool indicizzati per
-  server, indicizzazione e ricostruzione del singolo server.
+- **Dashboard**: barra di stato hero, 6 KPI, **3 grafici `QtCharts`** (chiamate
+  per server, serie oraria 24h, errori/successi), **statistiche per ogni server**
+  (tabella a 8 colonne), tool più usati, attività live e pannello dettaglio, con
+  polling HTTP `GET /health` + `GET /stats` e fallback offline `usage_stats.json`.
+- **Server MCP**: ricerca, attivazione/disattivazione, statistiche a 8 colonne da
+  cache (senza bloccare Qdrant), indicizzazione e ricostruzione del singolo server.
 - **Configurazione**: editor di `mcp-servers.json`, `.env`, `mcp-servers.env`
-  con validazione, backup `.bak` e formattazione JSON.
+  con validazione, indicatore `*` modifiche non salvate, conferma scarto,
+  backup `.bak` e formattazione JSON.
 - **Operazioni**: ambiente (`uv sync`), indice (indicizza / ricostruisci /
-  elimina), server (avvia / ferma), diagnostica e apertura cartelle.
-- **Log**: console live con filtri testo/livello, scorrimento automatico, salvataggio.
-- **Impostazioni**: lingua, tema chiaro/scuro, cartella deployment,
-  trasporto/host/porta, intervallo di aggiornamento, riduci a icona,
-  **avvio del servizio automatico o manuale**.
+  elimina), server (avvia / ferma / riavvia con `--skip-index` rapido),
+  diagnostica (`OMNIMCP_AUTH_TOKEN` e `/health`) e apertura cartelle.
+- **Log**: ring buffer (`deque(maxlen=10000)`), filtri testo/categoria/livello,
+  contatori live, zoom carattere (`A-`/`A+`), copia righe visibili, scorrimento
+  automatico e salvataggio.
+- **Impostazioni**: lingua, tema chiaro/scuro, cartella deployment, modalità
+  **Locale / LAN / Personalizzato** (default sicuro `127.0.0.1`), token API
+  opzionale (`OMNIMCP_AUTH_TOKEN` Mostra/Genera in `.env`), comportamento alla
+  chiusura (*Chiedi / Tray / Esci*), test connessione live e **avvio automatico o
+  manuale**.
+- **Tray icon di stato, istanza singola e aggiornamenti**: icona con pallino di
+  stato dinamico, menu contestuale completo, guardia `QLocalServer` (niente
+  istanze duplicate) e voce *Aiuto → Controlla aggiornamenti…* su GitHub Releases.
 - **Primo avvio guidato**: pagina di controllo dei prerequisiti e wizard di
   configurazione dell'ambiente (vedi sotto).
 
@@ -181,6 +194,10 @@ tag (il workflow costruisce e pubblica gli artefatti).
 | Sviluppo / Development | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | [docs/en/DEVELOPMENT.md](docs/en/DEVELOPMENT.md) |
 | Problemi / Troubleshooting | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | [docs/en/TROUBLESHOOTING.md](docs/en/TROUBLESHOOTING.md) |
 | Release | [docs/RELEASE.md](docs/RELEASE.md) | [docs/en/RELEASE.md](docs/en/RELEASE.md) |
+| Note di rilascio / Release notes | [docs/RELEASE_NOTES/1.2.0.md](docs/RELEASE_NOTES/1.2.0.md) | [docs/RELEASE_NOTES/1.2.0.md](docs/RELEASE_NOTES/1.2.0.md) |
+| Sicurezza / Security | [SECURITY.md](SECURITY.md) | [SECURITY.md](SECURITY.md) |
+| Contribuzione / Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Terze parti / Third-party notices | [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) | [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) |
 | Regole per agenti / Agent rules | [AGENTS.md](AGENTS.md) | [AGENTS.md](AGENTS.md) |
 
 ### Licenza
@@ -207,20 +224,27 @@ marcoand75@gmail.com) — project website: [marcoand75.github.io/omnimcp-studio]
 
 ### Features
 
-- **Dashboard**: service status, quick actions, indicators (active, ignored,
-  configured and indexed servers, tools, vectors, errors), charts,
-  **per-server statistics** (state, type, indexed tools, executed operations,
-  target) and a session operations table with detail, outcome and duration.
-- **MCP servers**: search, enable/disable, indexed tools per server, single-server
-  indexing and rebuild.
+- **Dashboard**: hero status bar, 6 KPIs, **3 `QtCharts` charts** (calls per
+  server, 24h hourly series, success/error split), **per-server statistics**
+  (8-column table), top tools, live activity and detail panel powered by HTTP
+  `GET /health` + `GET /stats` polling with offline `usage_stats.json` fallback.
+- **MCP servers**: search, enable/disable, cached 8-column stats (never blocking
+  Qdrant), single-server indexing and rebuild.
 - **Configuration**: editor for `mcp-servers.json`, `.env`, `mcp-servers.env`
-  with validation, `.bak` backups and JSON formatting.
+  with validation, unsaved `*` marker, discard confirmation, `.bak` backups and
+  JSON formatting.
 - **Operations**: environment (`uv sync`), index (index / rebuild / delete),
-  server (start / stop), diagnostics and folder shortcuts.
-- **Log**: live console with text/level filters, auto-scroll and save.
-- **Settings**: language, light/dark theme, deployment folder,
-  transport/host/port, refresh interval, minimize to tray,
-  **automatic or manual service start**.
+  server (start / stop / restart with fast `--skip-index`), diagnostics
+  (`OMNIMCP_AUTH_TOKEN` and `/health`) and folder shortcuts.
+- **Log**: ring buffer (`deque(maxlen=10000)`), text/category/level filters, live
+  counters, font zoom (`A-`/`A+`), copy visible lines, auto-scroll and save.
+- **Settings**: language, light/dark theme, deployment folder, **Local / LAN /
+  Custom** mode (secure `127.0.0.1` default), optional API token
+  (`OMNIMCP_AUTH_TOKEN` Show/Generate in `.env`), close behavior (*Ask / Tray /
+  Exit*), live connection test and **automatic or manual service start**.
+- **Status tray icon, single instance & updates**: dynamic corner status dot,
+  full context menu, `QLocalServer` single-instance guard (no duplicate windows)
+  and *Help → Check for updates…* via GitHub Releases.
 - **Guided first run**: prerequisite check page and environment setup wizard
   (see below).
 
@@ -340,6 +364,10 @@ tag (the workflow builds and publishes the artifacts).
 | Development | [docs/en/DEVELOPMENT.md](docs/en/DEVELOPMENT.md) | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) |
 | Troubleshooting | [docs/en/TROUBLESHOOTING.md](docs/en/TROUBLESHOOTING.md) | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) |
 | Release | [docs/en/RELEASE.md](docs/en/RELEASE.md) | [docs/RELEASE.md](docs/RELEASE.md) |
+| Release notes | [docs/RELEASE_NOTES/1.2.0.md](docs/RELEASE_NOTES/1.2.0.md) | [docs/RELEASE_NOTES/1.2.0.md](docs/RELEASE_NOTES/1.2.0.md) |
+| Security | [SECURITY.md](SECURITY.md) | [SECURITY.md](SECURITY.md) |
+| Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Third-party notices | [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) | [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) |
 | Agent rules | [AGENTS.md](AGENTS.md) | [AGENTS.md](AGENTS.md) |
 
 ### License

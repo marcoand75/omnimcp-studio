@@ -42,7 +42,7 @@ def state_dir() -> Path:
 class AppPaths:
     omnimcp_dir: str = _default_deployment()
     transport: str = "http"
-    host: str = "0.0.0.0"
+    host: str = "127.0.0.1"
     port: int = 18000
     theme: str = "light"
     language: str = "it"

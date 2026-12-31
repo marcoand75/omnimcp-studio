@@ -312,6 +312,18 @@ def main() -> int:
     reloaded_paths = AppPaths().load_state()
     check("close_behavior=exit persisted without enabling tray", reloaded_paths.close_behavior == "exit" and reloaded_paths.close_to_tray is False)
 
+    # updater, attribution & secure defaults
+    from omnimcp_studio import updater as updater_module
+    check("default host is loopback 127.0.0.1", AppPaths().host == "127.0.0.1")
+    check("updater semver compares newer version", updater_module.is_newer_version("1.3.0", "1.2.0") is True)
+    check("updater semver rejects equal version", updater_module.is_newer_version("1.2.0", "1.2.0") is False)
+    check("updater semver rejects prerelease against final", updater_module.is_newer_version("1.2.0-rc.1", "1.2.0") is False)
+    for lang in ("it", "en"):
+        i18n.translator.set_language(lang)
+        about_text = i18n.tr("about.body")
+        check(f"about credits author & upstream ({lang})", "Marco Andreacchio" in about_text and "Ibrahima BA" in about_text)
+    i18n.translator.set_language("it")
+
     # 7. i18n completo, editor, segmented radio e layout split ---------------
     check("i18n IT/EN key parity",
           set(i18n.STRINGS["it"].keys()) == set(i18n.STRINGS["en"].keys()))

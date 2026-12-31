@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentazione / Documentation
+    url: https://marcoand75.github.io/omnimcp-studio/
+    about: Sito ufficiale, guide e screenshot bilingue (IT/EN)
+  - name: OmniMCP Engine
+    url: https://github.com/marcoand75/omnimcp-engine/issues
+    about: Segnala problemi del motore semantico / router MCP

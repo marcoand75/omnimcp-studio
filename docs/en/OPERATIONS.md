@@ -28,8 +28,18 @@ deletes `qdrant_data`, re-indexes).
 
 ```bat
 scripts\start-http.bat                       :: HTTP su 0.0.0.0:18000
+omnimcp.exe serve --config-path mcp-servers.json --transport http --skip-index
 omnimcp.exe serve --config-path mcp-servers.json --transport stdio
 ```
+
+> **Fast startup (`--skip-index`)**: when Qdrant is already populated, Studio
+> launches the server with `--skip-index` (or `SKIP_INDEX_ON_SERVE=true`). The
+> persistent `index_cache.json` also skips LLM description calls for unchanged
+> tools during `omnimcp index`.
+>
+> **Windows Firewall (LAN only)**: when switching to **LAN** mode (`0.0.0.0`),
+> allow inbound TCP `18000` on the *Private* Windows Defender Firewall profile
+> and set `OMNIMCP_AUTH_TOKEN` in Settings.
 
 On startup the server:
 1. opens the index (exclusive lock on `qdrant_data`);

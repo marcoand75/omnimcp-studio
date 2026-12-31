@@ -1,6 +1,6 @@
 # OmniMCP-Studio — Static Project Site
 
-Sito statico bilingue (`IT` / `EN`) per [OmniMCP-Studio](https://github.com/marcoand75/omnimcp-studio), costruito senza step di build secondo [`SITE_STANDARD.md`](SITE_STANDARD.md) (v2.0) ed allineato all'ecosistema [`marcoand75.github.io`](https://marcoand75.github.io/).
+Sito statico bilingue (`IT` / `EN`) per [OmniMCP-Studio](https://github.com/marcoand75/omnimcp-studio), costruito senza step di build secondo [`SITE_STANDARD.md`](SITE_STANDARD.md) (v2.1) ed allineato all'ecosistema [`marcoand75.github.io`](https://marcoand75.github.io/).
 
 ## Pagine
 
@@ -8,7 +8,7 @@ Sito statico bilingue (`IT` / `EN`) per [OmniMCP-Studio](https://github.com/marc
 - `interface.html` — Galleria filtrabile Dark/Light (10 screenshot reali), token Design System e widget riutilizzabili
 - `architecture.html` — Diagramma vettoriale interattivo a 5 livelli, Runner `QProcess`, telemetria Qdrant-free e lock singolo HTTP
 - `setup.html` — 7 controlli prerequisiti, wizard 5 passi, 3 fasce modelli locali (`llama.cpp` / `Ollama` / `vLLM`), segreti `{env:VAR}` e PyInstaller
-- `releases.html` — Derivazione da `milkymap/omnimcp` e `marcoand75/omnimcp-engine`, roadmap v1.1.0, smoke test offscreen e workflow SemVer
+- `releases.html` — Derivazione da `milkymap/omnimcp` e `marcoand75/omnimcp-engine` (`v0.3.0`), roadmap `v1.2.0`, smoke test offscreen e workflow SemVer
 - `404.html` — Pagina errore personalizzata
 
 ## Anteprima locale & controlli

@@ -14,6 +14,40 @@ traduzione inglese annidata).
 Entries in the unreleased section are bilingual (Italian with a nested English
 translation).
 
+## [1.2.0] - 2026-12-31
+
+### Aggiunto / Added
+- **Dashboard completamente ridisegnata** (`ui/dashboard.py`, `ui/widgets.py`, `monitor.py`): hero bar, 6 KPI, 3 grafici `QtCharts` (chiamate per server, serie oraria 24h, distribuzione errori/successi), tabella per-MCP a 8 colonne, classifica tool più usati, scheda attività, pannello dettaglio server e lettore offline `usage_stats.json` combinato con polling HTTP live `GET /health` + `GET /stats` (`StatusPoller`).
+  - *EN:* **Redesigned Dashboard** (`ui/dashboard.py`, `ui/widgets.py`, `monitor.py`): hero bar, 6 KPIs, 3 `QtCharts` charts (calls per server, 24h hourly series, error/success split), 8-column per-MCP table, top tools ranking, activity tab, server detail panel, and offline `usage_stats.json` fallback combined with non-blocking HTTP `GET /health` + `GET /stats` polling (`StatusPoller`).
+- **Impostazioni rete e sicurezza semplificate** (`ui/settings_view.py`, `config.py`): modalità accesso **Locale / LAN / Personalizzato**, gestione token API opzionale (`OMNIMCP_AUTH_TOKEN` con Mostra/Genera salvato solo in `.env`), comportamento alla chiusura (`ask` / `tray` / `exit`), stato connessione live con pulsante *Test*, URL locali/LAN e snippet pronti per OpenCode, Claude/Cursor e `curl`.
+  - *EN:* **Simplified network & security settings** (`ui/settings_view.py`, `config.py`): **Local / LAN / Custom** access mode, optional API token (`OMNIMCP_AUTH_TOKEN` with Show/Generate saved only in `.env`), close behavior (`ask` / `tray` / `exit`), live connection status with *Test* button, local/LAN URLs, and ready-to-copy snippets for OpenCode, Claude/Cursor, and `curl`.
+- **Tray icon di stato e finestra singola** (`icon.py`, `app.py`): pallino di stato dinamico nell'angolo dell'icona (in esecuzione / esterno / avvio / errore / fermo), menu contestuale completo (mostra/nascondi, avvia/ferma/riavvia, copia URL, esci), guardia di istanza singola tramite `QLocalServer` / `QLocalSocket` (risveglia la finestra nascosta nella tray invece di duplicare processi) e gestione solo clic singolo (`Trigger`).
+  - *EN:* **Status-dot tray icon & single-instance guard** (`icon.py`, `app.py`): dynamic corner status dot (running / external / working / error / stopped), full context menu (show/hide, start/stop/restart, copy URL, quit), `QLocalServer` / `QLocalSocket` single-instance guard (wakes the tray-hidden window instead of duplicating processes), and single-click (`Trigger`) handling only.
+- **Controllo aggiornamenti e attribuzioni in app** (`updater.py`, `app.py`, `i18n.py`): menu *Aiuto* arricchito (Sito/Documentazione, Repository, Release, OmniMCP Engine, Controlla aggiornamenti via GitHub API senza dipendenze extra) e finestra *Informazioni* HTML cliccabile con crediti completi (Marco Andreacchio / `marcoand75`, OmniMCP Engine, upstream `milkymap/omnimcp` © Ibrahima BA, MIT).
+  - *EN:* **In-app update checker & visible attributions** (`updater.py`, `app.py`, `i18n.py`): enriched *Help* menu (Website/Docs, Repository, Releases, OmniMCP Engine, Check for updates via stdlib GitHub API) and rich clickable *About* dialog with full credits (Marco Andreacchio / `marcoand75`, OmniMCP Engine, upstream `milkymap/omnimcp` © Ibrahima BA, MIT).
+- **Miglioramenti viste operative** (`ui/logs_view.py`, `ui/servers_view.py`, `ui/config_editor.py`, `ui/operations_view.py`, `doctor.py`, `runner.py`): ring buffer `deque(maxlen=10000)` con filtri categoria/livello, contatori live, `A-`/`A+` e copia visibili; tabella server a 8 colonne senza bloccare Qdrant; indicatore `*` per file non salvati e conferma scarto; pulsante *Riavvia*; avvio con `--skip-index` quando l'indice esiste; controlli `OMNIMCP_AUTH_TOKEN` e `/health` in `doctor.py`.
+  - *EN:* **Operational view improvements** (`ui/logs_view.py`, `ui/servers_view.py`, `ui/config_editor.py`, `ui/operations_view.py`, `doctor.py`, `runner.py`): `deque(maxlen=10000)` log buffer with category/level filters, live counters, `A-`/`A+`, and copy visible; non-blocking 8-column servers table; dirty `*` indicator and discard confirmation; *Restart* action; default `--skip-index` startup when index exists; `OMNIMCP_AUTH_TOKEN` and `/health` checks in `doctor.py`.
+- **Motore sincronizzato `omnimcp-engine v0.3.0`** (`vendor/omnimcp/`): include `index_cache.py`, `usage.py`, `/health`, `/stats`, `OMNIMCP_AUTH_TOKEN`, `--skip-index`, timeout ZMQ, fix `CancelledError` Python 3.12+ e `vendor/omnimcp/NOTICE.md`.
+  - *EN:* **Synced `omnimcp-engine v0.3.0`** (`vendor/omnimcp/`): includes `index_cache.py`, `usage.py`, `/health`, `/stats`, `OMNIMCP_AUTH_TOKEN`, `--skip-index`, ZMQ safety timeout, Python 3.12+ `CancelledError` fix, and `vendor/omnimcp/NOTICE.md`.
+- **Governance, installer e distribuzione** (`THIRD-PARTY-NOTICES.txt`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.github/`, `packaging/installer/OmniMCP-Studio.iss`, `packaging/version_info.txt`, `scripts/build-installer.ps1`, `docs/RELEASE_NOTES/1.2.0.md`): template Issue/PR, `dependabot.yml`, script Inno Setup 6, metadati versione EXE Windows e licenze MIT copiate accanto all'eseguibile.
+  - *EN:* **Governance, installer & distribution** (`THIRD-PARTY-NOTICES.txt`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.github/`, `packaging/installer/OmniMCP-Studio.iss`, `packaging/version_info.txt`, `scripts/build-installer.ps1`, `docs/RELEASE_NOTES/1.2.0.md`): Issue/PR templates, `dependabot.yml`, Inno Setup 6 installer script, Windows EXE version resource, and MIT notices bundled next to the executable.
+
+### Modificato / Changed
+- **Host predefinito sicuro (`config.py`)**: allineato il default di `AppPaths.host` a `127.0.0.1` (coerente con `reset_to_defaults()` e la documentazione); la modalità LAN resta attivabile con un clic dalle Impostazioni.
+  - *EN:* **Secure default host (`config.py`)**: aligned `AppPaths.host` default to `127.0.0.1` (matching `reset_to_defaults()` and docs); LAN mode remains a single click away in Settings.
+- **Testo `close.remember` (`i18n.py`)**: chiarito in *"Ricorda la mia scelta"* / *"Remember my choice"* (vale sia per *Esci* sia per *Riduci a icona*).
+  - *EN:* **Clearer `close.remember` label (`i18n.py`)**: updated to *"Remember my choice"* (applies to both *Exit* and *Minimize to tray*).
+- **Sito progetto (`site/`)**: screenshot rigenerati dalla GUI `v1.2.0` (temi Scuro e Chiaro), statistiche aggiornate (`stats.js`), standard `SITE_STANDARD.md` v2.1, fix ramo `master` in `site.config.json`.
+  - *EN:* **Project site (`site/`)**: refreshed screenshots captured from the `v1.2.0` UI (Dark and Light), updated metrics (`stats.js`), `SITE_STANDARD.md` v2.1, and `master` branch note fix in `site.config.json`.
+
+### Corretto / Fixed
+- **Crash/blocchi indicizzazione & avvio server**: propagazione completa delle correzioni di `omnimcp-engine v0.3.0` (`CancelledError`, timeout ZMQ, `isError=True`, `list_running_servers()`).
+  - *EN:* **Indexing & server startup fixes**: integrated all `omnimcp-engine v0.3.0` fixes (`CancelledError`, ZMQ timeout, `isError=True`, `list_running_servers()`).
+- **Doppie icone / istanze duplicate**: risolto tramite `QLocalServer` single-instance e gestione del solo clic singolo sulla tray icon.
+  - *EN:* **Duplicate tray icons / instances**: prevented via `QLocalServer` single-instance guard and single-click-only tray activation.
+- **Workflow GitHub Pages (`pages.yml`)**: corretto `type:` -> `types:` nel trigger `pull_request`.
+  - *EN:* **GitHub Pages workflow (`pages.yml`)**: fixed `type:` -> `types:` in `pull_request` trigger.
+
 ## [1.1.0] - 2026-12-11
 
 ### Aggiunto / Added

@@ -24,8 +24,21 @@ from ..config import AppPaths
 from .widgets import SegmentedGroup
 
 MAX_LOG_LINES = 10000
-ERROR_TOKENS = (" ERROR ", "| ERROR", "Traceback", "Exception", "ERRORE", "failed", "Failed")
-WARN_TOKENS = ("WARNING", "| WARNING", "warning", "Skipping", "!!")
+ERROR_TOKENS = ("[ERROR]", " ERROR ", "| ERROR", "Traceback", "Exception", "ERRORE", "failed", "Failed")
+WARN_TOKENS = ("[WARNING]", "[WARN]", "WARNING", "| WARNING", "warning", "!!")
+
+
+def _is_error(text: str) -> bool:
+    return any(t in text for t in ERROR_TOKENS)
+
+
+def _is_warn(text: str) -> bool:
+    if _is_error(text):
+        return False
+    if any(t in text for t in WARN_TOKENS):
+        return True
+    # Only flag "Skipping" as warning when it is not a normal --skip-index INFO line.
+    return "Skipping" in text and "Skipping startup indexing" not in text
 
 
 def _classify_category(text: str) -> str:
@@ -92,11 +105,13 @@ class LogsView(QWidget):
 
         self.font_minus = QPushButton("A-")
         self.font_minus.setObjectName("flat")
-        self.font_minus.setFixedWidth(36)
+        self.font_minus.setFixedWidth(40)
+        self.font_minus.setStyleSheet("padding: 0 4px;")
         self.font_minus.clicked.connect(lambda: self._change_font(-1))
         self.font_plus = QPushButton("A+")
         self.font_plus.setObjectName("flat")
-        self.font_plus.setFixedWidth(36)
+        self.font_plus.setFixedWidth(40)
+        self.font_plus.setStyleSheet("padding: 0 4px;")
         self.font_plus.clicked.connect(lambda: self._change_font(1))
         actions.addWidget(self.font_minus)
         actions.addWidget(self.font_plus)
@@ -176,14 +191,14 @@ class LogsView(QWidget):
             return
         if len(self.all_lines) == MAX_LOG_LINES:
             dropped = self.all_lines[0]
-            if any(t in dropped for t in ERROR_TOKENS):
+            if _is_error(dropped):
                 self._error_count = max(0, self._error_count - 1)
-            elif any(t in dropped for t in WARN_TOKENS):
+            elif _is_warn(dropped):
                 self._warn_count = max(0, self._warn_count - 1)
         self.all_lines.append(text)
-        if any(t in text for t in ERROR_TOKENS):
+        if _is_error(text):
             self._error_count += 1
-        elif any(t in text for t in WARN_TOKENS):
+        elif _is_warn(text):
             self._warn_count += 1
         self._update_counters()
 
@@ -201,9 +216,9 @@ class LogsView(QWidget):
     def _format_for(self, text: str) -> QTextCharFormat:
         fmt = QTextCharFormat()
         t = theme.tokens()
-        if any(token in text for token in ERROR_TOKENS):
+        if _is_error(text):
             fmt.setForeground(QColor(t["danger"]))
-        elif any(token in text for token in WARN_TOKENS):
+        elif _is_warn(text):
             fmt.setForeground(QColor(t["warn"]))
         elif "Tool call [" in text and "] ok" in text:
             fmt.setForeground(QColor(t["success"]))
@@ -220,11 +235,11 @@ class LogsView(QWidget):
             return False
         level = self._level()
         if level == "error":
-            return any(token in text for token in ERROR_TOKENS)
+            return _is_error(text)
         if level == "warn":
-            return any(token in text for token in WARN_TOKENS) or any(token in text for token in ERROR_TOKENS)
+            return _is_warn(text) or _is_error(text)
         if level == "info":
-            return not any(token in text for token in ERROR_TOKENS + WARN_TOKENS)
+            return not _is_error(text) and not _is_warn(text)
         return True
 
     def _sync_empty_state(self) -> None:

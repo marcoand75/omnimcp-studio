@@ -20,7 +20,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "splash.step.engine": "Verifica ambiente OmniMCP",
         "splash.step.mcp": "Lettura configurazione MCP",
         "splash.step.ui": "Preparazione interfaccia",
-        "splash.footer": "versione {version}  •  MIT  •  derivato da OmniMCP",
+        "splash.footer": "versione {version}  •  MIT  •  marcoand75  •  derivato da OmniMCP (© Ibrahima BA)",
 
         "tab.dashboard": "Dashboard",
         "tab.servers": "Server MCP",
@@ -45,6 +45,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "menu.theme.dark": "Scuro",
         "menu.language": "Lingua",
         "menu.help": "Aiuto",
+        "menu.docs": "Sito e documentazione…",
+        "menu.repo": "Repository GitHub…",
+        "menu.releases": "Release su GitHub…",
+        "menu.engine": "OmniMCP Engine…",
+        "menu.check_updates": "Controlla aggiornamenti…",
         "menu.about": "Informazioni",
 
         "dash.state": "Stato servizio",
@@ -402,14 +407,31 @@ STRINGS: dict[str, dict[str, str]] = {
         "close.exit": "Esci dall'app",
         "close.tray": "Riduci a icona",
         "close.cancel": "Annulla",
-        "close.remember": "Non chiedere più (riduci a icona)",
+        "close.remember": "Ricorda la mia scelta",
 
         "about.title": "Informazioni",
         "about.body": (
             "<b>OmniMCP-Studio</b> v{version}<br>"
-            "Interfaccia di gestione per OmniMCP, router MCP semantico.<br><br>"
-            "Derivato da <b>OmniMCP</b> © Ibrahima BA — licenza MIT (vedi NOTICE.md)."
+            "Interfaccia desktop Windows (PySide6) per <b>OmniMCP Engine</b>, "
+            "il router MCP semantico.<br><br>"
+            "Autore: <b>Marco Andreacchio</b> "
+            "(<a href='https://github.com/marcoand75'>marcoand75</a> · "
+            "marcoand75@gmail.com)<br>"
+            "Sito e guide: <a href='{site}'>{site}</a><br>"
+            "Repository: <a href='{repo}'>marcoand75/omnimcp-studio</a> · "
+            "<a href='{repo}/releases'>Releases</a><br>"
+            "Motore: <a href='{engine}'>marcoand75/omnimcp-engine</a><br><br>"
+            "Derivato da <a href='{upstream}'><b>OmniMCP</b></a> © 2025 Ibrahima BA — "
+            "licenza <b>MIT</b> (vedi <code>LICENSE</code>, <code>NOTICE.md</code> e "
+            "<code>THIRD-PARTY-NOTICES.txt</code>)."
         ),
+
+        "upd.title": "Aggiornamenti",
+        "upd.checking": "Controllo aggiornamenti su GitHub…",
+        "upd.available": "È disponibile la nuova versione <b>v{latest}</b> (attuale: v{current}).",
+        "upd.up_to_date": "OmniMCP-Studio è già aggiornato (v{current}).",
+        "upd.error": "Impossibile controllare gli aggiornamenti:\n{error}",
+        "upd.open_release": "Apri pagina Release",
 
         "run.busy": "Un'operazione è già in corso.",
         "run.ok": "Operazione completata.",
@@ -600,7 +622,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "splash.step.engine": "Checking OmniMCP environment",
         "splash.step.mcp": "Reading MCP configuration",
         "splash.step.ui": "Preparing interface",
-        "splash.footer": "version {version}  •  MIT  •  derived from OmniMCP",
+        "splash.footer": "version {version}  •  MIT  •  marcoand75  •  derived from OmniMCP (© Ibrahima BA)",
 
         "tab.dashboard": "Dashboard",
         "tab.servers": "MCP servers",
@@ -625,6 +647,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "menu.theme.dark": "Dark",
         "menu.language": "Language",
         "menu.help": "Help",
+        "menu.docs": "Website & documentation…",
+        "menu.repo": "GitHub repository…",
+        "menu.releases": "GitHub releases…",
+        "menu.engine": "OmniMCP Engine…",
+        "menu.check_updates": "Check for updates…",
         "menu.about": "About",
 
         "dash.state": "Service status",
@@ -983,14 +1010,31 @@ STRINGS: dict[str, dict[str, str]] = {
         "close.exit": "Exit app",
         "close.tray": "Minimize to tray",
         "close.cancel": "Cancel",
-        "close.remember": "Do not ask again (minimize to tray)",
+        "close.remember": "Remember my choice",
 
         "about.title": "About",
         "about.body": (
             "<b>OmniMCP-Studio</b> v{version}<br>"
-            "Control interface for OmniMCP, the semantic MCP router.<br><br>"
-            "Derived from <b>OmniMCP</b> © Ibrahima BA — MIT license (see NOTICE.md)."
+            "Windows desktop UI (PySide6) for <b>OmniMCP Engine</b>, "
+            "the semantic MCP router.<br><br>"
+            "Author: <b>Marco Andreacchio</b> "
+            "(<a href='https://github.com/marcoand75'>marcoand75</a> · "
+            "marcoand75@gmail.com)<br>"
+            "Website & docs: <a href='{site}'>{site}</a><br>"
+            "Repository: <a href='{repo}'>marcoand75/omnimcp-studio</a> · "
+            "<a href='{repo}/releases'>Releases</a><br>"
+            "Engine: <a href='{engine}'>marcoand75/omnimcp-engine</a><br><br>"
+            "Derived from <a href='{upstream}'><b>OmniMCP</b></a> © 2025 Ibrahima BA — "
+            "<b>MIT</b> license (see <code>LICENSE</code>, <code>NOTICE.md</code> and "
+            "<code>THIRD-PARTY-NOTICES.txt</code>)."
         ),
+
+        "upd.title": "Updates",
+        "upd.checking": "Checking GitHub for updates…",
+        "upd.available": "A new version <b>v{latest}</b> is available (current: v{current}).",
+        "upd.up_to_date": "OmniMCP-Studio is up to date (v{current}).",
+        "upd.error": "Could not check for updates:\n{error}",
+        "upd.open_release": "Open Release page",
 
         "run.busy": "Another operation is already running.",
         "run.ok": "Operation completed.",

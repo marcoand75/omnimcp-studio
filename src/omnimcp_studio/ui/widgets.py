@@ -667,7 +667,10 @@ def make_bar_chart(
         chart.setTitle(title)
     chart.legend().setVisible(False)
 
-    names = list(data.keys()) or ["-"]
+    names = [
+        (name if len(name) <= 14 else name[:13] + "…")
+        for name in (list(data.keys()) or ["-"])
+    ]
     values = [float(v) for v in data.values()] or [0.0]
     series = QHorizontalBarSeries() if horizontal else QBarSeries()
     bar_set = QBarSet(series_label or i18n.tr("dash.col.calls"))
@@ -684,6 +687,9 @@ def make_bar_chart(
     axis_cat.setLabelsColor(QColor(palette["muted"]))
     axis_cat.setLabelsFont(theme.sans_font(8))
     axis_cat.setGridLineVisible(False)
+    if horizontal:
+        axis_cat.setTruncateLabels(False)
+        chart.setMargins(QMargins(4, 4, 14, 4))
 
     axis_val = QValueAxis()
     max_val = max(values) if values else 1.0
@@ -776,17 +782,19 @@ def make_pie_chart(data: dict[str, float], theme_name: str | None = None, *, tit
     palette = theme.chart_palette(theme_name)
     chart = QChart()
     _apply_chart_style(chart, palette)
-    chart.setTitle(title or i18n.tr("dash.chart.share"))
+    if title:
+        chart.setTitle(title)
     chart.legend().setVisible(True)
-    chart.legend().setAlignment(Qt.AlignmentFlag.AlignBottom)
+    chart.legend().setAlignment(Qt.AlignmentFlag.AlignRight)
+    chart.legend().setFont(theme.sans_font(8))
 
     series = QPieSeries()
-    series.setHoleSize(0.5)
+    series.setHoleSize(0.55)
     positive = [(name, value) for name, value in data.items() if value]
     if not positive:
         positive = [("-", 1)]
     for name, value in positive:
-        series.append(name, value)
+        series.append(f"{name} ({int(value)})", value)
     for index, slice_ in enumerate(series.slices()):
         slice_.setColor(QColor(palette["series"][index % len(palette["series"])]))
         slice_.setBorderColor(QColor(palette["background"]))

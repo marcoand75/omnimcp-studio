@@ -28,13 +28,13 @@
   <text x="82" y="198" font-family="Cascadia Mono, Consolas, monospace" font-size="11.5" fill="#37d4a0">Runner + LogBus + CodeEditor</text>
   <rect x="340" y="102" width="236" height="128" rx="12" fill="#0f0c18" stroke="#38bdf8" stroke-width="1.5"/>
   <text x="360" y="136" font-family="Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#ece9f5">OmniMCP Engine</text>
-  <text x="360" y="160" font-family="Cascadia Mono, Consolas, monospace" font-size="11.5" fill="#38bdf8">http://0.0.0.0:18000/mcp</text>
-  <text x="360" y="186" font-family="Cascadia Mono, Consolas, monospace" font-size="11.5" fill="#bdb6d0">semantic_router · Qdrant · ZMQ</text>
-  <text x="360" y="208" font-family="Cascadia Mono, Consolas, monospace" font-size="11" fill="#8b81a3">Multi-client HTTP / stdio</text>
+  <text x="360" y="160" font-family="Cascadia Mono, Consolas, monospace" font-size="11.5" fill="#38bdf8">http://127.0.0.1:18000/mcp</text>
+  <text x="360" y="186" font-family="Cascadia Mono, Consolas, monospace" font-size="11.5" fill="#bdb6d0">/health · /stats · index_cache</text>
+  <text x="360" y="208" font-family="Cascadia Mono, Consolas, monospace" font-size="11" fill="#8b81a3">Engine v0.3.0 · Auth Token</text>
   <line x1="312" y1="166" x2="340" y2="166" stroke="#ffa940" stroke-width="2"/>
   <rect x="64" y="256" width="512" height="120" rx="12" fill="#0f0c18" stroke="#272136" stroke-width="1.5"/>
   <text x="84" y="286" font-family="Cascadia Mono, Consolas, monospace" font-size="12" font-weight="700" fill="#37d4a0">LOCAL MODELS &amp; WORKFLOW</text>
   <text x="84" y="314" font-family="Cascadia Mono, Consolas, monospace" font-size="12" fill="#ece9f5">1. PrereqCheck (7) → SetupWizard (5 steps)</text>
   <text x="84" y="336" font-family="Cascadia Mono, Consolas, monospace" font-size="12" fill="#bdb6d0">2. llama.cpp (:8081/:8082) · Ollama · vLLM · OpenAI</text>
-  <text x="84" y="358" font-family="Cascadia Mono, Consolas, monospace" font-size="12" fill="#8b81a3">3. PyInstaller EXE · SemVer Releases · Headless Smoke</text>
+  <text x="84" y="358" font-family="Cascadia Mono, Consolas, monospace" font-size="12" fill="#8b81a3">3. v1.2.0 · QtCharts · Status Tray · PyInstaller · MIT</text>
 </svg>

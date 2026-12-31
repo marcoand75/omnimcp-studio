@@ -6,8 +6,8 @@ import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QAction, QGuiApplication
+from PySide6.QtCore import Qt, QTimer, QUrl
+from PySide6.QtGui import QAction, QDesktopServices, QGuiApplication
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (
     QApplication,
@@ -25,13 +25,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import __version__, i18n, theme
+from . import __engine_url__, __repo_url__, __site_url__, __upstream_url__, __version__, i18n, theme
 from . import icon as icon_module
 from .bus import LogBus
 from .config import AppPaths
 from .firstrun import check_prerequisites, needs_setup, report
 from .monitor import StatusPoller, client_config_snippets, display_urls, read_local_usage_stats
 from .runner import Runner
+from .updater import UpdateChecker, UpdateInfo
 from .ui.config_editor import ConfigEditorView
 from .ui.dashboard import DashboardView
 from .ui.first_run import PrereqPage, SetupWizard
@@ -61,6 +62,9 @@ class MainWindow(QMainWindow):
         self._last_stats: dict | None = read_local_usage_stats(paths)
         self._last_probe: dict | None = None
         self._poller = StatusPoller(paths, interval_seconds=5, parent=self)
+        self._updater = UpdateChecker(__version__, parent=self)
+        self._updater.checked.connect(self._on_update_checked)
+        self._updater.failed.connect(self._on_update_failed)
 
         self.setWindowTitle("OmniMCP-Studio")
         self.resize(1240, 820)
@@ -244,6 +248,13 @@ class MainWindow(QMainWindow):
             language_menu.addAction(action)
 
         menu_help = self.menuBar().addMenu(i18n.tr("menu.help"))
+        add(menu_help, "menu.docs", lambda: QDesktopServices.openUrl(QUrl(__site_url__)))
+        add(menu_help, "menu.repo", lambda: QDesktopServices.openUrl(QUrl(__repo_url__)))
+        add(menu_help, "menu.releases", lambda: QDesktopServices.openUrl(QUrl(f"{__repo_url__}/releases")))
+        add(menu_help, "menu.engine", lambda: QDesktopServices.openUrl(QUrl(__engine_url__)))
+        menu_help.addSeparator()
+        add(menu_help, "menu.check_updates", self._check_updates)
+        menu_help.addSeparator()
         add(menu_help, "menu.about", self._about)
 
         self._menus = {
@@ -653,9 +664,49 @@ class MainWindow(QMainWindow):
         self.settings.set_local_status(i18n.tr("set.local.ready"), "info", "set.local.ready")
         self.runner.run_local_apply_env(tier, device, engine)
 
+    def _check_updates(self) -> None:
+        if self._updater.check_async():
+            self._notify(i18n.tr("upd.checking"), "info")
+
+    def _on_update_checked(self, info: UpdateInfo) -> None:
+        if info.update_available:
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Icon.Information)
+            box.setWindowTitle(i18n.tr("upd.title"))
+            box.setText(i18n.tr("upd.available").format(latest=info.latest, current=info.current))
+            if info.notes_summary:
+                box.setInformativeText(info.notes_summary)
+            open_btn = box.addButton(i18n.tr("upd.open_release"), QMessageBox.ButtonRole.AcceptRole)
+            box.addButton(QMessageBox.StandardButton.Close)
+            box.exec()
+            if box.clickedButton() is open_btn:
+                QDesktopServices.openUrl(QUrl(info.url))
+        else:
+            QMessageBox.information(
+                self,
+                i18n.tr("upd.title"),
+                i18n.tr("upd.up_to_date").format(current=info.current),
+            )
+
+    def _on_update_failed(self, error: str) -> None:
+        QMessageBox.warning(
+            self,
+            i18n.tr("upd.title"),
+            i18n.tr("upd.error").format(error=error[:200]),
+        )
+
     def _about(self) -> None:
-        body = f"{i18n.tr('about.body').format(version=__version__)}\n\n{build_stamp()}"
-        QMessageBox.about(self, i18n.tr("about.title"), body)
+        body = (
+            f"{i18n.tr('about.body').format(version=__version__, site=__site_url__, repo=__repo_url__, engine=__engine_url__, upstream=__upstream_url__)}"
+            f"<br><br><small>{build_stamp()}</small>"
+        )
+        box = QMessageBox(self)
+        box.setWindowTitle(i18n.tr("about.title"))
+        box.setIcon(QMessageBox.Icon.Information)
+        box.setTextFormat(Qt.TextFormat.RichText)
+        box.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+        box.setText(body)
+        box.exec()
 
     def retranslate(self) -> None:
         for index, key in enumerate(self.tab_keys):

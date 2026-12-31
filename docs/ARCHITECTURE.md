@@ -16,6 +16,9 @@
 │ Aspetto & i18n:                                                                    │
 │  theme.py              token semantici dark/light, QSS, font monospace tabulare    │
 │  i18n.py               dizionari it/en, fmt_number/fmt_time/fmt_duration           │
+│  icon.py               icona procedurale con pallino di stato dinamico (tray)      │
+│  monitor.py            polling HTTP /health + /stats e lettura offline usage_stats │
+│  updater.py            controllo aggiornamenti su GitHub Releases (solo stdlib)    │
 │  local_models.py       catalogo/download/esecuzione modelli locali (llama.cpp...)  │
 │                                                                                    │
 │ Primo avvio (app.main):                                                            │
@@ -35,10 +38,12 @@
 │ omnimcp.exe                      CLI index / serve                                 │
 │ MCPEngine (mcp_engine.py)        indice, server in background (ZMQ), task          │
 │  ├─ IndexService                 Qdrant (file/memory/remote)                      │
+│  ├─ IndexCache                   cache SHA-256 tool/server + cooldown fallimenti  │
+│  ├─ UsageTracker                 statistiche persistenti (usage_stats.json)       │
 │  ├─ EmbeddingService             OpenAI-compatibile + input_type/dimensions        │
 │  ├─ DescriptorService            structured output + fallback JSON                 │
 │  └─ ContentManager               offload output, vision                            │
-│ MCPServer (mcp_server.py)        unico tool `semantic_router`                      │
+│ MCPServer (mcp_server.py)        `semantic_router`, GET /health, GET /stats        │
 └────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -85,8 +90,11 @@ Proprietà chiave in `Runner`:
 
 Stato dell'interfaccia in `%LOCALAPPDATA%\OmniMCP-Studio\state.json`:
 percorsi, lingua, tema, trasporto/host/porta, intervallo di refresh, riduci-a-icona,
-tab attiva, dimensione carattere del log, `setup_completed` (configurazione guidata
-completata: se assente/falso l'app mostra la pagina di controllo e/o il wizard).
+tab attiva, dimensione carattere del log, `close_behavior` (`ask`/`tray`/`exit`),
+`setup_completed` (configurazione guidata completata: se assente/falso l'app mostra
+la pagina di controllo e/o il wizard). Un server locale `QLocalServer` garantisce
+l'istanza singola e risveglia la finestra nascosta nella tray. Il token opzionale
+`OMNIMCP_AUTH_TOKEN` resta sempre in `.env`, mai in `state.json`.
 
 ## 5. Dipendenza da OmniMCP Engine
 

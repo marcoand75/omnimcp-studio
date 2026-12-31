@@ -35,7 +35,7 @@ const DICT = {
     "setup.meta": "Controllo prerequisiti, configurazione guidata in 5 passi, modelli locali in-app (llama.cpp, Ollama, vLLM), file .env, mcp-servers.json, opencode e build PyInstaller.",
 
     "rel.title": "Release, Fork & Verifica — OmniMCP-Studio",
-    "rel.meta": "Derivazione da OmniMCP (milkymap/omnimcp), evoluzione tra v0.1.1 e v1.1.0, smoke test headless offscreen, verifica multi-connessione HTTP e workflow SemVer su GitHub Actions.",
+    "rel.meta": "Derivazione da OmniMCP (milkymap/omnimcp), evoluzione tra v0.1.1 e v1.2.0, smoke test headless offscreen, verifica multi-connessione HTTP e workflow SemVer su GitHub Actions.",
 
     "notfound.title": "Pagina non trovata — OmniMCP-Studio",
     "notfound.meta": "La pagina richiesta non esiste su OmniMCP-Studio.",
@@ -94,7 +94,7 @@ const DICT = {
     "setup.meta": "Prerequisite check, 5-step setup wizard, in-app local models (llama.cpp, Ollama, vLLM), .env, mcp-servers.json, opencode integration and PyInstaller build.",
 
     "rel.title": "Releases, Fork & Verification — OmniMCP-Studio",
-    "rel.meta": "Lineage from OmniMCP (milkymap/omnimcp), evolution from v0.1.1 to v1.1.0, headless offscreen smoke tests, HTTP multi-connection check and SemVer GitHub Actions.",
+    "rel.meta": "Lineage from OmniMCP (milkymap/omnimcp), evolution from v0.1.1 to v1.2.0, headless offscreen smoke tests, HTTP multi-connection check and SemVer GitHub Actions.",
 
     "notfound.title": "Page not found — OmniMCP-Studio",
     "notfound.meta": "The requested page does not exist on OmniMCP-Studio.",

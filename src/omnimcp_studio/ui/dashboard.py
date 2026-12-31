@@ -296,9 +296,9 @@ class DashboardView(QWidget):
         self.pie_host = QVBoxLayout()
         cp_layout.addLayout(self.pie_host)
 
-        row.addWidget(self.chart_servers_box, 5)
+        row.addWidget(self.chart_servers_box, 6)
         row.addWidget(self.chart_hourly_box, 5)
-        row.addWidget(self.chart_share_box, 3)
+        row.addWidget(self.chart_share_box, 4)
         return row
 
     def _master_tabs(self) -> QTabWidget:

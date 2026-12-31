@@ -10,10 +10,17 @@
 | `MINOR` | new features, backwards compatible | `1.4.2` → `1.5.0` |
 | `PATCH` | fixes, backwards compatible | `1.4.2` → `1.4.3` |
 
-The version lives in **two** places, which must stay in sync:
+The version is stored in these files (automatically aligned by `scripts\release.ps1`):
 
 - `pyproject.toml` → `[project] version = "X.Y.Z"`
 - `src/omnimcp_studio/__init__.py` → `__version__ = "X.Y.Z"`
+- `packaging/version_info.txt` (Windows EXE version resource)
+- `packaging/installer/OmniMCP-Studio.iss` (Inno Setup 6 script)
+
+Release packages bundle `LICENSE`, `NOTICE.md`, `THIRD-PARTY-NOTICES.txt`, and
+`README.md` right next to `OmniMCP-Studio.exe` (`scripts\build-installer.ps1`
+builds the portable ZIP + `.sha256`, and the installer when Inno Setup 6 is
+installed). Extended per-version notes live in `docs/RELEASE_NOTES/<X.Y.Z>.md`.
 
 Git tags carry the `v` prefix: `vX.Y.Z`.
 

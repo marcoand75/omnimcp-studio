@@ -10,10 +10,17 @@
 | `MINOR` | nuove funzionalità, compatibili | `1.4.2` → `1.5.0` |
 | `PATCH` | correzioni, compatibili | `1.4.2` → `1.4.3` |
 
-La versione è memorizzata in **due** punti, che devono restare allineati:
+La versione è memorizzata nei punti seguenti (allineati automaticamente da `scripts\release.ps1`):
 
 - `pyproject.toml` → `[project] version = "X.Y.Z"`
 - `src/omnimcp_studio/__init__.py` → `__version__ = "X.Y.Z"`
+- `packaging/version_info.txt` (risorsa versione EXE Windows)
+- `packaging/installer/OmniMCP-Studio.iss` (script Inno Setup 6)
+
+I pacchetti release comprendono `LICENSE`, `NOTICE.md`, `THIRD-PARTY-NOTICES.txt`
+e `README.md` accanto a `OmniMCP-Studio.exe` (`scripts\build-installer.ps1` crea
+lo zip portabile + `.sha256` e, se Inno Setup 6 è presente, l'installer).
+Le note estese per versione vivono in `docs/RELEASE_NOTES/<X.Y.Z>.md`.
 
 I tag git hanno il prefisso `v`: `vX.Y.Z`.
 

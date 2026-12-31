@@ -71,6 +71,25 @@ Update-File $pyproject { param($text) $text -replace "(?m)^(version\s*=\s*`")$([
 # --- __init__.py -------------------------------------------------------------
 Update-File $initFile { param($text) $text -replace "(?m)^(__version__\s*=\s*`")$([regex]::Escape($current))(`")", "`${1}$next`${2}" }
 
+# --- packaging metadata (best effort) ----------------------------------------
+$issFile = Join-Path $root "packaging\installer\OmniMCP-Studio.iss"
+if (Test-Path -LiteralPath $issFile) {
+    Update-File $issFile { param($text) $text -replace "(?m)^(\s*#define\s+MyAppVersion\s+`")$([regex]::Escape($current))(`")", "`${1}$next`${2}" }
+}
+$verInfoFile = Join-Path $root "packaging\version_info.txt"
+if (Test-Path -LiteralPath $verInfoFile) {
+    $p = $next.Split(".")
+    $tuple = "($($p[0]), $($p[1]), $($p[2]), 0)"
+    Update-File $verInfoFile {
+        param($text)
+        $text = $text -replace "(?m)(filevers=)\(\d+,\s*\d+,\s*\d+,\s*\d+\)", "`${1}$tuple"
+        $text = $text -replace "(?m)(prodvers=)\(\d+,\s*\d+,\s*\d+,\s*\d+\)", "`${1}$tuple"
+        $text = $text -replace "(?m)('FileVersion',\s*')\d+\.\d+\.\d+\.\d+(')", "`${1}$next.0`${2}"
+        $text = $text -replace "(?m)('ProductVersion',\s*')\d+\.\d+\.\d+(')", "`${1}$next`${2}"
+        $text
+    }
+}
+
 # --- CHANGELOG.md ------------------------------------------------------------
 $notes = @"
 ## [Unreleased]

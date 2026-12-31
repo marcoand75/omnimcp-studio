@@ -19,6 +19,6 @@
   "deployment": {
     "method": "github-actions",
     "workflow": ".github/workflows/pages.yml",
-    "note": "Publishes the site/ directory on push to main when repository variable SITE_PUBLISH=\"true\"."
+    "note": "Publishes the site/ directory on push to master when repository variable SITE_PUBLISH=\"true\"."
   }
 }

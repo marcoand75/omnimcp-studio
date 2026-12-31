@@ -40,11 +40,21 @@ if _VENDOR_SRC.is_dir():
         vendor_datas.append((str(_file), _dest))
 
 
+# Bundle root license and documentation notices alongside the executable so
+# distributed binaries always satisfy MIT attribution requirements.
+notice_datas = []
+for _doc in ("LICENSE", "NOTICE.md", "THIRD-PARTY-NOTICES.txt", "README.md"):
+    _path = ROOT / _doc
+    if _path.is_file():
+        notice_datas.append((str(_path), "."))
+
+_VERSION_FILE = ROOT / "packaging" / "version_info.txt"
+
 a = Analysis(
     [str(ROOT / "src" / "omnimcp_studio" / "__main__.py")],
     pathex=[str(ROOT / "src")],
     binaries=[],
-    datas=[(str(RESOURCES / "icon.ico"), "omnimcp_studio/resources"), *vendor_datas],
+    datas=[(str(RESOURCES / "icon.ico"), "omnimcp_studio/resources"), *notice_datas, *vendor_datas],
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
@@ -72,6 +82,7 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
     icon=[str(RESOURCES / "icon.ico")],
+    version=str(_VERSION_FILE) if _VERSION_FILE.is_file() else None,
 )
 coll = COLLECT(
     exe,

@@ -106,6 +106,11 @@ Without a key the placeholder `not-needed` is used (accepted by LM Studio, Ollam
 | `HOST` / `PORT` | `127.0.0.1` / `18000` in Studio (`0.0.0.0` for LAN access) |
 | `OMNIMCP_AUTH_TOKEN` | empty (when set, protects `/mcp` and `/stats` with `Bearer` / `X-API-Key`) |
 | `USAGE_STATS_PATH` | empty (default: `usage_stats.json` next to the offload folder) |
+| `INDEX_CACHE_PATH` | empty (default: `index_cache.json` next to Qdrant/offload) |
+| `SKIP_INDEX_ON_SERVE` | `false` (`true` or `--skip-index` starts immediately on existing index) |
+| `INDEX_RETRY_COOLDOWN_SECONDS` | `3600` (cooldown before retrying a failing server during `serve`) |
+| `LLM_REQUEST_TIMEOUT_SECONDS` | `30` (HTTP timeout for descriptor LLM calls) |
+| `LLM_MAX_RETRIES` | `1` (SDK retries for LLM calls) |
 | `MCP_TOOL_AUTOSTART` | `true` (execute_tool starts the server if stopped) |
 | `MCP_ENV_FILE` | path of the dedicated keys file |
 | `OMNIMCP_ENV_FILE` | path of the `.env` (set by the Studio) |
