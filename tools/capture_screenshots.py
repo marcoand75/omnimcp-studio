@@ -265,6 +265,14 @@ def main() -> int:
     _save_widget(win, "ui-config-dark.jpg", 980)
 
     win.tabs.setCurrentWidget(win.operations)
+    for op_line in (
+        "[INFO] Starting indexing of 6 MCP servers",
+        "[INFO] [github] Done (35 tools)",
+        "[WARNING] [playwright] Slow response (612 ms)",
+        "[ERROR] [fetch] connection timeout after 30s",
+        "[INFO] Indexing complete: 6 servers, 92 tools indexed, 1 failures",
+    ):
+        win.operations._append_output(op_line)
     _pump(app, 8)
     _save_widget(win, "ui-operations-dark.jpg", 980)
 

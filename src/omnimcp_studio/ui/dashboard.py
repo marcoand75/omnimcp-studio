@@ -116,6 +116,7 @@ class DashboardView(QWidget):
         self._pending_ids: set[int] = set()
         self._started_at: dict[int, float] = {}
         self._counts: dict[str, int] = {"total": 0, "active": 0, "ignored": 0}
+        self._last_chart_sig: tuple | None = None
         self._group_titles: list[tuple[QGroupBox, str]] = []
         self._captions: list[tuple[QLabel, str]] = []
 
@@ -657,13 +658,37 @@ class DashboardView(QWidget):
         return view
 
     def _rebuild_charts(self, counts: dict) -> None:
-        # 1. Per-MCP server calls bar chart (top 8 used servers)
-        self._clear_layout(self.chart_servers_host)
         merged = self._merged_server_stats()
         used = sorted(
             [(name, int(info.get("calls", 0))) for name, info in merged.items() if int(info.get("calls", 0)) > 0],
             key=lambda kv: (-kv[1], kv[0]),
         )[:8]
+        indexed_bars = sorted(
+            [(name, int(info.get("indexed_tools", 0))) for name, info in merged.items() if int(info.get("indexed_tools", 0)) > 0],
+            key=lambda kv: (-kv[1], kv[0]),
+        )[:8] if not used else []
+        hourly = (self._stats_snapshot or {}).get("hourly") or []
+        if not hourly:
+            hourly = [{"label": f"{h:02d}:00", "tool_calls": 0, "errors": 0} for h in range(24)]
+        running_count = sum(1 for info in merged.values() if info.get("state") == "running")
+        active_idle = max(counts["active"] - running_count, 0)
+        sig = (
+            self.paths.theme,
+            i18n.translator.language,
+            tuple(used),
+            tuple(indexed_bars),
+            tuple((h.get("label", ""), int(h.get("tool_calls", 0)), int(h.get("errors", 0))) for h in hourly),
+            running_count,
+            active_idle,
+            int(counts["ignored"]),
+        )
+        # Skip recreating QtCharts views when nothing changed (prevents 5s polling flicker).
+        if sig == self._last_chart_sig:
+            return
+        self._last_chart_sig = sig
+
+        # 1. Per-MCP server calls bar chart (top 8 used servers)
+        self._clear_layout(self.chart_servers_host)
         if used:
             self.chart_servers_empty.setVisible(False)
             # Horizontal bar displays top item at the bottom unless reversed
@@ -678,10 +703,6 @@ class DashboardView(QWidget):
             self.chart_servers_host.addWidget(self._wrap_chart(chart, 195))
         else:
             # Show indexed tools per server if no calls yet, otherwise friendly empty text
-            indexed_bars = sorted(
-                [(name, int(info.get("indexed_tools", 0))) for name, info in merged.items() if int(info.get("indexed_tools", 0)) > 0],
-                key=lambda kv: (-kv[1], kv[0]),
-            )[:8]
             if indexed_bars:
                 self.chart_servers_empty.setVisible(False)
                 bar_data = {name: val for name, val in reversed(indexed_bars)}
@@ -700,9 +721,6 @@ class DashboardView(QWidget):
 
         # 2. 24-hour activity chart
         self._clear_layout(self.chart_hourly_host)
-        hourly = (self._stats_snapshot or {}).get("hourly") or []
-        if not hourly:
-            hourly = [{"label": f"{h:02d}:00", "tool_calls": 0, "errors": 0} for h in range(24)]
         hourly_chart = make_hourly_chart(
             hourly,
             self.paths.theme,
@@ -713,8 +731,6 @@ class DashboardView(QWidget):
 
         # 3. Donut chart: server status breakdown
         self._clear_layout(self.pie_host)
-        running_count = sum(1 for info in merged.values() if info.get("state") == "running")
-        active_idle = max(counts["active"] - running_count, 0)
         pie_data = {}
         if running_count:
             pie_data[i18n.tr("dash.pie.running")] = running_count
@@ -811,6 +827,8 @@ class DashboardView(QWidget):
                 if it is not None and it.data(Qt.ItemDataRole.UserRole) == selected:
                     self.servers_table.selectRow(r)
                     break
+        elif rows and self.servers_table.rowCount() > 0:
+            self.servers_table.selectRow(0)
 
     @staticmethod
     def _danger_brush():
@@ -916,28 +934,34 @@ class DashboardView(QWidget):
 
         if ready:
             self.run_button.setText(i18n.tr("act.stop"))
+            self.run_button.setObjectName("dangerCta")
             self.run_button.setEnabled(True)
             self.restart_button.setEnabled(True)
             self.index_button.setEnabled(False)
             self.guard_hint.setText(i18n.tr("guard.server.running"))
         elif running:
             self.run_button.setText(i18n.tr("act.stop"))
+            self.run_button.setObjectName("dangerCta")
             self.run_button.setEnabled(True)
             self.restart_button.setEnabled(False)
             self.index_button.setEnabled(False)
             self.guard_hint.setText(i18n.tr("guard.busy"))
         elif self._external_online:
             self.run_button.setText(i18n.tr("act.start_server"))
+            self.run_button.setObjectName("primary")
             self.run_button.setEnabled(False)
             self.restart_button.setEnabled(False)
             self.index_button.setEnabled(False)
             self.guard_hint.setText(i18n.tr("guard.server.external"))
         else:
             self.run_button.setText(i18n.tr("act.start_server"))
+            self.run_button.setObjectName("primary")
             self.run_button.setEnabled(engine_ok)
             self.restart_button.setEnabled(False)
             self.index_button.setEnabled(engine_ok)
             self.guard_hint.setText("" if engine_ok else i18n.tr("guard.engine.missing"))
+        self.run_button.style().unpolish(self.run_button)
+        self.run_button.style().polish(self.run_button)
         self.guard_hint.setVisible(bool(self.guard_hint.text()))
 
     def _on_run_clicked(self) -> None:

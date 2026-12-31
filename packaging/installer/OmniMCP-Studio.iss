@@ -1,9 +1,9 @@
-# Inno Setup 6 installer script for OmniMCP-Studio (portable per-user install).
-# Requires Inno Setup 6 (ISCC.exe): https://jrsoftware.org/isdl.php
-# Invoked via: pwsh -NoProfile -File scripts\build-installer.ps1
+; Inno Setup 6 installer script for OmniMCP-Studio (portable per-user install).
+; Requires Inno Setup 6 (ISCC.exe): https://jrsoftware.org/isdl.php
+; Invoked via: pwsh -NoProfile -File scripts\build-installer.ps1
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.2.1"
+  #define MyAppVersion "1.2.2"
 #endif
 
 #define MyAppName "OmniMCP-Studio"

@@ -14,6 +14,28 @@ traduzione inglese annidata).
 Entries in the unreleased section are bilingual (Italian with a nested English
 translation).
 
+## [1.2.2] - 2026-12-31
+
+### Aggiunto / Added
+- **Syntax highlighting & `Ctrl+S` (`ui/widgets.py`, `ui/config_editor.py`)**: nuovo `ConfigSyntaxHighlighter` (JSON e `.env`, incluso `{env:VAR}`, sensibile al cambio tema), scorciatoia `Ctrl+S` e controllo `has_unsaved_changes()` alla chiusura.
+  - *EN:* **Syntax highlighting & `Ctrl+S` (`ui/widgets.py`, `ui/config_editor.py`)**: added theme-aware `ConfigSyntaxHighlighter` for JSON and `.env` (including `{env:VAR}`), `Ctrl+S` save shortcut, and `has_unsaved_changes()` exit guard.
+- **Vista Server a 8 colonne (`ui/servers_view.py`)**: aggiunte colonne `Esecuzioni`, `Errori`, `Latenza`, `Ultimo uso`, dettagli completi nel pannello destro (incluso ultimo tool/errore), rimosso titolo duplicato e selezione automatica prima riga.
+  - *EN:* **8-column Servers view (`ui/servers_view.py`)**: added `Calls`, `Errors`, `Latency`, `Last used`, full right-hand detail card (including last tool/error), removed duplicate heading, and auto-selected first row.
+- **Controlli output & scheda Info in Impostazioni (`ui/operations_view.py`, `ui/settings_view.py`)**: pulsanti *Copia*/*Pulisci* nell'header output processo, colorazione unificata `[ERROR]`/`[WARNING]`/`info`, e scheda *Informazioni e Aggiornamenti* in Impostazioni (versione, crediti, *Aggiornamenti…*, *Sito web*, *GitHub*).
+  - *EN:* **Output controls & Settings Info card (`ui/operations_view.py`, `ui/settings_view.py`)**: *Copy*/*Clear* buttons in process output header, unified `[ERROR]`/`[WARNING]`/`info` coloring, and *About and Updates* card in Settings.
+- **Wizard & Prerequisiti (`ui/first_run.py`, `theme.py`)**: indicatore *Passo X di 5* nel `SetupWizard`, colonna *Dettaglio* estesa senza scrollbar orizzontale e separatori `QWizard` integrati nel tema scuro.
+  - *EN:* **Wizard & Prerequisites polish (`ui/first_run.py`, `theme.py`)**: *Step X of 5* subtitle in `SetupWizard`, stretched *Detail* column (no horizontal scrollbar), and dark-theme-aware `QWizard` separators.
+
+### Modificato / Changed
+- **Ottimizzazione Dashboard (`ui/dashboard.py`, `theme.py`)**: cache `_last_chart_sig` sui grafici (zero flicker durante il polling a 5 s), stile `dangerCta` per il pulsante *Ferma* quando attivo e stile `:disabled` dedicato per i pulsanti `danger`.
+  - *EN:* **Dashboard optimization (`ui/dashboard.py`, `theme.py`)**: chart signature caching (`_last_chart_sig`, zero 5s polling flicker), `dangerCta` style on active *Stop* button, and dimmed `:disabled` style for `danger` buttons.
+
+### Corretto / Fixed
+- **Runner (`runner.py`)**: eliminato doppio `QTimer` in `restart_serve()`, riconosciuto `[ERROR]` in `_emit()`, inoltrati gli esiti di `run_local_apply_env()` a `LogBus`.
+  - *EN:* **Runner (`runner.py`)**: eliminated duplicate `QTimer` in `restart_serve()`, recognized `[ERROR]` in `_emit()`, and forwarded `run_local_apply_env()` output to `LogBus`.
+- **Chiave i18n e mnemonic Qt (`ui/servers_view.py`, `i18n.py`)**: corretta chiave `dash.last_tool` → `dash.detail.last_tool` e rimosso `&` dal titolo `QGroupBox` *Informazioni e Aggiornamenti*.
+  - *EN:* **i18n key & Qt mnemonic (`ui/servers_view.py`, `i18n.py`)**: fixed `dash.last_tool` → `dash.detail.last_tool` and removed `&` from `QGroupBox` title *About and Updates*.
+
 ## [1.2.1] - 2026-12-31
 
 ### Aggiunto / Added

@@ -80,7 +80,7 @@ class Runner(QObject):
         self.line.emit(text)
         # il bus alimenta Log, Dashboard e tabella attività
         self.bus.line.emit(text)
-        if err or " ERROR " in text or "| ERROR" in text or text.startswith("Traceback"):
+        if err or "[ERROR]" in text or " ERROR " in text or "| ERROR" in text or text.startswith("Traceback"):
             self.bus.errors += 1
             self.bus.error.emit(text)
 
@@ -200,7 +200,8 @@ class Runner(QObject):
         if self.running:
             self._restart_after_stop = True
             self.stop()
-            if not self.running:
+            # Only queue restart here if _on_finished did not already consume the flag.
+            if not self.running and self._restart_after_stop:
                 self._restart_after_stop = False
                 QTimer.singleShot(400, self.run_serve)
         else:
@@ -288,7 +289,9 @@ class Runner(QObject):
             ok = False
         task = "Configurazione locale"
         rid = self.bus.new_request(task)
-        self.line.emit(("" if ok else "[Studio] ") + message)
+        msg = ("" if ok else "[Studio] ") + message
+        self.line.emit(msg)
+        self.bus.line.emit(msg)
         self.bus.done_request(rid, "OK" if ok else "ERRORE", task)
         self.finished.emit(task, ok, 0 if ok else 1, rid)
         if ok:

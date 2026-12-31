@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 
 from PySide6.QtCore import QTimer, Signal
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -25,7 +26,7 @@ from PySide6.QtWidgets import (
 from .. import i18n
 from .. import theme
 from ..config import AppPaths, validate_env_text
-from .widgets import CodeEditor
+from .widgets import CodeEditor, ConfigSyntaxHighlighter
 
 
 class ConfigEditorView(QWidget):
@@ -41,6 +42,7 @@ class ConfigEditorView(QWidget):
         self.boxes: dict[str, CodeEditor] = {}
         self._timers: dict[str, QTimer] = {}
         self._dirty: dict[str, bool] = {}
+        self._highlighters: dict[str, ConfigSyntaxHighlighter] = {}
         self._loading = False
         self._help_labels: dict[str, QLabel] = {}
 
@@ -64,6 +66,8 @@ class ConfigEditorView(QWidget):
             box = CodeEditor(filename)
             box.editor.setLineWrapMode(QPlainTextEdit.NoWrap)
             box.editor.setFont(theme.mono_font(10))
+            mode = "json" if filename.endswith(".json") else "env"
+            self._highlighters[filename] = ConfigSyntaxHighlighter(box.editor.document(), mode=mode)
             box.copy_requested.connect(lambda _=False, f=filename: self.copy(f))
             box.validate_requested.connect(lambda _=False, f=filename: self.validate(f))
             box.format_requested.connect(lambda _=False, f=filename: self.format_json(f))
@@ -108,6 +112,8 @@ class ConfigEditorView(QWidget):
         root.addWidget(note)
         self.note = note
 
+        self._save_shortcut = QShortcut(QKeySequence.StandardKey.Save, self)
+        self._save_shortcut.activated.connect(self._save_current)
         self.tabs.currentChanged.connect(self._sync_actions)
         for filename in self.FILES:
             self.load(filename)
@@ -145,6 +151,15 @@ class ConfigEditorView(QWidget):
         self._dirty[filename] = dirty
         idx = self.FILES.index(filename)
         self.tabs.setTabText(idx, f"{filename} *" if dirty else filename)
+
+    def has_unsaved_changes(self) -> list[str]:
+        """Return list of filenames with unsaved edits."""
+        return [f for f in self.FILES if self._dirty.get(f)]
+
+    def refresh_theme(self) -> None:
+        """Re-apply syntax highlighting colors after switching Light/Dark theme."""
+        for hl in self._highlighters.values():
+            hl.refresh_theme()
 
     def _reload_current(self) -> None:
         filename = self.current_file()

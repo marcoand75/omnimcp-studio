@@ -359,8 +359,13 @@ def main() -> int:
 
     # config editor: valida chiavi env e non perde modifiche al cambio lingua
     check("env validator catches invalid key", bool(validate_env_text("BAD KEY=1")))
+    check("servers view has 8 rich stats columns", window.servers.table.columnCount() == 8)
+    check("config editor has syntax highlighters", len(window.config_editor._highlighters) == 3)
+    check("operations output has copy/clear controls", window.operations.copy_output_button.isEnabled() and window.operations.clear_output_button.isEnabled())
+    check("settings about & updates card exists", window.settings.about_updates_btn.isEnabled())
     window.config_editor.editors[".env"].setPlainText("CUSTOM_KEEP=1\n")
     check("config editor marks dirty tab with asterisk", "*" in window.config_editor.tabs.tabText(1))
+    check("config editor reports unsaved changes", ".env" in window.config_editor.has_unsaved_changes())
     i18n.translator.set_language("en")
     app.processEvents()
     check("config editor preserves unsaved text on retranslate",

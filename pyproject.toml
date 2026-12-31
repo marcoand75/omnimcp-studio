@@ -1,6 +1,6 @@
 [project]
 name = "omnimcp-studio"
-version = "1.2.1"
+version = "1.2.2"
 description = "OmniMCP-Studio - GUI di gestione completa per OmniMCP (server, config, indice, statistiche)"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -47,5 +47,5 @@ omnimcp = { path = "vendor/omnimcp" }
 override-dependencies = ["mcp==1.22.0", "fastmcp==2.13.1"]
 
 [build-system]
-requires = ["uv_build>=0.8.17,<0.9.0"]
+requires = ["uv_build>=0.8.17,<0.15.0"]
 build-backend = "uv_build"

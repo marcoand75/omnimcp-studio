@@ -7,10 +7,20 @@ grafici e sparkline restano coerenti con il tema attivo.
 
 from __future__ import annotations
 
+import re
 from typing import Iterable
 
 from PySide6.QtCore import QMargins, QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QFont,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QSyntaxHighlighter,
+    QTextCharFormat,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -378,6 +388,72 @@ class CodeEditor(QWidget):
 
     def _on_format(self) -> None:
         self.format_requested.emit()
+
+
+class ConfigSyntaxHighlighter(QSyntaxHighlighter):
+    """Lightweight theme-aware syntax highlighter for JSON and dotenv files."""
+
+    _RE_JSON_KEY = re.compile(r'"(?:\\.|[^"\\])*"(?=\s*:)')
+    _RE_JSON_STR = re.compile(r'"(?:\\.|[^"\\])*"')
+    _RE_JSON_NUM = re.compile(r"(?<![\w.])(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![\w.])")
+    _RE_JSON_LIT = re.compile(r"\b(?:true|false|null)\b")
+    _RE_ENV_REF = re.compile(r"\{env:[A-Za-z_][A-Za-z0-9_]*\}")
+    _RE_ENV_COMMENT = re.compile(r"^\s*#.*$")
+    _RE_ENV_PAIR = re.compile(r"^(\s*(?:export\s+)?)([A-Za-z_][A-Za-z0-9_]*)(\s*=)(.*)$")
+
+    def __init__(self, document, mode: str = "json") -> None:
+        super().__init__(document)
+        self._mode = mode  # "json" | "env"
+        self._rebuild_formats()
+
+    def _fmt(self, color_key: str, *, bold: bool = False, italic: bool = False) -> QTextCharFormat:
+        fmt = QTextCharFormat()
+        fmt.setForeground(QColor(theme.token(color_key)))
+        if bold:
+            fmt.setFontWeight(QFont.Weight.Bold)
+        if italic:
+            fmt.setFontItalic(True)
+        return fmt
+
+    def _rebuild_formats(self) -> None:
+        self._fmt_key = self._fmt("info", bold=True)
+        self._fmt_str = self._fmt("success")
+        self._fmt_num = self._fmt("warn")
+        self._fmt_lit = self._fmt("magenta", bold=True)
+        self._fmt_comment = self._fmt("faint", italic=True)
+        self._fmt_env_ref = self._fmt("accent", bold=True)
+
+    def refresh_theme(self) -> None:
+        self._rebuild_formats()
+        self.rehighlight()
+
+    def highlightBlock(self, text: str) -> None:  # noqa: N802
+        if self._mode == "env":
+            if self._RE_ENV_COMMENT.match(text):
+                self.setFormat(0, len(text), self._fmt_comment)
+                return
+            match = self._RE_ENV_PAIR.match(text)
+            if match:
+                self.setFormat(match.start(2), len(match.group(2)), self._fmt_key)
+                if match.group(4):
+                    self.setFormat(match.start(4), len(match.group(4)), self._fmt_str)
+            for ref in self._RE_ENV_REF.finditer(text):
+                self.setFormat(ref.start(), ref.end() - ref.start(), self._fmt_env_ref)
+            return
+
+        for match in self._RE_JSON_STR.finditer(text):
+            self.setFormat(match.start(), match.end() - match.start(), self._fmt_str)
+        for match in self._RE_JSON_KEY.finditer(text):
+            self.setFormat(match.start(), match.end() - match.start(), self._fmt_key)
+        for match in self._RE_JSON_NUM.finditer(text):
+            # Avoid recoloring digits inside quoted strings
+            if self.format(match.start()).foreground().color() != self._fmt_str.foreground().color():
+                self.setFormat(match.start(), match.end() - match.start(), self._fmt_num)
+        for match in self._RE_JSON_LIT.finditer(text):
+            if self.format(match.start()).foreground().color() != self._fmt_str.foreground().color():
+                self.setFormat(match.start(), match.end() - match.start(), self._fmt_lit)
+        for ref in self._RE_ENV_REF.finditer(text):
+            self.setFormat(ref.start(), ref.end() - ref.start(), self._fmt_env_ref)
 
 
 class _LineNumberGutter(QWidget):

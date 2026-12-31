@@ -463,7 +463,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "<br><br><small>Motore: <a href='{engine}'>omnimcp-engine</a> · "
             "Upstream: <a href='{upstream}'>milkymap/omnimcp</a> © 2025 Ibrahima BA</small>"
         ),
-        "guide.docs": "Sito & Guide",
+        "guide.docs": "Sito && Guide",
         "guide.repo": "GitHub",
         "guide.updates": "Aggiornamenti",
         "guide.about": "Informazioni",
@@ -648,6 +648,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "doctor.health": "Endpoint HTTP /health",
         "doctor.health.online": "Online e raggiungibile",
         "doctor.health.offline": "Non in esecuzione",
+        "set.about.title": "Informazioni e Aggiornamenti",
+        "set.about.credits": "di Marco Andreacchio (marcoand75) · derivato da OmniMCP (© Ibrahima BA) · Licenza MIT",
+        "set.about.updates": "Aggiornamenti…",
+        "set.about.site": "Sito web",
+        "set.about.repo": "GitHub",
+        "cfg.unsaved.exit": "Ci sono modifiche non salvate in: {files}.\nVuoi uscire senza salvare?",
+        "wizard.step": "Passo {current} di {total}",
     },
     "en": {
         "app.name": "OmniMCP-Studio",
@@ -682,7 +689,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "menu.theme.dark": "Dark",
         "menu.language": "Language",
         "menu.help": "Help",
-        "menu.docs": "Website & documentation…",
+        "menu.docs": "Website && documentation…",
         "menu.repo": "GitHub repository…",
         "menu.releases": "GitHub releases…",
         "menu.engine": "OmniMCP Engine…",
@@ -1078,7 +1085,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "upd.up_to_date": "OmniMCP-Studio is up to date (v{current}).",
         "upd.error": "Could not check for updates:\n{error}",
         "upd.open_release": "Open Release page",
-        "upd.download_install": "Download & install",
+        "upd.download_install": "Download && install",
         "upd.downloading": "Downloading and verifying SHA-256 package from GitHub…",
         "upd.download_failed": "Update download failed:\n{error}",
         "upd.ready_restart": (
@@ -1101,7 +1108,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "<br><br><small>Engine: <a href='{engine}'>omnimcp-engine</a> · "
             "Upstream: <a href='{upstream}'>milkymap/omnimcp</a> © 2025 Ibrahima BA</small>"
         ),
-        "guide.docs": "Website & Docs",
+        "guide.docs": "Website && Docs",
         "guide.repo": "GitHub",
         "guide.updates": "Check updates",
         "guide.about": "About",
@@ -1286,6 +1293,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "doctor.health": "HTTP /health endpoint",
         "doctor.health.online": "Online and reachable",
         "doctor.health.offline": "Not running",
+        "set.about.title": "About and Updates",
+        "set.about.credits": "by Marco Andreacchio (marcoand75) · derived from OmniMCP (© Ibrahima BA) · MIT License",
+        "set.about.updates": "Updates…",
+        "set.about.site": "Website",
+        "set.about.repo": "GitHub",
+        "cfg.unsaved.exit": "There are unsaved changes in: {files}.\nExit without saving?",
+        "wizard.step": "Step {current} of {total}",
     },
 }
 

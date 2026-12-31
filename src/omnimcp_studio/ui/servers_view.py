@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
@@ -103,23 +104,30 @@ class ServersView(QWidget):
         layout.setContentsMargins(0, 0, 8, 0)
         layout.setSpacing(8)
 
-        self.table = QTableWidget(0, 5)
+        self.table = QTableWidget(0, 8)
         self.table.setHorizontalHeaderLabels([
             i18n.tr("srv.col.active"), i18n.tr("srv.col.name"), i18n.tr("srv.col.type"),
-            i18n.tr("srv.col.target"), i18n.tr("srv.col.tools"),
+            i18n.tr("srv.col.tools"), i18n.tr("dash.col.calls"), i18n.tr("dash.col.errors"),
+            i18n.tr("dash.col.latency"), i18n.tr("dash.col.last"),
         ])
-        configure_table(self.table, mono_columns=(4,))
+        configure_table(self.table, mono_columns=(3, 4, 5, 6, 7))
         header = self.table.horizontalHeader()
         header.setStretchLastSection(False)
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Interactive)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
-        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
         header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)
-        self.table.setColumnWidth(0, 84)
-        self.table.setColumnWidth(1, 160)
-        self.table.setColumnWidth(2, 72)
-        self.table.setColumnWidth(4, 72)
+        header.setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(6, QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(7, QHeaderView.ResizeMode.Fixed)
+        self.table.setColumnWidth(0, 76)
+        self.table.setColumnWidth(2, 62)
+        self.table.setColumnWidth(3, 58)
+        self.table.setColumnWidth(4, 78)
+        self.table.setColumnWidth(5, 60)
+        self.table.setColumnWidth(6, 76)
+        self.table.setColumnWidth(7, 98)
         self.table.setItemDelegateForColumn(0, StatusPillDelegate(self.table))
         self.table.itemSelectionChanged.connect(self._on_selection)
         layout.addWidget(self.table, 1)
@@ -140,9 +148,10 @@ class ServersView(QWidget):
         layout = QVBoxLayout(self.detail_group)
         layout.setSpacing(8)
 
-        self.detail_title = QLabel(i18n.tr("dash.detail.title"))
+        self.detail_title = QLabel("")
         self.detail_title.setObjectName("h2")
         self.detail_title.setWordWrap(True)
+        self.detail_title.setVisible(False)
         layout.addWidget(self.detail_title)
 
         self.detail_hint = QLabel(i18n.tr("dash.detail.hint"))
@@ -154,7 +163,15 @@ class ServersView(QWidget):
         self.detail_target = self._row(layout, "dash.detail.target")
         self.detail_tools = self._row(layout, "dash.detail.tools")
         self.detail_calls = self._row(layout, "dash.col.calls")
+        self.detail_errors = self._row(layout, "dash.col.errors")
+        self.detail_latency = self._row(layout, "dash.col.latency")
+        self.detail_last_tool = self._row(layout, "dash.detail.last_tool")
         self.detail_state = self._row(layout, "dash.detail.state")
+        self.detail_last_err = QLabel("")
+        self.detail_last_err.setObjectName("muted")
+        self.detail_last_err.setWordWrap(True)
+        self.detail_last_err.setVisible(False)
+        layout.addWidget(self.detail_last_err)
 
         buttons = QHBoxLayout()
         self.toggle_button = QPushButton(i18n.tr("dash.action.deactivate"))
@@ -210,10 +227,6 @@ class ServersView(QWidget):
 
     def reload(self) -> None:
         data = self._load().get("mcpServers", {})
-        per_server = {
-            name: int(info.get("indexed_tools", 0) or 0)
-            for name, info in self._cached_stats.items()
-        }
         needle = self.filter.text().strip().lower()
 
         rows = sorted(
@@ -251,13 +264,40 @@ class ServersView(QWidget):
                 kind.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.table.setItem(row, 2, kind)
 
-                self.table.setItem(row, 3, QTableWidgetItem(_target(value)))
-
-                count = per_server.get(name)
+                cached = self._cached_stats.get(name, {})
+                count = int(cached.get("indexed_tools", 0) or 0)
                 tools = SortItem(str(count) if count else "—", sort_key=count or -1)
                 tools.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-                tools.setFont(theme.mono_font(10))
-                self.table.setItem(row, 4, tools)
+                tools.setFont(theme.mono_font(9))
+                self.table.setItem(row, 3, tools)
+
+                calls_val = int(cached.get("calls", 0) or 0)
+                calls_it = SortItem(str(calls_val), sort_key=calls_val)
+                calls_it.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                calls_it.setFont(theme.mono_font(9))
+                self.table.setItem(row, 4, calls_it)
+
+                err_val = int(cached.get("errors", 0) or 0)
+                err_it = SortItem(str(err_val), sort_key=err_val)
+                err_it.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                err_it.setFont(theme.mono_font(9))
+                if err_val > 0:
+                    err_it.setForeground(QBrush(QColor(theme.token("danger"))))
+                self.table.setItem(row, 5, err_it)
+
+                avg_ms = float(cached.get("avg_ms", 0.0) or 0.0)
+                lat_text = "—" if avg_ms <= 0 else (f"{avg_ms / 1000:.2f}s" if avg_ms >= 1000 else f"{avg_ms:.0f}ms")
+                lat_it = SortItem(lat_text, sort_key=avg_ms)
+                lat_it.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                lat_it.setFont(theme.mono_font(9))
+                self.table.setItem(row, 6, lat_it)
+
+                raw_ts = str(cached.get("last_used", "") or "")
+                short_ts = f"{raw_ts[8:10]}/{raw_ts[5:7]} {raw_ts[11:16]}" if len(raw_ts) >= 16 and "T" in raw_ts else (raw_ts or "—")
+                ts_it = SortItem(short_ts, sort_key=raw_ts)
+                ts_it.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                ts_it.setFont(theme.mono_font(9))
+                self.table.setItem(row, 7, ts_it)
 
         mutate_table(self.table, fill)
 
@@ -267,6 +307,8 @@ class ServersView(QWidget):
                 if item is not None and item.data(Qt.ItemDataRole.UserRole) == selected:
                     self.table.selectRow(row)
                     break
+        elif self.table.rowCount() > 0:
+            self.table.selectRow(0)
 
         self.counter.setText(f"{len(visible)} / {len(data)}")
         self.empty_hint.setVisible(not visible)
@@ -283,10 +325,16 @@ class ServersView(QWidget):
         self._selected_name = str(name) if name else None
 
         if not self._selected_name:
-            self.detail_title.setText(i18n.tr("dash.detail.title"))
+            self.detail_title.clear()
+            self.detail_title.setVisible(False)
             self.detail_hint.setText(i18n.tr("dash.detail.empty"))
-            for value in (self.detail_type, self.detail_target, self.detail_tools, self.detail_calls, self.detail_state):
-                value.setText("-")
+            for value in (
+                self.detail_type, self.detail_target, self.detail_tools,
+                self.detail_calls, self.detail_errors, self.detail_latency,
+                self.detail_last_tool, self.detail_state,
+            ):
+                value.setText("—")
+            self.detail_last_err.setVisible(False)
             self.toggle_button.setText(i18n.tr("dash.action.deactivate"))
             self.toggle_button.setEnabled(False)
             self.guard_hint.setText(i18n.tr("guard.no.selection"))
@@ -298,6 +346,7 @@ class ServersView(QWidget):
         if data is None:
             return
         self.detail_title.setText(self._selected_name)
+        self.detail_title.setVisible(True)
         self.detail_hint.setText(i18n.tr("dash.detail.hint"))
         self.detail_type.setText(str(data["type"]))
         self.detail_target.setText(str(data["target"]))
@@ -306,6 +355,19 @@ class ServersView(QWidget):
         self.detail_tools.setText(str(count) if count else "—")
         calls = int(cached.get("calls", 0) or 0)
         self.detail_calls.setText(str(calls))
+        err_val = int(cached.get("errors", 0) or 0)
+        self.detail_errors.setText(str(err_val))
+        self.detail_errors.setStyleSheet(f"color: {theme.token('danger')};" if err_val > 0 else "")
+        avg_ms = float(cached.get("avg_ms", 0.0) or 0.0)
+        self.detail_latency.setText("—" if avg_ms <= 0 else (f"{avg_ms / 1000:.2f}s" if avg_ms >= 1000 else f"{avg_ms:.0f}ms"))
+        self.detail_last_tool.setText(str(cached.get("last_tool") or "—"))
+        last_err = str(cached.get("last_error") or "")
+        if last_err:
+            self.detail_last_err.setText(f"{i18n.tr('dash.last_error')}: {last_err}")
+            self.detail_last_err.setStyleSheet(f"color: {theme.token('danger')};")
+            self.detail_last_err.setVisible(True)
+        else:
+            self.detail_last_err.setVisible(False)
         active = bool(data["active"])
         self.detail_state.setText(i18n.tr("state.active") if active else i18n.tr("state.inactive"))
         self.detail_state.setStyleSheet(
@@ -327,15 +389,14 @@ class ServersView(QWidget):
         self.rebuild_button.setText(i18n.tr("srv.rebuild_one"))
         self.table.setHorizontalHeaderLabels([
             i18n.tr("srv.col.active"), i18n.tr("srv.col.name"), i18n.tr("srv.col.type"),
-            i18n.tr("srv.col.target"), i18n.tr("srv.col.tools"),
+            i18n.tr("srv.col.tools"), i18n.tr("dash.col.calls"), i18n.tr("dash.col.errors"),
+            i18n.tr("dash.col.latency"), i18n.tr("dash.col.last"),
         ])
         self.hint.setText(i18n.tr("cfg.note"))
         self.empty_hint.setText(i18n.tr("srv.empty"))
         self.detail_group.setTitle(i18n.tr("dash.detail.title"))
         for caption, key in self._detail_captions:
             caption.setText(i18n.tr(key))
-        self.detail_title.setText(i18n.tr("dash.detail.title"))
-        self.detail_hint.setText(i18n.tr("dash.detail.hint"))
         self.guard_hint.setText(i18n.tr("guard.no.selection"))
         self.reload()
 

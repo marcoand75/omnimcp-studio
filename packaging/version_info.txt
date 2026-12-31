@@ -3,8 +3,8 @@
 # Windows executable version resource for OmniMCP-Studio (PyInstaller).
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 2, 1, 0),
-    prodvers=(1, 2, 1, 0),
+    filevers=(1, 2, 2, 0),
+    prodvers=(1, 2, 2, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -20,12 +20,12 @@ VSVersionInfo(
           [
             StringStruct('CompanyName', 'Marco Andreacchio (marcoand75)'),
             StringStruct('FileDescription', 'OmniMCP-Studio - Desktop UI & Manager for OmniMCP Engine'),
-            StringStruct('FileVersion', '1.2.1.0'),
+            StringStruct('FileVersion', '1.2.2.0'),
             StringStruct('InternalName', 'OmniMCP-Studio'),
             StringStruct('LegalCopyright', 'MIT License - Copyright (c) 2025 Ibrahima BA (OmniMCP) / Marco Andreacchio (marcoand75)'),
             StringStruct('OriginalFilename', 'OmniMCP-Studio.exe'),
             StringStruct('ProductName', 'OmniMCP-Studio'),
-            StringStruct('ProductVersion', '1.2.1'),
+            StringStruct('ProductVersion', '1.2.2'),
           ]
         )
       ]

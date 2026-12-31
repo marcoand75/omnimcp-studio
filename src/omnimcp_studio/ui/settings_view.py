@@ -14,7 +14,8 @@ from __future__ import annotations
 
 import secrets
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -32,7 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import i18n, local_models, theme
+from .. import __repo_url__, __site_url__, __version__, i18n, local_models, theme
 from ..config import AppPaths
 from ..monitor import display_urls, is_wildcard_host
 from .widgets import StatusPill, sync_splitter_orientation
@@ -108,6 +109,7 @@ class SettingsView(QWidget):
     local_serve = Signal(str, str, str)
     local_stop = Signal()
     test_connection_requested = Signal()
+    check_updates_requested = Signal()
 
     def __init__(self, paths: AppPaths, parent=None) -> None:
         super().__init__(parent)
@@ -283,6 +285,36 @@ class SettingsView(QWidget):
             buttons.addWidget(button, index // 2, index % 2)
         local_layout.addLayout(buttons)
         layout.addWidget(self.local_group)
+
+        # --- info & updates card (author, license, updates, quick links) ---
+        self.about_group = QGroupBox(i18n.tr("set.about.title"))
+        about_layout = QVBoxLayout(self.about_group)
+        about_layout.setContentsMargins(14, 12, 14, 12)
+        about_layout.setSpacing(6)
+        self.about_version_label = QLabel(f"OmniMCP-Studio v{__version__}")
+        self.about_version_label.setObjectName("mono")
+        about_layout.addWidget(self.about_version_label)
+        self.about_credits_label = QLabel(i18n.tr("set.about.credits"))
+        self.about_credits_label.setObjectName("muted")
+        self.about_credits_label.setWordWrap(True)
+        about_layout.addWidget(self.about_credits_label)
+        about_btns = QHBoxLayout()
+        about_btns.setSpacing(6)
+        self.about_updates_btn = QPushButton(i18n.tr("set.about.updates"))
+        self.about_updates_btn.clicked.connect(self.check_updates_requested.emit)
+        self.about_site_btn = QPushButton(i18n.tr("set.about.site"))
+        self.about_site_btn.setObjectName("flat")
+        self.about_site_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(__site_url__)))
+        self.about_repo_btn = QPushButton(i18n.tr("set.about.repo"))
+        self.about_repo_btn.setObjectName("flat")
+        self.about_repo_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(__repo_url__)))
+        about_btns.addWidget(self.about_updates_btn)
+        about_btns.addWidget(self.about_site_btn)
+        about_btns.addWidget(self.about_repo_btn)
+        about_btns.addStretch(1)
+        about_layout.addLayout(about_btns)
+        layout.addWidget(self.about_group)
+
         layout.addStretch(1)
         return column
 
@@ -728,6 +760,11 @@ class SettingsView(QWidget):
         self.local_group.setTitle(i18n.tr("set.local.title"))
         self.local_status_caption.setText(i18n.tr("set.local.status"))
         self.local_status.set_text(i18n.tr(self._local_status_key))
+        self.about_group.setTitle(i18n.tr("set.about.title"))
+        self.about_credits_label.setText(i18n.tr("set.about.credits"))
+        self.about_updates_btn.setText(i18n.tr("set.about.updates"))
+        self.about_site_btn.setText(i18n.tr("set.about.site"))
+        self.about_repo_btn.setText(i18n.tr("set.about.repo"))
         self.note.setText(f"{i18n.tr('set.state_file')}: {self.paths.state_file}")
         self._refresh_preview()
         self._update_local_guards()

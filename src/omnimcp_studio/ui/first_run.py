@@ -13,7 +13,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
     QComboBox,
@@ -143,6 +143,8 @@ class PrereqPage(QDialog):
         self.tree.setColumnCount(3)
         self.tree.setRootIsDecorated(False)
         self.tree.setAlternatingRowColors(True)
+        self.tree.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.tree.header().setStretchLastSection(True)
         self.tree.setHeaderLabels([
             i18n.tr("prereq.col.check"),
             i18n.tr("prereq.col.status"),
@@ -261,8 +263,16 @@ class SetupWizard(QWizard):
         self.setButtonText(QWizard.WizardButton.FinishButton, i18n.tr("wizard.finish"))
         self.setButtonText(QWizard.WizardButton.CancelButton, i18n.tr("wizard.cancel"))
 
+        self.currentIdChanged.connect(self._update_step_subtitle)
+        self._update_step_subtitle(self.currentId())
         i18n.translator.subscribe(self.retranslate)
         self.finished.connect(lambda _result: i18n.translator.unsubscribe(self.retranslate))
+
+    def _update_step_subtitle(self, page_id: int) -> None:
+        ids = self.pageIds()
+        page = self.page(page_id) if page_id >= 0 else None
+        if page is not None and page_id in ids:
+            page.setSubTitle(i18n.tr("wizard.step").format(current=ids.index(page_id) + 1, total=len(ids)))
 
     # ------------------------------------------------------------- chiusura
     def accept(self) -> None:
@@ -301,6 +311,7 @@ class SetupWizard(QWizard):
         self.setButtonText(QWizard.WizardButton.CancelButton, i18n.tr("wizard.cancel"))
         for page in self._pages:
             page.retranslate()
+        self._update_step_subtitle(self.currentId())
 
 
 class _WizardPage(QWizardPage):
@@ -311,7 +322,8 @@ class _WizardPage(QWizardPage):
         self.wizard_view = wizard
         self.title_key = title_key
         self.root = QVBoxLayout(self)
-        self.root.setSpacing(10)
+        self.root.setContentsMargins(16, 12, 16, 12)
+        self.root.setSpacing(12)
         self.setTitle(i18n.tr(title_key))
         self._labels: list[tuple[QLabel, str]] = []
 

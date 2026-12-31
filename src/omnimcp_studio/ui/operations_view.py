@@ -12,6 +12,7 @@ import os
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
+    QApplication,
     QFrame,
     QGroupBox,
     QHBoxLayout,
@@ -32,10 +33,8 @@ from .. import theme
 from ..bus import LogBus
 from ..config import AppPaths
 from ..runner import Runner
+from .logs_view import _is_error, _is_warn
 from .widgets import sync_splitter_orientation
-
-#: Token che identificano una riga di errore nel log live.
-ERROR_TOKENS = (" ERROR ", "Traceback", "Exception", "ERRORE")
 
 
 class OperationsView(QWidget):
@@ -102,9 +101,21 @@ class OperationsView(QWidget):
         layout.setContentsMargins(8, 0, 0, 0)
         layout.setSpacing(10)
 
+        header = QHBoxLayout()
+        header.setSpacing(6)
         self.output_title = QLabel(i18n.tr("act.output"))
         self.output_title.setObjectName("kicker")
-        layout.addWidget(self.output_title)
+        header.addWidget(self.output_title, 1)
+
+        self.copy_output_button = QPushButton(i18n.tr("editor.copy"))
+        self.copy_output_button.setObjectName("editorAction")
+        self.copy_output_button.clicked.connect(self._copy_output)
+        self.clear_output_button = QPushButton(i18n.tr("log.clear"))
+        self.clear_output_button.setObjectName("editorAction")
+        self.clear_output_button.clicked.connect(self._clear_output)
+        header.addWidget(self.copy_output_button)
+        header.addWidget(self.clear_output_button)
+        layout.addLayout(header)
 
         self.output_view = QPlainTextEdit()
         self.output_view.setReadOnly(True)
@@ -241,6 +252,14 @@ class OperationsView(QWidget):
             self.guard_hint.setText("")
         self.guard_hint.setVisible(bool(self.guard_hint.text()))
 
+    def _copy_output(self) -> None:
+        QApplication.clipboard().setText(self.output_view.toPlainText())
+
+    def _clear_output(self) -> None:
+        self._output.clear()
+        self.output_view.clear()
+        self.output_hint.setVisible(True)
+
     def _append_output(self, text: str) -> None:
         """Mostra le ultime righe del processo nella colonna di output."""
         text = text.rstrip("\r\n")
@@ -248,8 +267,12 @@ class OperationsView(QWidget):
             return
         self._output.append(text)
         fmt = QTextCharFormat()
-        if any(token in text for token in ERROR_TOKENS):
+        if _is_error(text):
             fmt.setForeground(QColor(theme.token("danger")))
+        elif _is_warn(text):
+            fmt.setForeground(QColor(theme.token("warn")))
+        elif "Uvicorn running on" in text or "MCP Server starting with" in text:
+            fmt.setForeground(QColor(theme.token("info")))
         cursor = self.output_view.textCursor()
         cursor.movePosition(QTextCursor.MoveOperation.End)
         cursor.insertText(text + "\n", fmt)
@@ -281,6 +304,8 @@ class OperationsView(QWidget):
         for label, key in self._texts:
             label.setText(i18n.tr(key))
         self.output_title.setText(i18n.tr("act.output"))
+        self.copy_output_button.setText(i18n.tr("editor.copy"))
+        self.clear_output_button.setText(i18n.tr("log.clear"))
         self.output_hint.setText(i18n.tr("act.output.empty"))
         self.setup_button.setText(i18n.tr("act.setup"))
         self.index_button.setText(i18n.tr("act.index"))

@@ -152,6 +152,7 @@ class MainWindow(QMainWindow):
         self.settings.local_serve.connect(self._on_local_serve)
         self.settings.local_stop.connect(self.runner.stop)
         self.settings.test_connection_requested.connect(self._test_connection_now)
+        self.settings.check_updates_requested.connect(self._check_updates)
 
         i18n.translator.subscribe(self.retranslate)
         self._refresh_timer = QTimer(self)
@@ -554,6 +555,7 @@ class MainWindow(QMainWindow):
             action.setChecked(key == self.paths.theme)
         self.topbar.set_theme(self.paths.theme)
         self.dashboard.refresh_theme()
+        self.config_editor.refresh_theme()
         self.logs.rebuild()
 
     def _set_job_state(self, state: str) -> None:
@@ -860,6 +862,19 @@ class MainWindow(QMainWindow):
             event.ignore()
 
     def _shutdown_and_accept(self, event) -> None:
+        unsaved = self.config_editor.has_unsaved_changes()
+        if unsaved:
+            ans = QMessageBox.question(
+                self,
+                i18n.tr("close.title"),
+                i18n.tr("cfg.unsaved.exit").format(files=", ".join(unsaved)),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if ans != QMessageBox.StandardButton.Yes:
+                self._force_quit = False
+                event.ignore()
+                return
         self._poller.stop()
         self.runner.stop()
         self._refresh_timer.stop()

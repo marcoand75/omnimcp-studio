@@ -258,6 +258,17 @@ QMainWindow, QDialog, QWizard, QWizardPage {
     background: $bg;
     color: $text;
 }
+QFrame[frameShape="4"], QFrame[frameShape="5"] {
+    color: $border_subtle;
+    background: $border_subtle;
+    max-height: 1px;
+    border: none;
+}
+QLabel#subtitle {
+    color: $muted;
+    font-size: 11px;
+    font-weight: 600;
+}
 QScrollArea {
     background: transparent;
     border: none;
@@ -458,8 +469,21 @@ QPushButton#danger {
     background: $danger_bg;
     color: $danger;
     border: 1px solid $danger;
+    height: $control_h;
+    padding: 0 14px;
+    font-weight: 700;
 }
 QPushButton#danger:hover { background: $danger; color: $on_accent; }
+QPushButton#danger:disabled { background: $field; color: $faint; border-color: $border_subtle; }
+QPushButton#dangerCta {
+    background: $danger_bg;
+    color: $danger;
+    border: 1px solid $danger;
+    height: $cta_h;
+    padding: 0 18px;
+    font-weight: 700;
+}
+QPushButton#dangerCta:hover { background: $danger; color: $on_accent; }
 QPushButton#nav {
     background: transparent;
     color: $muted;

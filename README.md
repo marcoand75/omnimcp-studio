@@ -11,7 +11,7 @@ diagnostics and live log.
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows-lightgrey.svg)](#)
-[![Release](https://img.shields.io/badge/Release-v1.2.1-green.svg)](https://github.com/marcoand75/omnimcp-studio/releases)
+[![Release](https://img.shields.io/badge/Release-v1.2.2-green.svg)](https://github.com/marcoand75/omnimcp-studio/releases)
 [![Website](https://img.shields.io/badge/Site-GitHub%20Pages-orange.svg)](https://marcoand75.github.io/omnimcp-studio/)
 [![Core Engine](https://img.shields.io/badge/Engine-v0.3.1-teal.svg)](https://github.com/marcoand75/omnimcp-engine)
 
@@ -371,7 +371,7 @@ tag (the workflow builds and publishes the artifacts).
 | Development | [docs/en/DEVELOPMENT.md](docs/en/DEVELOPMENT.md) | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) |
 | Troubleshooting | [docs/en/TROUBLESHOOTING.md](docs/en/TROUBLESHOOTING.md) | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) |
 | Release | [docs/en/RELEASE.md](docs/en/RELEASE.md) | [docs/RELEASE.md](docs/RELEASE.md) |
-| Release notes | [docs/RELEASE_NOTES/1.2.1.md](docs/RELEASE_NOTES/1.2.1.md) | [docs/RELEASE_NOTES/1.2.1.md](docs/RELEASE_NOTES/1.2.1.md) |
+| Release notes | [docs/RELEASE_NOTES/1.2.2.md](docs/RELEASE_NOTES/1.2.2.md) | [docs/RELEASE_NOTES/1.2.2.md](docs/RELEASE_NOTES/1.2.2.md) |
 | Security | [SECURITY.md](SECURITY.md) | [SECURITY.md](SECURITY.md) |
 | Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Third-party notices | [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) | [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) |

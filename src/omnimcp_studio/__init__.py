@@ -3,7 +3,7 @@
 Versionamento SemVer: MAJOR.MINOR.PATCH (vedi docs/RELEASE.md).
 """
 
-__version__ = "1.2.1"
+__version__ = "1.2.2"
 APP_NAME = "OmniMCP-Studio"
 __author__ = "Marco Andreacchio"
 __email__ = "marcoand75@gmail.com"
