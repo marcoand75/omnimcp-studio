@@ -17,8 +17,8 @@
 ## Installazione rapida
 
 1. Scarica da **[GitHub Releases](https://github.com/marcoand75/omnimcp-studio/releases)** o da **[download.html](https://marcoand75.github.io/omnimcp-studio/download.html)**:
-   - **`OmniMCP-Studio-v1.2.1-win64-setup.exe`** (Installer Inno Setup per-user, icone menu Start/Desktop, disinstallazione pulita), oppure
-   - **`OmniMCP-Studio-v1.2.1-win64.zip`** (archivio portatile zero-install).
+   - **`OmniMCP-Studio-v1.2.2-win64-setup.exe`** (Installer Inno Setup per-user, icone menu Start/Desktop, disinstallazione pulita), oppure
+   - **`OmniMCP-Studio-v1.2.2-win64.zip`** (archivio portatile zero-install).
 2. Al primo avvio, il **controllo prerequisiti** e la **configurazione guidata in 5 passi** preparano l'ambiente `uv`, `mcp-servers.json` e `.env` (anche con endpoint locali compatibili OpenAI senza chiave API).
 3. Puoi verificare e installare gli aggiornamenti direttamente dall'app dal pulsante **`?`** nella barra superiore (**Guida rapida → Aggiornamenti**) con controllo automatico SHA-256.
 
