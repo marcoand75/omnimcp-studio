@@ -39,7 +39,7 @@ const DICT = {
     "dl.meta": "Scarica OmniMCP-Studio per Windows 10/11 x64: installer Inno Setup, archivio portatile ZIP, verifica checksum SHA-256 e aggiornamenti automatici in-app.",
 
     "rel.title": "Release, Fork & Verifica — OmniMCP-Studio",
-    "rel.meta": "Derivazione da OmniMCP (milkymap/omnimcp), evoluzione tra v0.1.1 e v1.2.0, smoke test headless offscreen, verifica multi-connessione HTTP e workflow SemVer su GitHub Actions.",
+    "rel.meta": "Derivazione da OmniMCP (milkymap/omnimcp), evoluzione tra v0.1.1 e v1.2.2, smoke test headless offscreen, verifica multi-connessione HTTP e workflow SemVer su GitHub Actions.",
 
     "notfound.title": "Pagina non trovata — OmniMCP-Studio",
     "notfound.meta": "La pagina richiesta non esiste su OmniMCP-Studio.",
@@ -102,7 +102,7 @@ const DICT = {
     "dl.meta": "Download OmniMCP-Studio for Windows 10/11 x64: Inno Setup installer, portable ZIP package, SHA-256 checksums, and verified in-app updates.",
 
     "rel.title": "Releases, Fork & Verification — OmniMCP-Studio",
-    "rel.meta": "Lineage from OmniMCP (milkymap/omnimcp), evolution from v0.1.1 to v1.2.0, headless offscreen smoke tests, HTTP multi-connection check and SemVer GitHub Actions.",
+    "rel.meta": "Lineage from OmniMCP (milkymap/omnimcp), evolution from v0.1.1 to v1.2.2, headless offscreen smoke tests, HTTP multi-connection check and SemVer GitHub Actions.",
 
     "notfound.title": "Page not found — OmniMCP-Studio",
     "notfound.meta": "The requested page does not exist on OmniMCP-Studio.",

@@ -14,7 +14,7 @@ Bilingual documentation for **OmniMCP-Studio**: every document exists in Italian
 | Sviluppo / Development | [DEVELOPMENT.md](DEVELOPMENT.md) | [en/DEVELOPMENT.md](en/DEVELOPMENT.md) |
 | Risoluzione problemi / Troubleshooting | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | [en/TROUBLESHOOTING.md](en/TROUBLESHOOTING.md) |
 | Release e versionamento / Release & versioning | [RELEASE.md](RELEASE.md) | [en/RELEASE.md](en/RELEASE.md) |
-| Note di rilascio / Release notes | [RELEASE_NOTES/1.2.0.md](RELEASE_NOTES/1.2.0.md) | [RELEASE_NOTES/1.2.0.md](RELEASE_NOTES/1.2.0.md) |
+| Note di rilascio / Release notes | [RELEASE_NOTES/1.2.2.md](RELEASE_NOTES/1.2.2.md) | [RELEASE_NOTES/1.2.2.md](RELEASE_NOTES/1.2.2.md) |
 
 ## Regole delle traduzioni / Translation rules
 
