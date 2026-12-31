@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="it" data-section="setup">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title data-i18n-title="dl.title">Download &amp; Installer — OmniMCP-Studio</title>
+  <meta name="description" data-i18n-description="dl.meta" content="Scarica OmniMCP-Studio per Windows 10/11 x64: installer Inno Setup, archivio portatile ZIP, verifica checksum SHA-256 e aggiornamenti automatici in-app." />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="canonical" href="https://marcoand75.github.io/omnimcp-studio/download.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="OmniMCP-Studio" />
+  <meta property="og:locale" content="it_IT" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:title" content="Download & Installer — OmniMCP-Studio" />
+  <meta property="og:description" content="Scarica OmniMCP-Studio per Windows 10/11 x64: installer Inno Setup, archivio portatile ZIP, checksum SHA-256 e updater in-app." />
+  <meta property="og:url" content="https://marcoand75.github.io/omnimcp-studio/download.html" />
+  <meta property="og:image" content="https://marcoand75.github.io/omnimcp-studio/assets/img/og-cover.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Download & Installer — OmniMCP-Studio" />
+  <meta name="twitter:description" content="Scarica OmniMCP-Studio per Windows 10/11 x64: installer Inno Setup, archivio portatile ZIP, checksum SHA-256 e updater in-app." />
+  <meta name="twitter:image" content="https://marcoand75.github.io/omnimcp-studio/assets/img/og-cover.svg" />
+  <script src="assets/theme-init.js"></script>
+  <!-- Google Tag Manager (GTM-MJQNQQQM) + Analytics 4 (G-54SV2XXSHQ) -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-MJQNQQQM"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+  </script>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content" data-i18n="nav.skip">Vai al contenuto</a>
+
+  <header class="top" id="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true"><span class="dot"></span></span>
+        <span class="brand-name">omni<span class="accent">mcp-studio</span></span>
+      </a>
+
+      <button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="navLinks" data-i18n-attr="aria-label:nav.openMenu;title:nav.openMenu" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        <span class="menu-label">Menu</span>
+      </button>
+
+      <nav class="nav-links" id="navLinks" data-i18n-attr="aria-label:nav.label" aria-label="Navigazione principale">
+        <a class="nav-link nav-hub" href="https://marcoand75.github.io/" data-i18n="nav.hub">← Sito principale</a>
+        <a class="nav-link" href="index.html" data-i18n="nav.home">Panoramica</a>
+        <a class="nav-link" href="interface.html" data-i18n="nav.ui">Interfaccia</a>
+        <a class="nav-link" href="architecture.html" data-i18n="nav.arch">Architettura</a>
+        <a class="nav-link" href="setup.html" data-i18n="nav.setup">Setup &amp; Modelli</a>
+        <a class="nav-link active" href="download.html" aria-current="page" data-i18n="nav.download">Download</a>
+        <a class="nav-link" href="releases.html" data-i18n="nav.releases">Release &amp; Test</a>
+        <a class="nav-link" href="https://marcoand75.github.io/omnimcp-engine/" target="_blank" rel="noopener noreferrer" data-i18n="nav.engine">OmniMCP Engine</a>
+        <a class="nav-link" href="https://github.com/marcoand75/omnimcp-studio" target="_blank" rel="noopener noreferrer" data-i18n="nav.github">GitHub</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="ctrl-btn lang-btn" id="langBtn" type="button" data-i18n-attr="aria-label:lang.switchToEn;title:lang.switchToEn" hidden>
+          <span data-lang-code="it" class="is-current">IT</span>
+          <span class="lang-divider" aria-hidden="true">/</span>
+          <span data-lang-code="en">EN</span>
+        </button>
+        <button class="ctrl-btn theme-btn" id="themeBtn" type="button" data-theme="dark" aria-pressed="false" data-i18n-attr="aria-label:theme.switchToLight;title:theme.switchToLight" hidden>
+          <span class="theme-icon" aria-hidden="true"></span>
+          <span class="theme-text" data-i18n="theme.dark">Scuro</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="page-head">
+      <div class="wrap">
+        <div class="eyebrow">
+          <span class="it">Windows 10 / 11 x64 · Installer &amp; Portable · Licenza MIT</span>
+          <span class="en">Windows 10 / 11 x64 · Installer &amp; Portable · MIT License</span>
+        </div>
+        <h1>
+          <span class="it">Scarica OmniMCP-Studio</span>
+          <span class="en">Download OmniMCP-Studio</span>
+        </h1>
+        <p class="lead">
+          <span class="it">Pacchetti pronti su GitHub Releases con eseguibile standalone PyInstaller, motore <b>OmniMCP Engine v0.3.1</b> sincronizzato, checksum SHA-256 e aggiornamento automatico direttamente dall'app.</span>
+          <span class="en">Ready-to-run GitHub Release packages shipping standalone PyInstaller builds, synced <b>OmniMCP Engine v0.3.1</b>, SHA-256 checksums, and verified in-app updates.</span>
+        </p>
+        <div class="cta">
+          <a id="dlSetupBtn" class="btn primary" href="https://github.com/marcoand75/omnimcp-studio/releases/latest" target="_blank" rel="noopener noreferrer">
+            <span class="it">Installer Windows (.exe) — <span id="dlVersionIt">v1.2.1</span></span>
+            <span class="en">Windows Installer (.exe) — <span id="dlVersionEn">v1.2.1</span></span>
+          </a>
+          <a id="dlZipBtn" class="btn ghost" href="https://github.com/marcoand75/omnimcp-studio/releases/latest" target="_blank" rel="noopener noreferrer">
+            <span class="it">Archivio portatile (.zip)</span>
+            <span class="en">Portable Archive (.zip)</span>
+          </a>
+          <a class="btn ghost" href="https://github.com/marcoand75/omnimcp-studio/releases" target="_blank" rel="noopener noreferrer">
+            <span class="it">Tutte le release &amp; SHA256 →</span>
+            <span class="en">All Releases &amp; SHA256 →</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="grid g2">
+          <article class="card">
+            <span class="chip is-teal">Recommended · Inno Setup 6</span>
+            <h2>
+              <span class="it">Installer Windows (<code>-win64-setup.exe</code>)</span>
+              <span class="en">Windows Installer (<code>-win64-setup.exe</code>)</span>
+            </h2>
+            <p>
+              <span class="it">Installazione per-user in <code>%LOCALAPPDATA%\Programs\OmniMCP-Studio</code> senza privilegi di amministratore richiesti, collegamenti nel menu Start / Desktop e programma di disinstallazione integrato.</span>
+              <span class="en">Per-user install under <code>%LOCALAPPDATA%\Programs\OmniMCP-Studio</code> with no admin elevation required, Start Menu / Desktop shortcuts, and built-in uninstaller.</span>
+            </p>
+            <div class="chips">
+              <a id="dlSetupShaLink" class="pill" href="https://github.com/marcoand75/omnimcp-studio/releases/latest" target="_blank" rel="noopener noreferrer">
+                <span class="it">Checksum .sha256 →</span>
+                <span class="en">.sha256 Checksum →</span>
+              </a>
+            </div>
+          </article>
+
+          <article class="card">
+            <span class="chip is-cyan">Zero-Install · Portable</span>
+            <h2>
+              <span class="it">Archivio portatile (<code>-win64.zip</code>)</span>
+              <span class="en">Portable ZIP (<code>-win64.zip</code>)</span>
+            </h2>
+            <p>
+              <span class="it">Estrai in qualsiasi cartella ed esegui <code>OmniMCP-Studio.exe</code>. Ideale per chiavette, sandbox o esecuzione isolata; include <code>LICENSE</code>, <code>NOTICE.md</code>, <code>THIRD-PARTY-NOTICES.txt</code> e <code>README.it.md</code>.</span>
+              <span class="en">Extract anywhere and run <code>OmniMCP-Studio.exe</code>. Ideal for portable drives or isolated folders; bundles <code>LICENSE</code>, <code>NOTICE.md</code>, <code>THIRD-PARTY-NOTICES.txt</code>, and docs.</span>
+            </p>
+            <div class="chips">
+              <a id="dlZipShaLink" class="pill" href="https://github.com/marcoand75/omnimcp-studio/releases/latest" target="_blank" rel="noopener noreferrer">
+                <span class="it">Checksum .sha256 →</span>
+                <span class="en">.sha256 Checksum →</span>
+              </a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="callout">
+          <h3>
+            <span class="it">Verifica SHA-256 &amp; aggiornamento diretto in-app</span>
+            <span class="en">SHA-256 verification &amp; direct in-app updates</span>
+          </h3>
+          <p>
+            <span class="it">Dalla barra superiore di OmniMCP-Studio premi <code>?</code> → <b>Aggiornamenti</b>: l'app scarica il pacchetto ufficiale da GitHub, ne verifica automaticamente l'hash <b>SHA-256</b> e sostituisce i binari preservando <code>state.json</code>, la cartella <code>omnimcp/</code> e i modelli locali. Per la verifica manuale:</span>
+            <span class="en">Click <code>?</code> → <b>Check updates</b> in the OmniMCP-Studio top bar: the app fetches the official GitHub release, verifies its <b>SHA-256</b> digest automatically, and updates binaries while preserving <code>state.json</code>, <code>omnimcp/</code>, and local models. Manual verification command:</span>
+          </p>
+          <div class="pre-wrap">
+            <pre data-copy>Get-FileHash .\OmniMCP-Studio-v1.2.1-win64-setup.exe -Algorithm SHA256
+Get-Content  .\OmniMCP-Studio-v1.2.1-win64-setup.exe.sha256</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer role="contentinfo">
+    <div class="wrap">
+      <div class="row">
+        <div>
+          <span class="it"><b>OmniMCP-Studio</b> · v1.2.1 · di <a href="https://marcoand75.github.io/">Marco Andreacchio</a> (derivato da <a href="https://github.com/milkymap/omnimcp" target="_blank" rel="noopener noreferrer">OmniMCP</a> © Ibrahima BA) · <span data-i18n="footer.built">Sito statico bilingue. Analytics GA4/GTM con IP anonimizzato.</span></span>
+          <span class="en"><b>OmniMCP-Studio</b> · v1.2.1 · by <a href="https://marcoand75.github.io/">Marco Andreacchio</a> (derived from <a href="https://github.com/milkymap/omnimcp" target="_blank" rel="noopener noreferrer">OmniMCP</a> © Ibrahima BA) · <span data-i18n="footer.built">Static bilingual site. GA4/GTM analytics with anonymized IP.</span></span>
+        </div>
+        <div class="chips" style="margin-top: 0;">
+          <a class="pill" href="https://marcoand75.github.io/" data-i18n="footer.hub">← marcoand75.github.io</a>
+          <a class="pill" href="https://marcoand75.github.io/omnimcp-engine/" target="_blank" rel="noopener noreferrer" data-i18n="footer.engine">OmniMCP Engine</a>
+          <a class="pill" href="https://github.com/marcoand75/omnimcp-studio" target="_blank" rel="noopener noreferrer" data-i18n="footer.source">Repository GitHub</a>
+          <a class="pill" href="https://github.com/marcoand75/omnimcp-studio/blob/master/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="footer.license">MIT</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/stats.js"></script>
+  <script type="module" src="assets/site.js"></script>
+  <script>
+    (function () {
+      fetch("https://api.github.com/repos/marcoand75/omnimcp-studio/releases/latest", { headers: { "Accept": "application/vnd.github+json" } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (rel) {
+          if (!rel || !rel.tag_name) return;
+          var verIt = document.getElementById("dlVersionIt");
+          var verEn = document.getElementById("dlVersionEn");
+          if (verIt) verIt.textContent = rel.tag_name;
+          if (verEn) verEn.textContent = rel.tag_name;
+          var assets = Array.isArray(rel.assets) ? rel.assets : [];
+          assets.forEach(function (a) {
+            var n = (a.name || "").toLowerCase();
+            var u = a.browser_download_url || "";
+            if (!u.startsWith("https://github.com/marcoand75/omnimcp-studio/")) return;
+            if (n.endsWith("-win64-setup.exe")) document.getElementById("dlSetupBtn").href = u;
+            else if (n.endsWith("-win64-setup.exe.sha256")) document.getElementById("dlSetupShaLink").href = u;
+            else if (n.endsWith("-win64.zip")) document.getElementById("dlZipBtn").href = u;
+            else if (n.endsWith("-win64.zip.sha256")) document.getElementById("dlZipShaLink").href = u;
+          });
+        })
+        .catch(function () {});
+    })();
+  </script>
+</body>
+</html>

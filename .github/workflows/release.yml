@@ -1,9 +1,11 @@
 name: Release
 
-# Attivato dal push di un tag SemVer (vX.Y.Z): builda l'eseguibile Windows,
-# crea lo zip della cartella onedir e pubblica la GitHub Release.
-# Triggered by pushing a SemVer tag (vX.Y.Z): builds the Windows executable,
-# zips the onedir folder and publishes the GitHub Release.
+# Attivato dal push di un tag SemVer (vX.Y.Z): verifica gli smoke test,
+# compila l'eseguibile Windows, impacchetta ZIP portatile + installer Inno Setup
+# con checksum SHA-256 e pubblica la GitHub Release.
+# Triggered by pushing a SemVer tag (vX.Y.Z): verifies smoke tests, builds
+# the Windows executable, packages portable ZIP + Inno Setup installer (+ SHA256),
+# and publishes the GitHub Release.
 
 on:
   push:
@@ -17,14 +19,19 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
 
-      - name: Verify (compileall + prerequisites + headless smoke)
-        run: pwsh -NoProfile -File scripts\smoke-headless.ps1 -NoPause
+      - name: Sync environment (root, with build extra)
+        run: uv sync --frozen --extra build
+
+      - name: Verify (compileall + prerequisites + headless smoke + site)
+        run: |
+          pwsh -NoProfile -File scripts\smoke-headless.ps1 -NoPause
+          uv run --frozen python tools\check_site.py --config site.config.json
         env:
           CI: true
           QT_QPA_PLATFORM: offscreen
@@ -39,23 +46,27 @@ jobs:
         env:
           CI: "1"
 
-      - name: Package release zip
+      - name: Ensure Inno Setup 6
         shell: pwsh
         run: |
-          $name = "OmniMCP-Studio-${{ github.ref_name }}-win64"
-          Compress-Archive -Path "dist\OmniMCP-Studio\*" -DestinationPath "$name.zip" -Force
-          Get-FileHash "$name.zip" -Algorithm SHA256 | ForEach-Object {
-            "$($_.Hash)  $name.zip" | Out-File -FilePath "$name.zip.sha256" -Encoding ascii
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path -LiteralPath $iscc)) {
+            choco install innosetup -y --no-progress
           }
-          Write-Host "Archive: $name.zip"
+
+      - name: Package portable ZIP and Inno Setup installer
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts\build-installer.ps1 -Version "${{ github.ref_name }}"
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: OmniMCP-Studio ${{ github.ref_name }}
           body_path: RELEASE_NOTES.md
           draft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
-            OmniMCP-Studio-${{ github.ref_name }}-win64.zip
-            OmniMCP-Studio-${{ github.ref_name }}-win64.zip.sha256
+            dist\release\OmniMCP-Studio-${{ github.ref_name }}-win64.zip
+            dist\release\OmniMCP-Studio-${{ github.ref_name }}-win64.zip.sha256
+            dist\installer\OmniMCP-Studio-${{ github.ref_name }}-win64-setup.exe
+            dist\installer\OmniMCP-Studio-${{ github.ref_name }}-win64-setup.exe.sha256

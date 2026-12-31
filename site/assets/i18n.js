@@ -1,4 +1,4 @@
-// OmniMCP-Studio — dizionario bilingue IT/EN (SITE_STANDARD.md v2.0)
+// OmniMCP-Studio — dizionario bilingue IT/EN (SITE_STANDARD.md v2.1)
 const DICT = {
   it: {
     "nav.label": "Navigazione principale",
@@ -10,6 +10,7 @@ const DICT = {
     "nav.ui": "Interfaccia",
     "nav.arch": "Architettura",
     "nav.setup": "Setup & Modelli",
+    "nav.download": "Download",
     "nav.releases": "Release & Test",
     "nav.engine": "OmniMCP Engine",
     "nav.github": "GitHub",
@@ -33,6 +34,9 @@ const DICT = {
 
     "setup.title": "Setup, Configurazione & Modelli Locali — OmniMCP-Studio",
     "setup.meta": "Controllo prerequisiti, configurazione guidata in 5 passi, modelli locali in-app (llama.cpp, Ollama, vLLM), file .env, mcp-servers.json, opencode e build PyInstaller.",
+
+    "dl.title": "Download & Installer — OmniMCP-Studio",
+    "dl.meta": "Scarica OmniMCP-Studio per Windows 10/11 x64: installer Inno Setup, archivio portatile ZIP, verifica checksum SHA-256 e aggiornamenti automatici in-app.",
 
     "rel.title": "Release, Fork & Verifica — OmniMCP-Studio",
     "rel.meta": "Derivazione da OmniMCP (milkymap/omnimcp), evoluzione tra v0.1.1 e v1.2.0, smoke test headless offscreen, verifica multi-connessione HTTP e workflow SemVer su GitHub Actions.",
@@ -69,6 +73,7 @@ const DICT = {
     "nav.ui": "Interface",
     "nav.arch": "Architecture",
     "nav.setup": "Setup & Models",
+    "nav.download": "Download",
     "nav.releases": "Releases & Tests",
     "nav.engine": "OmniMCP Engine",
     "nav.github": "GitHub",
@@ -92,6 +97,9 @@ const DICT = {
 
     "setup.title": "Setup, Configuration & Local Models — OmniMCP-Studio",
     "setup.meta": "Prerequisite check, 5-step setup wizard, in-app local models (llama.cpp, Ollama, vLLM), .env, mcp-servers.json, opencode integration and PyInstaller build.",
+
+    "dl.title": "Download & Installer — OmniMCP-Studio",
+    "dl.meta": "Download OmniMCP-Studio for Windows 10/11 x64: Inno Setup installer, portable ZIP package, SHA-256 checksums, and verified in-app updates.",
 
     "rel.title": "Releases, Fork & Verification — OmniMCP-Studio",
     "rel.meta": "Lineage from OmniMCP (milkymap/omnimcp), evolution from v0.1.1 to v1.2.0, headless offscreen smoke tests, HTTP multi-connection check and SemVer GitHub Actions.",

@@ -26,6 +26,11 @@ if _TMP_ROOT.exists():
     _shutil.rmtree(_TMP_ROOT, ignore_errors=True)
 _TMP_ROOT.mkdir(parents=True, exist_ok=True)
 os.environ["LOCALAPPDATA"] = str(_TMP_ROOT / "localappdata")
+_FAKE_HOME = _TMP_ROOT / "home"
+(_FAKE_HOME / ".local" / "bin").mkdir(parents=True, exist_ok=True)
+(_FAKE_HOME / ".local" / "bin" / "uv.exe").write_bytes(b"")
+os.environ["USERPROFILE"] = str(_FAKE_HOME)
+os.environ["HOME"] = str(_FAKE_HOME)
 
 OUT = ROOT / "site" / "assets" / "img"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -42,7 +47,7 @@ from omnimcp_studio.ui.first_run import PrereqPage, SetupWizard  # noqa: E402
 def _make_demo_deployment(base: Path) -> Path:
     dep = base / "omnimcp"
     dep.mkdir(parents=True, exist_ok=True)
-    (dep / "pyproject.toml").write_text('[project]\nname = "omnimcp"\nversion = "0.3.0"\n', encoding="utf-8")
+    (dep / "pyproject.toml").write_text('[project]\nname = "omnimcp"\nversion = "0.3.1"\n', encoding="utf-8")
     (dep / "mcp-servers.json").write_text(
         json.dumps(
             {
@@ -171,6 +176,30 @@ def _populate_logs(win: MainWindow) -> None:
             win.bus.error.emit(line)
 
 
+def _mask_text(value: str) -> str:
+    if not value:
+        return value
+    return (
+        value.replace(str(_TMP_ROOT / "localappdata"), r"C:\Users\demo\AppData\Local")
+        .replace(str(_FAKE_HOME), r"C:\Users\demo")
+        .replace(str(_TMP_ROOT), r"C:\OmniMCP-Studio")
+        .replace(str(ROOT), r"C:\OmniMCP-Studio")
+    )
+
+
+def _sanitize_paths(widget) -> None:
+    from PySide6.QtWidgets import QLabel, QLineEdit, QTreeWidget
+    for lbl in widget.findChildren(QLabel):
+        lbl.setText(_mask_text(lbl.text()))
+    for edit in widget.findChildren(QLineEdit):
+        edit.setText(_mask_text(edit.text()))
+    for tree in widget.findChildren(QTreeWidget):
+        for i in range(tree.topLevelItemCount()):
+            item = tree.topLevelItem(i)
+            for col in range(tree.columnCount()):
+                item.setText(col, _mask_text(item.text(col)))
+
+
 def main() -> int:
     app = QApplication(sys.argv)
     from PySide6.QtGui import QFont, QFontDatabase
@@ -200,11 +229,16 @@ def main() -> int:
     theme.apply(app, "dark", force=True)
 
     from omnimcp_studio import monitor as _monitor
+    from omnimcp_studio.runner import Runner as _Runner
+    _orig_running = _Runner.running
+    _Runner.running = property(lambda self: True)
+
     _monitor.StatusPoller.check_now = lambda self: None  # keep demo data isolated from live server
 
     win = MainWindow(paths)
     win._poller.stop()
     win._refresh_timer.stop()
+    win.runner.server_ready = True
     win.resize(1280, 840)
     win.dashboard.set_state(running=True, working=False, external=False)
     win.dashboard.apply_stats_snapshot(stats, source="live")
@@ -226,6 +260,7 @@ def main() -> int:
     _save_widget(win, "ui-servers-dark.jpg", 980)
 
     win.tabs.setCurrentWidget(win.config_editor)
+    _sanitize_paths(win.config_editor)
     _pump(app, 8)
     _save_widget(win, "ui-config-dark.jpg", 980)
 
@@ -238,7 +273,8 @@ def main() -> int:
     _save_widget(win, "ui-logs-dark.jpg", 980)
 
     win.tabs.setCurrentWidget(win.settings)
-    win.settings.set_connection_status({"reachable": True, "health": {"status": "ok"}, "latency_ms": 12.4, "auth_required": False, "url": "http://127.0.0.1:18000/health", "version": "0.3.0"})
+    win.settings.set_connection_status({"reachable": True, "health": {"status": "ok"}, "latency_ms": 12.4, "auth_required": False, "url": "http://127.0.0.1:18000/health", "version": "0.3.1"})
+    _sanitize_paths(win.settings)
     _pump(app, 8)
     _save_widget(win, "ui-settings-dark.jpg", 980)
 
@@ -250,6 +286,7 @@ def main() -> int:
     _save_widget(win, "ui-dashboard-light.jpg", 1060)
 
     win.tabs.setCurrentWidget(win.settings)
+    _sanitize_paths(win.settings)
     _pump(app, 8)
     _save_widget(win, "ui-settings-light.jpg", 980)
 
@@ -259,6 +296,7 @@ def main() -> int:
     prereq = PrereqPage(paths)
     prereq.resize(760, 460)
     prereq.show()
+    _sanitize_paths(prereq)
     _pump(app, 8)
     _save_widget(prereq, "ui-prereq-dark.jpg", 760)
     prereq.hide()
@@ -266,10 +304,12 @@ def main() -> int:
     wizard = SetupWizard(paths)
     wizard.resize(760, 540)
     wizard.show()
+    _sanitize_paths(wizard)
     _pump(app, 8)
     _save_widget(wizard, "ui-wizard-dark.jpg", 760)
     wizard.hide()
 
+    _Runner.running = _orig_running
     win._force_quit = True
     win.hide()
     import shutil as _shutil

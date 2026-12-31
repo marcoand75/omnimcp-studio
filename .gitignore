@@ -17,6 +17,7 @@ out/
 RELEASE_NOTES.md
 *.zip
 *.zip.sha256
+/test_*.ps1
 
 # runtime data & secrets (mai committare)
 .env

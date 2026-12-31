@@ -312,16 +312,41 @@ def main() -> int:
     reloaded_paths = AppPaths().load_state()
     check("close_behavior=exit persisted without enabling tray", reloaded_paths.close_behavior == "exit" and reloaded_paths.close_to_tray is False)
 
-    # updater, attribution & secure defaults
+    # updater, attribution, charts, topbar & secure defaults
+    import hashlib
     from omnimcp_studio import updater as updater_module
+    from omnimcp_studio.ui.widgets import make_hourly_chart, make_pie_chart
     check("default host is loopback 127.0.0.1", AppPaths().host == "127.0.0.1")
     check("updater semver compares newer version", updater_module.is_newer_version("1.3.0", "1.2.0") is True)
     check("updater semver rejects equal version", updater_module.is_newer_version("1.2.0", "1.2.0") is False)
     check("updater semver rejects prerelease against final", updater_module.is_newer_version("1.2.0-rc.1", "1.2.0") is False)
+    picked = updater_module._pick_release_assets([
+        {"name": "OmniMCP-Studio-v1.2.1-win64.zip", "browser_download_url": "https://github.com/marcoand75/omnimcp-studio/releases/download/v1.2.1/OmniMCP-Studio-v1.2.1-win64.zip"},
+        {"name": "OmniMCP-Studio-v1.2.1-win64.zip.sha256", "browser_download_url": "https://github.com/marcoand75/omnimcp-studio/releases/download/v1.2.1/OmniMCP-Studio-v1.2.1-win64.zip.sha256"},
+        {"name": "OmniMCP-Studio-v1.2.1-win64-setup.exe", "browser_download_url": "https://github.com/marcoand75/omnimcp-studio/releases/download/v1.2.1/OmniMCP-Studio-v1.2.1-win64-setup.exe"},
+        {"name": "evil.zip", "browser_download_url": "https://evil.example/evil.zip"},
+    ])
+    check("updater picks zip and installer urls", bool(picked["zip_url"] and picked["zip_sha_url"] and picked["installer_url"]))
+    sample_zip = Path(os.environ["LOCALAPPDATA"]) / "sample.zip"
+    sample_zip.write_bytes(b"omnimcp-studio")
+    sample_sha = hashlib.sha256(b"omnimcp-studio").hexdigest()
+    check("updater sha256 verification succeeds", updater_module.verify_sha256_file(sample_zip, f"{sample_sha}  sample.zip"))
+    check("updater sha256 verification rejects mismatch", not updater_module.verify_sha256_file(sample_zip, "0" * 64))
+    check("topbar shows author badge and help button", window.topbar.repo_button.text() == i18n.tr("shell.repo") and window.topbar.help_button.text() == "?")
+    pie_chart = make_pie_chart({"In corso": 3, "Ignorati": 1}, "dark")
+    check("pie chart legend aligned bottom to avoid truncation", pie_chart.legend().alignment() == Qt.AlignmentFlag.AlignBottom)
+    hourly_chart = make_hourly_chart([{"label": f"{h:02d}:00", "tool_calls": h, "errors": 0} for h in range(24)], "dark")
+    check("hourly chart builds axis without truncation", len(hourly_chart.axes()) == 2)
+    wiz_local = SetupWizard(paths)
+    wiz_local.config_page.api_key.setText("")
+    wiz_local.config_page.base_url.setText("http://127.0.0.1:8082/v1")
+    check("wizard allows local OpenAI-compatible url without key", wiz_local.config_page.isComplete())
+    del wiz_local
     for lang in ("it", "en"):
         i18n.translator.set_language(lang)
         about_text = i18n.tr("about.body")
-        check(f"about credits author & upstream ({lang})", "Marco Andreacchio" in about_text and "Ibrahima BA" in about_text)
+        guide_text = i18n.tr("guide.body")
+        check(f"about & guide credit author & upstream ({lang})", "Marco Andreacchio" in about_text and "Ibrahima BA" in about_text and "Marco Andreacchio" in guide_text)
     i18n.translator.set_language("it")
 
     # 7. i18n completo, editor, segmented radio e layout split ---------------

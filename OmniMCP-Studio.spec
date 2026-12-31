@@ -43,7 +43,7 @@ if _VENDOR_SRC.is_dir():
 # Bundle root license and documentation notices alongside the executable so
 # distributed binaries always satisfy MIT attribution requirements.
 notice_datas = []
-for _doc in ("LICENSE", "NOTICE.md", "THIRD-PARTY-NOTICES.txt", "README.md"):
+for _doc in ("LICENSE", "NOTICE.md", "THIRD-PARTY-NOTICES.txt", "README.md", "README.it.md"):
     _path = ROOT / _doc
     if _path.is_file():
         notice_datas.append((str(_path), "."))

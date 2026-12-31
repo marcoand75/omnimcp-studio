@@ -35,7 +35,7 @@
     "name": "OmniMCP-Studio",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Windows 10, Windows 11",
-    "softwareVersion": "1.2.0",
+    "softwareVersion": "1.2.1",
     "license": "https://opensource.org/licenses/MIT",
     "url": "https://marcoand75.github.io/omnimcp-studio/",
     "isBasedOn": "https://marcoand75.github.io/omnimcp-engine/",
@@ -75,6 +75,7 @@
         <a class="nav-link" href="interface.html" data-i18n="nav.ui">Interfaccia</a>
         <a class="nav-link" href="architecture.html" data-i18n="nav.arch">Architettura</a>
         <a class="nav-link" href="setup.html" data-i18n="nav.setup">Setup &amp; Modelli</a>
+        <a class="nav-link" href="download.html" data-i18n="nav.download">Download</a>
         <a class="nav-link" href="releases.html" data-i18n="nav.releases">Release &amp; Test</a>
         <a class="nav-link" href="https://marcoand75.github.io/omnimcp-engine/" target="_blank" rel="noopener noreferrer" data-i18n="nav.engine">OmniMCP Engine</a>
         <a class="nav-link" href="https://github.com/marcoand75/omnimcp-studio" target="_blank" rel="noopener noreferrer" data-i18n="nav.github">GitHub</a>
@@ -100,8 +101,8 @@
         <div class="hero reveal">
           <div>
             <span class="hero-kicker">
-              <span class="it">PySide6 · v1.2.0 · UI &amp; Gestore di OmniMCP Engine v0.3.0</span>
-              <span class="en">PySide6 · v1.2.0 · UI &amp; Manager for OmniMCP Engine v0.3.0</span>
+              <span class="it">PySide6 · v1.2.1 · UI &amp; Gestore di OmniMCP Engine v0.3.1</span>
+              <span class="en">PySide6 · v1.2.1 · UI &amp; Manager for OmniMCP Engine v0.3.1</span>
             </span>
             <h1>
               <span class="it">UI desktop e gestore di <span class="accent">OmniMCP Engine</span></span>
@@ -112,11 +113,15 @@
               <span class="en">Native Windows PySide6 control center built around the underlying <a href="https://marcoand75.github.io/omnimcp-engine/" target="_blank" rel="noopener noreferrer"><strong>OmniMCP Engine</strong></a> semantic router: launches the HTTP daemon on port <code>18000</code>, tracks live Qdrant-free telemetry, validates <code>.env</code>/<code>mcp-servers.json</code> and provisions local <code>llama.cpp</code>, <code>Ollama</code>, and <code>vLLM</code> runtimes.</span>
             </p>
             <div class="cta">
-              <a class="btn primary" href="interface.html">
+              <a class="btn primary" href="download.html">
+                <span class="it">Download (.exe / .zip)</span>
+                <span class="en">Download (.exe / .zip)</span>
+              </a>
+              <a class="btn" href="interface.html">
                 <span class="it">Esplora l'interfaccia (6 viste)</span>
                 <span class="en">Explore the interface (6 views)</span>
               </a>
-              <a class="btn" href="setup.html">
+              <a class="btn ghost" href="setup.html">
                 <span class="it">Setup &amp; Modelli locali</span>
                 <span class="en">Setup &amp; Local models</span>
               </a>
@@ -166,12 +171,12 @@
             <span class="en">Workspace views</span>
           </div>
           <div class="stat">
-            <b data-stat data-key="pyModules" data-count="24">24</b>
+            <b data-stat data-key="pyModules" data-count="26">26</b>
             <span class="it">Moduli Python</span>
             <span class="en">Python modules</span>
           </div>
           <div class="stat">
-            <b data-stat data-key="loc" data-count="8056">8056</b>
+            <b data-stat data-key="loc" data-count="10229">10229</b>
             <span class="it">Righe di codice</span>
             <span class="en">Lines of Python</span>
           </div>
@@ -207,8 +212,8 @@
             <div class="eco-center-id">
               <span class="eco-node-dot" aria-hidden="true"></span>
               <div>
-                <strong>OmniMCP-Studio v1.2.0</strong>
-                <small>PySide6 UI Manager → Core Engine: <a href="https://marcoand75.github.io/omnimcp-engine/" target="_blank" rel="noopener noreferrer">OmniMCP Engine v0.3.0</a> (127.0.0.1:18000/mcp · /health · /stats)</small>
+                <strong>OmniMCP-Studio v1.2.1</strong>
+                <small>PySide6 UI Manager → Core Engine: <a href="https://marcoand75.github.io/omnimcp-engine/" target="_blank" rel="noopener noreferrer">OmniMCP Engine v0.3.1</a> (127.0.0.1:18000/mcp · /health · /stats)</small>
               </div>
             </div>
             <div class="chips">
@@ -556,8 +561,8 @@ uv run python -m omnimcp_studio --setup</pre>
     <div class="wrap">
       <div class="row">
         <div>
-          <span class="it"><b>OmniMCP-Studio</b> · v1.2.0 · di <a href="https://marcoand75.github.io/">Marco Andreacchio</a> (derivato da <a href="https://github.com/milkymap/omnimcp" target="_blank" rel="noopener noreferrer">OmniMCP</a> © Ibrahima BA) · <span data-i18n="footer.built">Sito statico bilingue. Analytics GA4/GTM con IP anonimizzato.</span></span>
-          <span class="en"><b>OmniMCP-Studio</b> · v1.2.0 · by <a href="https://marcoand75.github.io/">Marco Andreacchio</a> (derived from <a href="https://github.com/milkymap/omnimcp" target="_blank" rel="noopener noreferrer">OmniMCP</a> © Ibrahima BA) · <span data-i18n="footer.built">Static bilingual site. GA4/GTM analytics with anonymized IP.</span></span>
+          <span class="it"><b>OmniMCP-Studio</b> · v1.2.1 · di <a href="https://marcoand75.github.io/">Marco Andreacchio</a> (derivato da <a href="https://github.com/milkymap/omnimcp" target="_blank" rel="noopener noreferrer">OmniMCP</a> © Ibrahima BA) · <span data-i18n="footer.built">Sito statico bilingue. Analytics GA4/GTM con IP anonimizzato.</span></span>
+          <span class="en"><b>OmniMCP-Studio</b> · v1.2.1 · by <a href="https://marcoand75.github.io/">Marco Andreacchio</a> (derived from <a href="https://github.com/milkymap/omnimcp" target="_blank" rel="noopener noreferrer">OmniMCP</a> © Ibrahima BA) · <span data-i18n="footer.built">Static bilingual site. GA4/GTM analytics with anonymized IP.</span></span>
         </div>
         <div class="chips" style="margin-top: 0;">
           <a class="pill" href="https://marcoand75.github.io/" data-i18n="footer.hub">← marcoand75.github.io</a>

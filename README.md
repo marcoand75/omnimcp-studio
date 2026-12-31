@@ -11,11 +11,11 @@ diagnostics and live log.
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows-lightgrey.svg)](#)
-[![Release](https://img.shields.io/badge/Release-v1.2.0-green.svg)](https://github.com/marcoand75/omnimcp-studio/releases)
+[![Release](https://img.shields.io/badge/Release-v1.2.1-green.svg)](https://github.com/marcoand75/omnimcp-studio/releases)
 [![Website](https://img.shields.io/badge/Site-GitHub%20Pages-orange.svg)](https://marcoand75.github.io/omnimcp-studio/)
-[![Core Engine](https://img.shields.io/badge/Engine-v0.3.0-teal.svg)](https://github.com/marcoand75/omnimcp-engine)
+[![Core Engine](https://img.shields.io/badge/Engine-v0.3.1-teal.svg)](https://github.com/marcoand75/omnimcp-engine)
 
-**[Italiano](#italiano)** · **[English](#english)** · **[Sito / Site](https://marcoand75.github.io/omnimcp-studio/)** · **[OmniMCP Engine](https://marcoand75.github.io/omnimcp-engine/)**
+**[Italiano (README.it.md)](README.it.md)** · **[Download & Setup](https://marcoand75.github.io/omnimcp-studio/download.html)** · **[Sito / Site](https://marcoand75.github.io/omnimcp-studio/)** · **[OmniMCP Engine](https://marcoand75.github.io/omnimcp-engine/)**
 
 > Costruito come interfaccia e gestore desktop per **[OmniMCP Engine](https://github.com/marcoand75/omnimcp-engine)**
 > ([sito e docs Engine](https://marcoand75.github.io/omnimcp-engine/)), derivato da **[OmniMCP](https://github.com/milkymap/omnimcp)** — Copyright (c) 2025
@@ -154,7 +154,9 @@ omnimcp-studio\
 │  └─ ui\                   viste: dashboard, server, config, operazioni, log, impostazioni
 │                            + first_run.py (pagina prerequisiti e wizard)
 ├─ scripts\                 setup.ps1, run.bat, index.bat, start-http.bat, build.bat,
-│                           release.ps1, changelog-notes.ps1, smoke-headless.ps1
+│                           build-installer.ps1, release.ps1, changelog-notes.ps1, smoke-headless.ps1
+├─ packaging\               version_info.txt, installer\OmniMCP-Studio.iss (Inno Setup 6)
+├─ site\                    Bilingual GitHub Pages site (index, interface, architecture, setup, download, releases)
 ├─ docs\                    documentazione italiana (docs\en\ = inglese)
 ├─ vendor\omnimcp\          progetto OmniMCP originale (dipendenza di percorso)
 ├─ omnimcp\                 deployment runtime (config, dati, .venv) — esclusa da git
@@ -265,10 +267,13 @@ of the same client) share the same server process. Verification is automated in
 ### Installation
 
 **Ready-to-use package (recommended).** From the
-[Releases](https://github.com/marcoand75/omnimcp-studio/releases) page download
-`OmniMCP-Studio-vX.Y.Z-win64.zip`, extract it and run
-`OmniMCP-Studio\OmniMCP-Studio.exe`. On first run the guided setup creates the
-local environment and writes the configuration.
+[Releases](https://github.com/marcoand75/omnimcp-studio/releases) page (or
+[Download page](https://marcoand75.github.io/omnimcp-studio/download.html))
+download either the **Windows Installer** (`OmniMCP-Studio-vX.Y.Z-win64-setup.exe`)
+or the **Portable ZIP** (`OmniMCP-Studio-vX.Y.Z-win64.zip`), verify `.sha256`,
+and launch `OmniMCP-Studio.exe`. Built-in GitHub updates (`?` → *Check updates*)
+can verify SHA-256 and update binaries while keeping all configs and local
+models intact.
 
 **From source.**
 
@@ -324,7 +329,9 @@ omnimcp-studio\
 │  └─ ui\                   views: dashboard, servers, config, operations, log, settings
 │                            + first_run.py (prerequisite page and wizard)
 ├─ scripts\                 setup.ps1, run.bat, index.bat, start-http.bat, build.bat,
-│                           release.ps1, changelog-notes.ps1, smoke-headless.ps1
+│                           build-installer.ps1, release.ps1, changelog-notes.ps1, smoke-headless.ps1
+├─ packaging\               version_info.txt, installer\OmniMCP-Studio.iss (Inno Setup 6)
+├─ site\                    Bilingual GitHub Pages site (index, interface, architecture, setup, download, releases)
 ├─ docs\                    Italian documentation (docs\en\ = English)
 ├─ vendor\omnimcp\          original OmniMCP project (path dependency)
 ├─ omnimcp\                 runtime deployment (config, data, .venv) — excluded from git
@@ -364,7 +371,7 @@ tag (the workflow builds and publishes the artifacts).
 | Development | [docs/en/DEVELOPMENT.md](docs/en/DEVELOPMENT.md) | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) |
 | Troubleshooting | [docs/en/TROUBLESHOOTING.md](docs/en/TROUBLESHOOTING.md) | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) |
 | Release | [docs/en/RELEASE.md](docs/en/RELEASE.md) | [docs/RELEASE.md](docs/RELEASE.md) |
-| Release notes | [docs/RELEASE_NOTES/1.2.0.md](docs/RELEASE_NOTES/1.2.0.md) | [docs/RELEASE_NOTES/1.2.0.md](docs/RELEASE_NOTES/1.2.0.md) |
+| Release notes | [docs/RELEASE_NOTES/1.2.1.md](docs/RELEASE_NOTES/1.2.1.md) | [docs/RELEASE_NOTES/1.2.1.md](docs/RELEASE_NOTES/1.2.1.md) |
 | Security | [SECURITY.md](SECURITY.md) | [SECURITY.md](SECURITY.md) |
 | Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Third-party notices | [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) | [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) |

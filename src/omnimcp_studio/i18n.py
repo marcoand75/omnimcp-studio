@@ -64,8 +64,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "dash.requests": "Richieste servite",
         "dash.toolcalls": "Tool eseguiti (sessione)",
         "dash.chart.share": "Attivi / ignorati",
+        "dash.pie.running": "In corso",
+        "dash.pie.idle": "Pronti",
+        "dash.pie.ignored": "Ignorati",
+        "dash.pie.empty": "Nessuno",
         "dash.usage.title": "Utilizzo",
-        "dash.usage.tools": "Tool piu' usati",
+        "dash.usage.tools": "Tool più usati",
         "dash.usage.empty": "Nessun tool eseguito in questa sessione: i dati compaiono quando i client MCP usano il router.",
         "dash.usage.summary": "{tools} tool · {servers} server",
         "dash.activity": "Attività recente",
@@ -153,7 +157,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "log.autoscroll": "Scorrimento automatico",
         "log.save": "Salva log…",
         "log.clear": "Pulisci",
-        "log.empty": "La console e' vuota: nessuna riga corrisponde ai filtri attivi.",
+        "log.empty": "La console è vuota: nessuna riga corrisponde ai filtri attivi.",
 
         "set.general": "Generale",
         "set.appearance": "Aspetto",
@@ -204,15 +208,15 @@ STRINGS: dict[str, dict[str, str]] = {
         "local.tier.1.note": (
             "Embedding 350M multilingua (11 lingue, italiano incluso) + descrittore "
             "LFM3-1.7B 4-bit. Tutto in RAM, nessuna VRAM: va bene su qualsiasi PC. "
-            "Qualita' descrittive buone (IFStruct 93.7)."
+            "Qualità descrittive buone (IFStruct 93.7)."
         ),
         "local.tier.2.note": (
-            "Stessi modelli con quantizzazione 6-bit: descrizioni piu' precise, "
-            "~1,4 GB in piu'. Con GPU lo scarico via --n-gpu-layers libera RAM."
+            "Stessi modelli con quantizzazione 6-bit: descrizioni più precise, "
+            "~1,4 GB in più. Con GPU lo scarico via --n-gpu-layers libera RAM."
         ),
         "local.tier.3.note": (
-            "Descrittore Qwen2.5-7B-Instruct 4-bit: massima qualita', ma GPU "
-            "fortemente consigliata (su CPU e' molto lento)."
+            "Descrittore Qwen2.5-7B-Instruct 4-bit: massima qualità, ma GPU "
+            "fortemente consigliata (su CPU è molto lento)."
         ),
         "local.engine.llamacpp.note": (
             "Scarica il binario ufficiale per Windows e i file GGUF, avvia due server "
@@ -220,11 +224,11 @@ STRINGS: dict[str, dict[str, str]] = {
             "sistema, funziona anche solo CPU."
         ),
         "local.engine.ollama.note": (
-            "Installa Ollama (winget) e scarica i modelli dal suo catalogo. Piu' semplice "
-            "da aggiornare, ma l'installazione e' di sistema e usa la GPU se disponibile."
+            "Installa Ollama (winget) e scarica i modelli dal suo catalogo. Più semplice "
+            "da aggiornare, ma l'installazione è di sistema e usa la GPU se disponibile."
         ),
         "local.engine.vllm.note": (
-            "Massima velocita' con GPU NVIDIA (batch). Richiede pip install vllm + CUDA: "
+            "Massima velocità con GPU NVIDIA (batch). Richiede pip install vllm + CUDA: "
             "sconsigliato su CPU."
         ),
         "set.local.status": "Stato",
@@ -265,9 +269,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "shell.lang.toggle": "Cambia lingua",
         "shell.lang.it": "IT",
         "shell.lang.en": "EN",
+        "shell.repo": "marcoand75 · MIT",
+        "shell.repo.hint": "Autore: Marco Andreacchio (marcoand75) · Apri repository GitHub (MIT)",
+        "shell.help": "?",
+        "shell.help.hint": "Guida rapida, aggiornamenti GitHub e attribuzioni",
         "shell.footer.state": "Servizio",
         "shell.footer.queue": "Coda",
-        "shell.footer.job": "Attivita'",
+        "shell.footer.job": "Attività",
         "shell.footer.idle": "In attesa",
         "shell.footer.ready": "Pronto",
         "shell.footer.busy": "In corso",
@@ -300,8 +308,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "dash.action.deactivate": "Disattiva",
 
         # ---- guardrail: pulsanti disabilitati con spiegazione ----
-        "guard.engine.missing": "OmniMCP non e' installato: crea l'ambiente dalle Impostazioni.",
-        "guard.server.running": "Il server e' gia' in esecuzione: fermalo prima.",
+        "guard.engine.missing": "OmniMCP non è installato: crea l'ambiente dalle Impostazioni.",
+        "guard.server.running": "Il server è già in esecuzione: fermalo prima.",
         "guard.no.selection": "Seleziona una riga per procedere.",
         "guard.config.missing": "File di configurazione non presente: creane uno dall'Installazione guidata.",
         "guard.busy": "Operazione in corso: attendi il completamento.",
@@ -349,7 +357,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "run.phase.indexing_done": "Indicizzazione completata",
         "run.phase.summary": "Completato: {servers} server, {tools} tool, {errors} errori",
         "run.phase.running": "Server in esecuzione",
-        "run.phase.busy": "Un'altra operazione e' gia' in corso",
+        "run.phase.busy": "Un'altra operazione è già in corso",
         "run.phase.done": "{task}: completato",
         "run.phase.exit": "{task}: uscita con codice {code}",
         "run.phase.interrupted": "{task}: interrotto",
@@ -371,7 +379,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "doctor.endpoint.default": "OpenAI ufficiale",
         "doctor.descriptor": "Modello descrittore",
         "doctor.embedding": "Modello embedding",
-        "doctor.qdrant": "Modalita' Qdrant",
+        "doctor.qdrant": "Modalità Qdrant",
         "doctor.offload": "TOOL_OFFLOADED_DATA_PATH",
         "doctor.envkeys": "Chiavi {env:VAR} referenziate",
         "doctor.envkeys.ok": "ok",
@@ -379,11 +387,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "doctor.json": "mcp-servers.json valido",
         "doctor.qdrant_client": "qdrant-client",
         "doctor.pyside": "PySide6 (interfaccia)",
-        "doctor.yes": "si'",
+        "doctor.yes": "sì",
         "doctor.no": "no",
-        "stats.error.local": "Qdrant non in modalita' file locale (nessuna statistica disponibile).",
+        "stats.error.local": "Qdrant non in modalità file locale (nessuna statistica disponibile).",
         "stats.error.index": "Indice non presente: {path}",
-        "stats.reset.unavailable": "Qdrant non in modalita' file locale: reset non applicabile.",
+        "stats.reset.unavailable": "Qdrant non in modalità file locale: reset non applicabile.",
         "stats.reset.none": "Nessun indice da eliminare.",
         "stats.reset.done": "Indice eliminato: {path}",
         "stats.reset.error": "Errore eliminazione indice: {error}",
@@ -394,7 +402,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "prereq.critical.mark.en": "[critical]",
         "build.source": "sorgente",
         "build.binary": "eseguibile",
-        "build.stamp": "v{version} · {mode} · {date}",
+        "build.stamp": "v{version} · {mode} · {date} · Marco Andreacchio (MIT)",
 
         "tray.show": "Mostra",
         "tray.hide": "Nascondi",
@@ -432,6 +440,33 @@ STRINGS: dict[str, dict[str, str]] = {
         "upd.up_to_date": "OmniMCP-Studio è già aggiornato (v{current}).",
         "upd.error": "Impossibile controllare gli aggiornamenti:\n{error}",
         "upd.open_release": "Apri pagina Release",
+        "upd.download_install": "Scarica e installa",
+        "upd.downloading": "Download e verifica SHA-256 da GitHub in corso…",
+        "upd.download_failed": "Download aggiornamento non riuscito:\n{error}",
+        "upd.ready_restart": (
+            "Pacchetto verificato con successo:\n{path}\n\n"
+            "Applicare l'aggiornamento ora? L'app si chiuderà per sostituire i binari "
+            "mantenendo intatti configurazioni, server MCP e modelli."
+        ),
+        "guide.title": "Guida rapida & Attribuzioni",
+        "guide.body": (
+            "<b>OmniMCP-Studio</b> v{version} — <b>MIT License</b><br>"
+            "Autore: <b>Marco Andreacchio</b> (<a href='{repo}'>marcoand75</a> · "
+            "marcoand75@gmail.com) · <a href='{site}'>Sito e documentazione</a><br><br>"
+            "<b>Avvio in 3 passi:</b><br>"
+            "1. <b>Config &amp; Server MCP</b>: aggiungi i tuoi server in <code>mcp-servers.json</code> "
+            "e imposta <code>.env</code> (OpenAI, endpoint compatibile o <b>Modelli locali</b>).<br>"
+            "2. <b>Dashboard → Avvia server</b>: indicizza i tool una volta sola, poi collega "
+            "il tuo client MCP all'endpoint mostrato nella toolbar.<br>"
+            "3. <b>Impostazioni semplificate</b>: usa <i>Solo questo PC</i> oppure <i>LAN</i> con "
+            "token Bearer, e controlla gli aggiornamenti diretti da GitHub."
+            "<br><br><small>Motore: <a href='{engine}'>omnimcp-engine</a> · "
+            "Upstream: <a href='{upstream}'>milkymap/omnimcp</a> © 2025 Ibrahima BA</small>"
+        ),
+        "guide.docs": "Sito & Guide",
+        "guide.repo": "GitHub",
+        "guide.updates": "Aggiornamenti",
+        "guide.about": "Informazioni",
 
         "run.busy": "Un'operazione è già in corso.",
         "run.ok": "Operazione completata.",
@@ -520,7 +555,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "wizard.config.embedding": "Modello embedding",
         "wizard.config.index": "Nome dell'indice",
         "wizard.config.qdrant": "Cartella dati Qdrant",
-        "wizard.config.key.placeholder": "obbligatoria: incolla qui la chiave del provider",
+        "wizard.config.key.placeholder": "incolla chiave provider (o lascia vuota per endpoint locale)",
         "wizard.summary.title": "Riepilogo",
         "wizard.summary.deployment": "Cartella deployment: {path}",
         "wizard.summary.engine": "Ambiente locale: {state}",
@@ -666,6 +701,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "dash.requests": "Requests served",
         "dash.toolcalls": "Tools executed (session)",
         "dash.chart.share": "Active / ignored",
+        "dash.pie.running": "Running",
+        "dash.pie.idle": "Ready",
+        "dash.pie.ignored": "Ignored",
+        "dash.pie.empty": "None",
         "dash.usage.title": "Usage",
         "dash.usage.tools": "Most used tools",
         "dash.usage.empty": "No tool executed in this session: data appears when MCP clients use the router.",
@@ -868,6 +907,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "shell.lang.toggle": "Switch language",
         "shell.lang.it": "IT",
         "shell.lang.en": "EN",
+        "shell.repo": "marcoand75 · MIT",
+        "shell.repo.hint": "Author: Marco Andreacchio (marcoand75) · Open GitHub repository (MIT)",
+        "shell.help": "?",
+        "shell.help.hint": "Quick guide, GitHub updates & attributions",
         "shell.footer.state": "Service",
         "shell.footer.queue": "Queue",
         "shell.footer.job": "Activity",
@@ -997,7 +1040,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "prereq.critical.mark.en": "[critical]",
         "build.source": "source",
         "build.binary": "executable",
-        "build.stamp": "v{version} · {mode} · {date}",
+        "build.stamp": "v{version} · {mode} · {date} · Marco Andreacchio (MIT)",
 
         "tray.show": "Show",
         "tray.hide": "Hide",
@@ -1035,6 +1078,33 @@ STRINGS: dict[str, dict[str, str]] = {
         "upd.up_to_date": "OmniMCP-Studio is up to date (v{current}).",
         "upd.error": "Could not check for updates:\n{error}",
         "upd.open_release": "Open Release page",
+        "upd.download_install": "Download & install",
+        "upd.downloading": "Downloading and verifying SHA-256 package from GitHub…",
+        "upd.download_failed": "Update download failed:\n{error}",
+        "upd.ready_restart": (
+            "Verified package ready:\n{path}\n\n"
+            "Apply the update now? OmniMCP-Studio will close to swap application binaries "
+            "while preserving your configurations, MCP servers, and models."
+        ),
+        "guide.title": "Quick Guide & Attributions",
+        "guide.body": (
+            "<b>OmniMCP-Studio</b> v{version} — <b>MIT License</b><br>"
+            "Author: <b>Marco Andreacchio</b> (<a href='{repo}'>marcoand75</a> · "
+            "marcoand75@gmail.com) · <a href='{site}'>Docs &amp; Website</a><br><br>"
+            "<b>Quick start in 3 steps:</b><br>"
+            "1. <b>Config &amp; MCP Servers</b>: configure your servers in <code>mcp-servers.json</code> "
+            "and set <code>.env</code> (OpenAI, compatible endpoint, or <b>Local models</b>).<br>"
+            "2. <b>Dashboard → Start server</b>: index tools once, then point your MCP client to "
+            "the endpoint shown in the top bar.<br>"
+            "3. <b>Simplified Settings</b>: pick <i>This PC only</i> or <i>LAN</i> with a Bearer "
+            "token, and check GitHub releases directly from the app."
+            "<br><br><small>Engine: <a href='{engine}'>omnimcp-engine</a> · "
+            "Upstream: <a href='{upstream}'>milkymap/omnimcp</a> © 2025 Ibrahima BA</small>"
+        ),
+        "guide.docs": "Website & Docs",
+        "guide.repo": "GitHub",
+        "guide.updates": "Check updates",
+        "guide.about": "About",
 
         "run.busy": "Another operation is already running.",
         "run.ok": "Operation completed.",
@@ -1123,7 +1193,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "wizard.config.embedding": "Embedding model",
         "wizard.config.index": "Index name",
         "wizard.config.qdrant": "Qdrant data folder",
-        "wizard.config.key.placeholder": "required: paste the provider key here",
+        "wizard.config.key.placeholder": "paste provider key (or leave blank for local endpoint)",
         "wizard.summary.title": "Summary",
         "wizard.summary.deployment": "Deployment folder: {path}",
         "wizard.summary.engine": "Local environment: {state}",

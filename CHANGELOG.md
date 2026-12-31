@@ -14,6 +14,36 @@ traduzione inglese annidata).
 Entries in the unreleased section are bilingual (Italian with a nested English
 translation).
 
+## [1.2.1] - 2026-12-31
+
+### Aggiunto / Added
+- **Aggiornamento diretto verificato da GitHub (`updater.py`, `app.py`)**: rilevamento automatico degli asset ufficiali (`-win64.zip` e `-win64-setup.exe`), verifica checksum SHA-256 e applicazione sicura in-app preservando `state.json`, cartella `omnimcp/` e modelli locali.
+  - *EN:* **Verified GitHub in-app updater (`updater.py`, `app.py`)**: automatic asset detection (`-win64.zip` / `-win64-setup.exe`), SHA-256 verification, and safe binary replacement preserving `state.json`, `omnimcp/`, and local models.
+- **Autore, licenza e guida rapida sempre visibili (`ui/shell.py`, `app.py`, `i18n.py`)**: badge cliccabile `marcoand75 · MIT` e pulsante guida rapida `?` nella top bar, più attribuzione autore nella barra di stato e finestra **Guida rapida & Attribuzioni**.
+  - *EN:* **Always-visible author, license & quick guide (`ui/shell.py`, `app.py`, `i18n.py`)**: clickable `marcoand75 · MIT` badge and `?` quick guide button in the top bar, plus author/MIT footer stamp and **Quick Guide & Attributions** dialog.
+- **Sito progetto & CI Installer (`site/download.html`, `.github/workflows/release.yml`, `README.it.md`)**: nuova pagina `download.html` conforme a `SITE_STANDARD.md` v2.1, README italiano in bundle con l'app e build automatica di Inno Setup installer `.exe` + ZIP portatile su GitHub Releases.
+  - *EN:* **Project site & Installer CI (`site/download.html`, `.github/workflows/release.yml`, `README.it.md`)**: dedicated `download.html` page under `SITE_STANDARD.md` v2.1, bundled Italian README, and CI packaging of both Inno Setup `.exe` installer and portable ZIP on GitHub Releases.
+
+### Modificato / Changed
+- **Motore sincronizzato `omnimcp-engine v0.3.1`** (`vendor/omnimcp/`): aggiornati fallback versione (`mcp_server.py`), `.env.example`, `THIRD-PARTY-NOTICES.txt` e documentazione tecnica bilingue.
+  - *EN:* **Synced `omnimcp-engine v0.3.1`** (`vendor/omnimcp/`): updated version fallback (`mcp_server.py`), `.env.example`, `THIRD-PARTY-NOTICES.txt`, and bilingual technical docs.
+
+### Corretto / Fixed
+- **Leggibilità grafici Dashboard e accenti italiani (`ui/widgets.py`, `ui/dashboard.py`, `i18n.py`)**: risolta l'elisione della legenda del grafico ad anello (`AlignBottom`, etichette compatte) e dell'asse X 24h (`02..22`), e corretti gli apostrofi ASCII residui (`più`, `è`, `già`, `Attività`, `Modalità`, `Qualità`, `velocità`, `sì`).
+  - *EN:* **Dashboard chart labels & Italian typography (`ui/widgets.py`, `ui/dashboard.py`, `i18n.py`)**: eliminated donut legend truncation (`AlignBottom` + concise labels) and 24h X-axis truncation (`02..22`), and fixed remaining ASCII apostrophes in Italian UI strings.
+- **SetupWizard compatibile con endpoint locali senza API key (`ui/first_run.py`)**: il wizard consente di completare `ConfigPage` quando è impostato `OPENAI_BASE_URL` anche con `OPENAI_API_KEY` vuota.
+  - *EN:* **SetupWizard local endpoint support (`ui/first_run.py`)**: allows completing `ConfigPage` when `OPENAI_BASE_URL` is configured without requiring an API key.
+- **Screenshot pubblici anonimizzati (`tools/capture_screenshots.py`)**: mascherati i percorsi locali/utente temporanei e ripristinato lo stato coerente *Ferma / Riavvia* sulla Dashboard negli screenshot dimostrativi.
+  - *EN:* **Clean anonymized screenshots (`tools/capture_screenshots.py`)**: masked temporary workspace/user paths and fixed consistent running-server hero controls in demo captures.
+
+## [Unreleased]
+
+### Aggiunto / Added
+
+### Modificato / Changed
+
+### Corretto / Fixed
+
 ## [1.2.0] - 2026-12-31
 
 ### Aggiunto / Added

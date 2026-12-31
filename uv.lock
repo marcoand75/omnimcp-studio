@@ -1019,7 +1019,7 @@ wheels = [
 
 [[package]]
 name = "omnimcp"
-version = "0.3.0"
+version = "0.3.1"
 source = { directory = "vendor/omnimcp" }
 dependencies = [
     { name = "click" },
@@ -1060,7 +1060,7 @@ dev = [
 
 [[package]]
 name = "omnimcp-studio"
-version = "1.2.0"
+version = "1.2.1"
 source = { editable = "." }
 dependencies = [
     { name = "omnimcp" },

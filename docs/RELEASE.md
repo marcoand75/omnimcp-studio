@@ -17,9 +17,9 @@ La versione è memorizzata nei punti seguenti (allineati automaticamente da `scr
 - `packaging/version_info.txt` (risorsa versione EXE Windows)
 - `packaging/installer/OmniMCP-Studio.iss` (script Inno Setup 6)
 
-I pacchetti release comprendono `LICENSE`, `NOTICE.md`, `THIRD-PARTY-NOTICES.txt`
-e `README.md` accanto a `OmniMCP-Studio.exe` (`scripts\build-installer.ps1` crea
-lo zip portabile + `.sha256` e, se Inno Setup 6 è presente, l'installer).
+I pacchetti release comprendono `LICENSE`, `NOTICE.md`, `THIRD-PARTY-NOTICES.txt`,
+`README.md` e `README.it.md` accanto a `OmniMCP-Studio.exe` (`scripts\build-installer.ps1`
+crea lo zip portabile + `.sha256` e l'installer Inno Setup 6 + `.sha256`).
 Le note estese per versione vivono in `docs/RELEASE_NOTES/<X.Y.Z>.md`.
 
 I tag git hanno il prefisso `v`: `vX.Y.Z`.
@@ -61,8 +61,8 @@ Il push del tag attiva [`.github/workflows/release.yml`](../.github/workflows/re
    finestra principale in modalità headless);
 2. estrae le note di rilascio dal `CHANGELOG.md` (`scripts\changelog-notes.ps1`);
 3. costruisce l'eseguibile con `scripts\build.bat` (PyInstaller, `.venv` locale);
-4. crea `OmniMCP-Studio-vX.Y.Z-win64.zip` + `.sha256`;
-5. pubblica la **GitHub Release** con le note e gli artefatti allegati
+4. impacchetta tramite `scripts\build-installer.ps1` sia `OmniMCP-Studio-vX.Y.Z-win64.zip` + `.sha256` sia `OmniMCP-Studio-vX.Y.Z-win64-setup.exe` + `.sha256`;
+5. pubblica la **GitHub Release** con le note e tutti gli artefatti allegati
    (prerelease se il tag contiene un trattino, es. `v1.5.0-rc1`).
 
 ## 4. Repository GitHub

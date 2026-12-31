@@ -9,10 +9,10 @@ support.
 ## 1. Shell and navigation (`ui/shell.py`)
 
 - **Top bar (`48px`)**: menu button (`≡`), brand + version on the left, center
-  navigation tabs (6 views), compact endpoint telemetry and quick theme/language
-  toggles on the right.
-- **Footer (`28px`)**: build stamp (`version · source/executable · date`), service
-  status (`stopped` / `running` / `operation in progress`), queue counter,
+  navigation tabs (6 views), compact endpoint telemetry, clickable `marcoand75 · MIT`
+  badge, quick theme/language toggles, and **`?`** (*Quick Guide, updates & attributions*) button on the right.
+- **Footer (`28px`)**: build stamp (`version · source/executable · date · Marco Andreacchio (MIT)`),
+  service status (`stopped` / `running` / `operation in progress`), queue counter,
   progress bar and synthetic job state.
 - **Notifications (toast)**: `ToastHost` anchored at the bottom-right with `4s`
   auto-dismiss for info/success and manual close for errors.
@@ -79,7 +79,8 @@ bundled engine, deployment folder, `omnimcp.exe`, `uv`, `mcp-servers.json`,
   lists `OK` / `MISSING` with details and offers *Re-check*, *Setup wizard…*,
   *Continue anyway* and *Quit*.
 - **Setup wizard** (`SetupWizard`, 5 pages): language, environment (`uv sync`
-  with live log), `mcp-servers.json`, essential `.env` configuration, summary.
+  with live log), `mcp-servers.json`, essential `.env` configuration (allows local
+  OpenAI-compatible endpoints without requiring `OPENAI_API_KEY`), summary.
 - Writes `setup_completed: true` to `%LOCALAPPDATA%\OmniMCP-Studio\state.json`.
 - `python -m omnimcp_studio --check` prints the check without opening the GUI
   (`exit 1` only on critical failures); `--setup` forces the wizard.

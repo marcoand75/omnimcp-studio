@@ -29,12 +29,14 @@ TOAST_TIMEOUT_MS = 4000
 
 
 class TopBar(QFrame):
-    """Barra superiore 48px: brand, navigazione, telemetria e toggle."""
+    """Barra superiore 48px: brand, navigazione, telemetria, autore, toggle e guida."""
 
     nav_selected = Signal(int)
     theme_toggled = Signal()
     language_toggled = Signal()
     menu_requested = Signal()
+    help_requested = Signal()
+    repo_requested = Signal()
 
     def __init__(self, tab_keys: list[str], version: str, parent=None) -> None:
         super().__init__(parent)
@@ -88,12 +90,17 @@ class TopBar(QFrame):
 
         layout.addStretch(1)
 
-        # --- destra: telemetria compatta + toggle ---
+        # --- destra: telemetria compatta + repo/licenza + toggle + guida ---
         right = QHBoxLayout()
-        right.setSpacing(8)
+        right.setSpacing(6)
         self.telemetry_label = QLabel("")
         self.telemetry_label.setObjectName("monoMuted")
         self.telemetry_label.setToolTip(i18n.tr("shell.telemetry.hint"))
+        self.repo_button = QPushButton(i18n.tr("shell.repo"))
+        self.repo_button.setObjectName("flat")
+        self.repo_button.setToolTip(i18n.tr("shell.repo.hint"))
+        self.repo_button.setAccessibleName(i18n.tr("shell.repo.hint"))
+        self.repo_button.clicked.connect(self.repo_requested.emit)
         self.theme_button = QPushButton()
         self.theme_button.setObjectName("flat")
         self.theme_button.setToolTip(i18n.tr("shell.theme.toggle"))
@@ -102,9 +109,17 @@ class TopBar(QFrame):
         self.language_button.setObjectName("flat")
         self.language_button.setToolTip(i18n.tr("shell.lang.toggle"))
         self.language_button.clicked.connect(self.language_toggled.emit)
+        self.help_button = QPushButton(i18n.tr("shell.help"))
+        self.help_button.setObjectName("flat")
+        self.help_button.setFixedWidth(30)
+        self.help_button.setToolTip(i18n.tr("shell.help.hint"))
+        self.help_button.setAccessibleName(i18n.tr("shell.help.hint"))
+        self.help_button.clicked.connect(self.help_requested.emit)
         right.addWidget(self.telemetry_label)
+        right.addWidget(self.repo_button)
         right.addWidget(self.theme_button)
         right.addWidget(self.language_button)
+        right.addWidget(self.help_button)
         layout.addLayout(right)
 
     # ------------------------------------------------------------- stato
@@ -138,10 +153,16 @@ class TopBar(QFrame):
             button.setText(text)
             button.setAccessibleName(text)
         self.telemetry_label.setToolTip(i18n.tr("shell.telemetry.hint"))
+        self.repo_button.setText(i18n.tr("shell.repo"))
+        self.repo_button.setToolTip(i18n.tr("shell.repo.hint"))
+        self.repo_button.setAccessibleName(i18n.tr("shell.repo.hint"))
         self.theme_button.setToolTip(i18n.tr("shell.theme.toggle"))
         self.theme_button.setAccessibleName(i18n.tr("shell.theme.toggle"))
         self.language_button.setToolTip(i18n.tr("shell.lang.toggle"))
         self.language_button.setAccessibleName(i18n.tr("shell.lang.toggle"))
+        self.help_button.setText(i18n.tr("shell.help"))
+        self.help_button.setToolTip(i18n.tr("shell.help.hint"))
+        self.help_button.setAccessibleName(i18n.tr("shell.help.hint"))
 
 
 class Toast(QFrame):

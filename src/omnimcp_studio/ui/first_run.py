@@ -558,6 +558,7 @@ class ConfigPage(_WizardPage):
         self.registerField("apiKey", self.api_key)
         self.base_url = QLineEdit(existing.get("OPENAI_BASE_URL", ""))
         self.base_url.setPlaceholderText("https://api.openai.com/v1")
+        self.base_url.textChanged.connect(lambda _text: self.completeChanged.emit())
         self.registerField("baseUrl", self.base_url)
         self.descriptor = QLineEdit(existing.get("DESCRIPTOR_MODEL_NAME", "gpt-4o-mini"))
         self.registerField("descriptorModel", self.descriptor)
@@ -597,7 +598,8 @@ class ConfigPage(_WizardPage):
             self.qdrant_path.setText(existing.get("QDRANT_DATA_PATH", ""))
 
     def isComplete(self) -> bool:
-        return bool(self.api_key.text().strip())
+        # Local OpenAI-compatible servers may omit OPENAI_API_KEY when OPENAI_BASE_URL is set.
+        return bool(self.api_key.text().strip() or self.base_url.text().strip())
 
     def retranslate(self) -> None:
         super().retranslate()

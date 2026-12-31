@@ -17,10 +17,11 @@ The version is stored in these files (automatically aligned by `scripts\release.
 - `packaging/version_info.txt` (Windows EXE version resource)
 - `packaging/installer/OmniMCP-Studio.iss` (Inno Setup 6 script)
 
-Release packages bundle `LICENSE`, `NOTICE.md`, `THIRD-PARTY-NOTICES.txt`, and
-`README.md` right next to `OmniMCP-Studio.exe` (`scripts\build-installer.ps1`
-builds the portable ZIP + `.sha256`, and the installer when Inno Setup 6 is
-installed). Extended per-version notes live in `docs/RELEASE_NOTES/<X.Y.Z>.md`.
+Release packages bundle `LICENSE`, `NOTICE.md`, `THIRD-PARTY-NOTICES.txt`,
+`README.md`, and `README.it.md` right next to `OmniMCP-Studio.exe`
+(`scripts\build-installer.ps1` builds the portable ZIP + `.sha256` and the
+Inno Setup 6 installer + `.sha256`). Extended per-version notes live in
+`docs/RELEASE_NOTES/<X.Y.Z>.md`.
 
 Git tags carry the `v` prefix: `vX.Y.Z`.
 
@@ -61,7 +62,7 @@ Pushing the tag triggers [`.github/workflows/release.yml`](../.github/workflows/
    main window, headless);
 2. extracts the release notes from `CHANGELOG.md` (`scripts\changelog-notes.ps1`);
 3. builds the executable with `scripts\build.bat` (PyInstaller, local `.venv`);
-4. creates `OmniMCP-Studio-vX.Y.Z-win64.zip` + `.sha256`;
+4. runs `scripts\build-installer.ps1` to produce both `OmniMCP-Studio-vX.Y.Z-win64.zip` + `.sha256` and `OmniMCP-Studio-vX.Y.Z-win64-setup.exe` + `.sha256`;
 5. publishes the **GitHub Release** with notes and attached artifacts
    (marked as prerelease when the tag contains a dash, e.g. `v1.5.0-rc1`).
 

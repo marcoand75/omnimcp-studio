@@ -9,9 +9,10 @@ per la CTA primaria), layout master-detail `7fr/5fr` (colonna singola sotto
 ## 1. Shell e navigazione (`ui/shell.py`)
 
 - **Top bar (`48px`)**: pulsante menu (`≡`), brand + versione a sinistra, tab di
-  navigazione al centro (6 viste), telemetria compatta dell'endpoint e toggle
-  rapidi tema/lingua a destra.
-- **Footer (`28px`)**: timbro di build (`versione · sorgente/eseguibile · data`),
+  navigazione al centro (6 viste), telemetria compatta dell'endpoint, badge
+  cliccabile `marcoand75 · MIT`, toggle rapidi tema/lingua e pulsante **`?`**
+  (*Guida rapida, aggiornamenti e attribuzioni*) a destra.
+- **Footer (`28px`)**: timbro di build (`versione · sorgente/eseguibile · data · Marco Andreacchio (MIT)`),
   stato del servizio (`fermo` / `in esecuzione` / `operazione in corso`), contatore
   coda, barra di avanzamento e stato sintetico del job.
 - **Notifiche (toast)**: `ToastHost` ancorato in basso a destra con auto-dismiss a
@@ -80,7 +81,8 @@ motore incorporato, cartella deployment, `omnimcp.exe`, `uv`, `mcp-servers.json`
   controllo fallisce; elenca `OK` / `MANCANTE` con dettaglio e offre *Ricontrolla*,
   *Configurazione guidata…*, *Continua comunque* e *Esci*.
 - **Configurazione guidata** (`SetupWizard`, 5 pagine): lingua, ambiente (`uv sync`
-  con log live), `mcp-servers.json`, configurazione essenziale `.env`, riepilogo.
+  con log live), `mcp-servers.json`, configurazione essenziale `.env` (consente
+  endpoint locali compatibili OpenAI anche senza `OPENAI_API_KEY`), riepilogo.
 - Salva `setup_completed: true` in `%LOCALAPPDATA%\OmniMCP-Studio\state.json`.
 - `python -m omnimcp_studio --check` stampa il controllo senza GUI (`exit 1` solo
   su prerequisiti critici); `--setup` forza il wizard.

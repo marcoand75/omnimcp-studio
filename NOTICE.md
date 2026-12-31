@@ -21,7 +21,7 @@ Motore vendored sincronizzato (`vendor/omnimcp`)
 ------------------------------------------------
 OmniMCP-Studio integra come dipendenza di percorso (`vendor/omnimcp`) il fork
 manutenzionato **OmniMCP Engine** (`https://github.com/marcoand75/omnimcp-engine`,
-versione **v0.3.0**), a cura di **Marco Andreacchio** (`marcoand75`).
+versione **v0.3.1**), a cura di **Marco Andreacchio** (`marcoand75`).
 
 Principali modifiche presenti nel motore rispetto all'upstream `v0.1.1`
 (dettaglio completo in `vendor/omnimcp/NOTICE.md`):

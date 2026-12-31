@@ -717,15 +717,15 @@ class DashboardView(QWidget):
         active_idle = max(counts["active"] - running_count, 0)
         pie_data = {}
         if running_count:
-            pie_data[i18n.tr("state.running")] = running_count
+            pie_data[i18n.tr("dash.pie.running")] = running_count
         if active_idle:
-            pie_data[i18n.tr("dash.servers.active")] = active_idle
+            pie_data[i18n.tr("dash.pie.idle")] = active_idle
         if counts["ignored"]:
-            pie_data[i18n.tr("dash.servers.ignored")] = counts["ignored"]
+            pie_data[i18n.tr("dash.pie.ignored")] = counts["ignored"]
         if not pie_data:
-            pie_data[i18n.tr("dash.servers.empty")] = 1
+            pie_data[i18n.tr("dash.pie.empty")] = 1
         pie = make_pie_chart(pie_data, self.paths.theme, title="")
-        self.pie_host.addWidget(self._wrap_chart(pie, 195))
+        self.pie_host.addWidget(self._wrap_chart(pie, 215))
 
     def _fill_servers_table(self) -> None:
         rows = stats.server_rows(self.paths)

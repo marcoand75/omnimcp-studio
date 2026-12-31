@@ -726,14 +726,19 @@ def make_hourly_chart(
     palette = theme.chart_palette(theme_name)
     chart = QChart()
     _apply_chart_style(chart, palette)
+    chart.setMargins(QMargins(6, 4, 8, 2))
     if title:
         chart.setTitle(title)
     chart.legend().setVisible(True)
     chart.legend().setAlignment(Qt.AlignmentFlag.AlignBottom)
 
-    labels = [item.get("label", "") for item in hourly]
-    # Keep every 3rd label uncluttered on compact widths
-    display_labels = [lbl if idx % 3 == 0 or idx == len(labels) - 1 else "" for idx, lbl in enumerate(labels)]
+    raw_labels = [str(item.get("label", "")) for item in hourly]
+    short_labels = [lbl[:-3] if lbl.endswith(":00") and len(lbl) == 5 else lbl for lbl in raw_labels]
+    # Keep every 4th hour + last tick so compact cards never elide labels to "02:..."
+    display_labels = [
+        lbl if (idx % 4 == 0 or idx == len(short_labels) - 1) else ""
+        for idx, lbl in enumerate(short_labels)
+    ]
     calls = [int(item.get("tool_calls", 0)) for item in hourly]
     errors = [int(item.get("errors", 0)) for item in hourly]
 
@@ -782,14 +787,17 @@ def make_pie_chart(data: dict[str, float], theme_name: str | None = None, *, tit
     palette = theme.chart_palette(theme_name)
     chart = QChart()
     _apply_chart_style(chart, palette)
+    chart.setMargins(QMargins(4, 4, 4, 2))
     if title:
         chart.setTitle(title)
     chart.legend().setVisible(True)
-    chart.legend().setAlignment(Qt.AlignmentFlag.AlignRight)
+    # Bottom legend uses full card width so Italian/English status labels never truncate
+    chart.legend().setAlignment(Qt.AlignmentFlag.AlignBottom)
     chart.legend().setFont(theme.sans_font(8))
 
     series = QPieSeries()
     series.setHoleSize(0.55)
+    series.setPieSize(0.76)
     positive = [(name, value) for name, value in data.items() if value]
     if not positive:
         positive = [("-", 1)]

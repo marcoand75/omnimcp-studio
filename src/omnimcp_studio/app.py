@@ -32,7 +32,7 @@ from .config import AppPaths
 from .firstrun import check_prerequisites, needs_setup, report
 from .monitor import StatusPoller, client_config_snippets, display_urls, read_local_usage_stats
 from .runner import Runner
-from .updater import UpdateChecker, UpdateInfo
+from .updater import UpdateChecker, UpdateInfo, launch_staged_update
 from .ui.config_editor import ConfigEditorView
 from .ui.dashboard import DashboardView
 from .ui.first_run import PrereqPage, SetupWizard
@@ -65,6 +65,8 @@ class MainWindow(QMainWindow):
         self._updater = UpdateChecker(__version__, parent=self)
         self._updater.checked.connect(self._on_update_checked)
         self._updater.failed.connect(self._on_update_failed)
+        self._updater.downloaded.connect(self._on_update_downloaded)
+        self._updater.download_failed.connect(self._on_update_download_failed)
 
         self.setWindowTitle("OmniMCP-Studio")
         self.resize(1240, 820)
@@ -107,6 +109,8 @@ class MainWindow(QMainWindow):
         self.topbar.theme_toggled.connect(self._toggle_theme)
         self.topbar.language_toggled.connect(self._toggle_language)
         self.topbar.menu_requested.connect(self._popup_menu)
+        self.topbar.repo_requested.connect(lambda: QDesktopServices.openUrl(QUrl(__repo_url__)))
+        self.topbar.help_requested.connect(self._show_quick_guide)
         tabs.currentChanged.connect(self.topbar.set_active)
 
         shell = QWidget()
@@ -673,13 +677,22 @@ class MainWindow(QMainWindow):
             box = QMessageBox(self)
             box.setIcon(QMessageBox.Icon.Information)
             box.setWindowTitle(i18n.tr("upd.title"))
+            box.setTextFormat(Qt.TextFormat.RichText)
             box.setText(i18n.tr("upd.available").format(latest=info.latest, current=info.current))
             if info.notes_summary:
                 box.setInformativeText(info.notes_summary)
-            open_btn = box.addButton(i18n.tr("upd.open_release"), QMessageBox.ButtonRole.AcceptRole)
+            install_btn = None
+            if getattr(sys, "frozen", False) and info.has_package_asset:
+                install_btn = box.addButton(i18n.tr("upd.download_install"), QMessageBox.ButtonRole.AcceptRole)
+            open_btn = box.addButton(i18n.tr("upd.open_release"), QMessageBox.ButtonRole.ActionRole)
             box.addButton(QMessageBox.StandardButton.Close)
             box.exec()
-            if box.clickedButton() is open_btn:
+            clicked = box.clickedButton()
+            if install_btn is not None and clicked is install_btn:
+                updates_dir = self.paths.state_file.parent / "updates"
+                if self._updater.download_async(info, updates_dir):
+                    self._notify(i18n.tr("upd.downloading"), "info")
+            elif clicked is open_btn:
                 QDesktopServices.openUrl(QUrl(info.url))
         else:
             QMessageBox.information(
@@ -688,12 +701,63 @@ class MainWindow(QMainWindow):
                 i18n.tr("upd.up_to_date").format(current=info.current),
             )
 
+    def _on_update_downloaded(self, package_path: str) -> None:
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle(i18n.tr("upd.title"))
+        box.setText(i18n.tr("upd.ready_restart").format(path=package_path))
+        yes_btn = box.addButton(i18n.tr("upd.download_install"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.exec()
+        if box.clickedButton() is yes_btn:
+            launch_staged_update(Path(package_path), Path(sys.executable).parent, Path(sys.executable))
+            self._force_quit = True
+            self.close()
+
+    def _on_update_download_failed(self, error: str) -> None:
+        QMessageBox.warning(
+            self,
+            i18n.tr("upd.title"),
+            i18n.tr("upd.download_failed").format(error=error[:240]),
+        )
+
     def _on_update_failed(self, error: str) -> None:
         QMessageBox.warning(
             self,
             i18n.tr("upd.title"),
             i18n.tr("upd.error").format(error=error[:200]),
         )
+
+    def _show_quick_guide(self) -> None:
+        box = QMessageBox(self)
+        box.setWindowTitle(i18n.tr("guide.title"))
+        box.setIcon(QMessageBox.Icon.Information)
+        box.setTextFormat(Qt.TextFormat.RichText)
+        box.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+        box.setText(
+            i18n.tr("guide.body").format(
+                version=__version__,
+                site=__site_url__,
+                repo=__repo_url__,
+                engine=__engine_url__,
+                upstream=__upstream_url__,
+            )
+        )
+        docs_btn = box.addButton(i18n.tr("guide.docs"), QMessageBox.ButtonRole.ActionRole)
+        repo_btn = box.addButton(i18n.tr("guide.repo"), QMessageBox.ButtonRole.ActionRole)
+        upd_btn = box.addButton(i18n.tr("guide.updates"), QMessageBox.ButtonRole.ActionRole)
+        about_btn = box.addButton(i18n.tr("guide.about"), QMessageBox.ButtonRole.ActionRole)
+        box.addButton(QMessageBox.StandardButton.Close)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is docs_btn:
+            QDesktopServices.openUrl(QUrl(__site_url__))
+        elif clicked is repo_btn:
+            QDesktopServices.openUrl(QUrl(__repo_url__))
+        elif clicked is upd_btn:
+            self._check_updates()
+        elif clicked is about_btn:
+            self._about()
 
     def _about(self) -> None:
         body = (

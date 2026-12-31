@@ -19,7 +19,7 @@ OmniMCP (progetto originale upstream)
 
 OmniMCP Engine (fork manutenzionato con patch Windows, cache & telemetria)
     Manutentore: Marco Andreacchio (marcoand75)
-    Sorgente:    https://github.com/marcoand75/omnimcp-engine (v0.3.0)
+    Sorgente:    https://github.com/marcoand75/omnimcp-engine (v0.3.1)
     Licenza:     MIT (dettaglio modifiche in `NOTICE.md` e `vendor/omnimcp/NOTICE.md`)
 
 --------------------------------------------------------------------------------
